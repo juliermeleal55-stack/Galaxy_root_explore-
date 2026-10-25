@@ -49,6 +49,7 @@ jobs:
       - name: Use current npm
         run: npm install --global npm@12.2.1
       - run: npm ci
+      - run: npm run build
       - run: npx cap sync android
       - name: Test and assemble Android
         working-directory: android
