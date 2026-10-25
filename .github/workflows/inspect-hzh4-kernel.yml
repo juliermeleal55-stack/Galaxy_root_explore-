@@ -21,6 +21,7 @@ jobs:
           python3 -m pip install --break-system-packages vmlinux-to-elf
       - name: Inspect exact public HZH4 kernel package
         run: |
+          set +e
           set -uo pipefail
           WORK=/tmp/hzh4-kernel
           rm -rf "$WORK"
