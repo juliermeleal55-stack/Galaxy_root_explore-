@@ -43,35 +43,35 @@ jobs:
           if [ -n "$BOOT" ]; then
             mkdir "$WORK/boot"
             python3 - "$BOOT" "$WORK/boot" > boot-header.txt <<'PY'
-import pathlib
-import struct
-import sys
+            import pathlib
+            import struct
+            import sys
 
-source = pathlib.Path(sys.argv[1])
-out = pathlib.Path(sys.argv[2])
-data = source.read_bytes()
-print(f"boot_bytes={len(data)} magic={data[:8]!r}")
-if data[:8] != b'ANDROID!':
-    raise SystemExit("not an Android boot image")
-version = struct.unpack_from('<I', data, 40)[0]
-print(f"header_version={version}")
-if version >= 3:
-    kernel_size, ramdisk_size = struct.unpack_from('<II', data, 8)
-    header_size = struct.unpack_from('<I', data, 20)[0]
-    page_size = 4096
-    print(f"header_size={header_size} kernel_size={kernel_size} ramdisk_size={ramdisk_size} page_size={page_size}")
-else:
-    kernel_size = struct.unpack_from('<I', data, 8)[0]
-    ramdisk_size = struct.unpack_from('<I', data, 16)[0]
-    page_size = struct.unpack_from('<I', data, 36)[0]
-    print(f"kernel_size={kernel_size} ramdisk_size={ramdisk_size} page_size={page_size}")
-if page_size < 1024 or page_size > 65536 or page_size & (page_size - 1):
-    raise SystemExit("invalid page size")
-if kernel_size == 0 or page_size + kernel_size > len(data):
-    raise SystemExit("invalid kernel bounds")
-(out / 'zImage').write_bytes(data[page_size:page_size + kernel_size])
-print(f"extracted_kernel_bytes={kernel_size}")
-PY
+            source = pathlib.Path(sys.argv[1])
+            out = pathlib.Path(sys.argv[2])
+            data = source.read_bytes()
+            print(f"boot_bytes={len(data)} magic={data[:8]!r}")
+            if data[:8] != b'ANDROID!':
+                raise SystemExit("not an Android boot image")
+            version = struct.unpack_from('<I', data, 40)[0]
+            print(f"header_version={version}")
+            if version >= 3:
+                kernel_size, ramdisk_size = struct.unpack_from('<II', data, 8)
+                header_size = struct.unpack_from('<I', data, 20)[0]
+                page_size = 4096
+                print(f"header_size={header_size} kernel_size={kernel_size} ramdisk_size={ramdisk_size} page_size={page_size}")
+            else:
+                kernel_size = struct.unpack_from('<I', data, 8)[0]
+                ramdisk_size = struct.unpack_from('<I', data, 16)[0]
+                page_size = struct.unpack_from('<I', data, 36)[0]
+                print(f"kernel_size={kernel_size} ramdisk_size={ramdisk_size} page_size={page_size}")
+            if page_size < 1024 or page_size > 65536 or page_size & (page_size - 1):
+                raise SystemExit("invalid page size")
+            if kernel_size == 0 or page_size + kernel_size > len(data):
+                raise SystemExit("invalid kernel bounds")
+            (out / 'zImage').write_bytes(data[page_size:page_size + kernel_size])
+            print(f"extracted_kernel_bytes={kernel_size}")
+            PY
             find "$WORK/boot" -maxdepth 1 -type f -print0 | xargs -0 -r file > kernel-files.txt
             KERNEL="$WORK/boot/zImage"
             if [ -s "$KERNEL" ]; then
