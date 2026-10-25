@@ -18,13 +18,19 @@ Symbol presence in a recovered image is evidence for research, not proof of runt
 
 ```text
 241646 dtbo.img.lz4
+8388608 dtbo.img
 11702817 vendor_boot.img.lz4
 20262822 boot.img.lz4
+67108864 boot.img
+67108864 vendor_boot.img
 ```
 
 ## boot-header
 
 ```text
+/tmp/hzh4-kernel/unpack/boot.img: Image page size is null
+/tmp/hzh4-kernel/unpack/boot.img: not a valid Android Boot Image.
+
 ```
 
 ## kernel-files
@@ -50,5 +56,8 @@ Symbol presence in a recovered image is evidence for research, not proof of runt
 ## reader-log
 
 ```text
+/tmp/hzh4-kernel/unpack/boot.img: Image page size is null
+/tmp/hzh4-kernel/unpack/boot.img: not a valid Android Boot Image.
+
 vmlinux-to-elf could not recover a symbolized ELF; see reader log.
 ```
