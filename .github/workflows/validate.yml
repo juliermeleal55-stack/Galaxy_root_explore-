@@ -51,6 +51,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: android-actions/setup-android@v3
       - name: Use current npm
         run: npm install --global npm@12.2.1
       - run: npm ci
