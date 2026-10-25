@@ -2,7 +2,7 @@
 
 ## Estado
 
-A versão 0.3.5 integra uma tentativa **experimental e sem root físico validado** para SM-G990E/HZH4, derivada de `kurtulusakyuz/dfroot-s21`, commit `5770730529430497d964dba91591df279e994c81`. A derivação dos módulos e seus limites estão documentados em [HZH4_RESEARCH.md](HZH4_RESEARCH.md). O log recuperado da 0.3.4 terminou em `native_stray_check`, antes do daemon e do KernelSU; esta versão restringe o tráfego de propriedades ao checkpoint explícito de carregamento e observa os marcadores durante a espera. Isso corrige uma corrida no controlador, mas ainda não comprova a eliminação do panic.
+A versão 0.3.6 integra uma tentativa **experimental e sem root físico validado** para SM-G990E/HZH4, derivada de `kurtulusakyuz/dfroot-s21`, commit `5770730529430497d964dba91591df279e994c81`. A V5 registrou 0 bloco ruim, nenhum marcador precoce e reboot em `native_settle_hook`, antes do daemon e do KernelSU. Esta versão prepara o shellcode sem armar o trampolim, aguarda a page-cache nesse estado e somente depois ativa e dispara o hook. A mudança reduz a janela ativa e separa as evidências, mas não comprova a eliminação do panic.
 
 O Root My Galaxy/GhostLock não é o executor desta versão. Nenhum payload de outro aparelho é reutilizado.
 
@@ -30,12 +30,12 @@ Qualquer campo divergente impede `RootEngine.start`. O JavaScript não pode subs
 3. Verificação de tentativa anterior no mesmo boot.
 4. Seleção nativa exata de Android 16/5.4, sem fallback de Android.
 5. DirtyFrag/page-cache e patches temporários, com alvo FLAC confirmado pelo inventário HZH4 e probe nativo do último bloco antes da escrita.
-6. Hook armado, contagem stray registrada e espera instrumentada dos marcadores `/dev/df*`.
-7. Somente no checkpoint `native_df_self_insmod`, o gate único inicia o tráfego de propriedades e o `insmod` explícito.
-8. Espera dos marcadores de módulo e daemon; exit code isolado não basta.
-9. Probe do daemon, confirmação de `uid=0` e comando `id` registrado.
-10. Novo guard de foreground e carregamento do KernelSU.
-11. Verificação de `kernelsu` em `/proc/modules`, montagens e serviços; encerramento da janela e restauração nativa.
+6. Shellcode `libc++` preparado e verificado com o trampolim ainda desarmado; contagem stray registrada.
+7. Espera da page-cache em `native_settle_pages`; qualquer marcador `/dev/df*` encontrado ao final dessa janela provoca abort.
+8. `native_arm_hook` instala o trampolim e `native_hook_armed` confirma o readback, sem sleep antes do disparo.
+9. Somente no checkpoint `native_df_self_insmod`, o gate único inicia o tráfego de propriedades e o `insmod` explícito.
+10. Espera dos marcadores de módulo e daemon, probe `uid=0` e comando `id`.
+11. Novo guard de foreground, KernelSU, montagens e serviços; encerramento da janela e restauração nativa.
 
 Cada mensagem é anexada ao log privado e liberada imediatamente, com `fsync` periódico e obrigatório nos checkpoints. A última fase usa um pequeno snapshot com boot ID, regravado no mesmo inode e sincronizado para não ficar atrás do log após um panic. Após um reboot, `getSavedLog` restaura o conteúdo na mesma caixa e o status informa a fase interrompida. O diário não executa comandos, não inicia em background e não envia telemetria.
 
@@ -54,6 +54,8 @@ A UI só apresenta “Root ativo” quando daemon/root e KernelSU estão present
 - alvos vendor ausentes, menores ou divergentes do inventário HZH4 são rejeitados antes do patch;
 - readback incompleto do KO após cinco rodadas impede o carregamento do módulo;
 - tráfego de propriedades bloqueado até o checkpoint nativo exato e liberado uma única vez;
+- espera de 500 ms somente com o trampolim desarmado; ativação e disparo permanecem separados por checkpoints;
+- shellcode original restaurável mesmo quando uma falha ocorre antes da ativação do trampolim;
 - comandos longos não são truncados pelo socket de 96 bytes quando não há poll autoritativo;
 - sem terminal root arbitrário exposto na UI.
 

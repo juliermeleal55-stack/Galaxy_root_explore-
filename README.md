@@ -2,7 +2,7 @@
 
 App Android de **um clique para tentar root temporário autorizado**, com uma única tela, dados do aparelho, log nativo e links dos projetos. Sem dock, Boot Lab, diagnóstico ou páginas internas na interface 0.3.
 
-> **Estado HZH4:** v0.3 contém um port **experimental derivado**, ainda sem root físico validado. Ele permite uma tentativa real no alvo exato; não é uma promessa de root nem de segurança. O log recuperado da 0.3.4 terminou em `native_stray_check`, antes do daemon e do KernelSU. A 0.3.5 controla o tráfego que pode disparar o hook antecipadamente e registra o carregamento durante a espera; ainda não declara que o reinício foi corrigido.
+> **Estado HZH4:** v0.3 contém um port **experimental derivado**, ainda sem root físico validado. A V5 terminou em `native_settle_hook`, com 0 bloco ruim e sem marcador precoce, antes do daemon e do KernelSU. A V6 faz a espera da page-cache com o trampolim desarmado e só então ativa o hook e dispara; ainda não declara que o reinício foi corrigido.
 
 ## Uso
 

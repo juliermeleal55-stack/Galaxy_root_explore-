@@ -95,9 +95,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: v0.3.5-alpha.1
-      RELEASE_TITLE: 'Galaxy Root Explore v0.3.5 Alpha 1 — HZH4 Controlled Trigger'
-      APK_NAME: Galaxy-Root-Explore-0.3.5-alpha.1-debug.apk
+      RELEASE_TAG: v0.3.6-alpha.1
+      RELEASE_TITLE: 'Galaxy Root Explore v0.3.6 Alpha 1 — HZH4 Disarmed Settle'
+      APK_NAME: Galaxy-Root-Explore-0.3.6-alpha.1-debug.apk
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -128,13 +128,16 @@ jobs:
           - `arm64-v8a`;
           - KernelSU Manager `me.weishu.kernelsu`, versionCode `32601`, disponível em https://github.com/kurtulusakyuz/dfroot-s21/releases/tag/o1s-HZC2-v3 .
 
-          **HZH4 é um experimento derivado, sem root físico validado.** O log recuperado da 0.3.4 terminou em `native_stray_check`, antes do daemon e do KernelSU. Esta versão controla uma possível ativação antecipada do hook e melhora a evidência dessa janela; não declara que o panic foi corrigido. GYI3, outros kernels e outros modelos são bloqueados. Não force o perfil nem use este APK no Snapdragon/r9q.
+          **HZH4 é um experimento derivado, sem root físico validado.** A V5 registrou 0 bloco ruim, nenhum marcador precoce e reboot em `native_settle_hook`, antes do daemon e do KernelSU. Esta versão aguarda a page-cache com o trampolim desarmado e separa ativação e disparo; não declara que o panic foi corrigido. GYI3, outros kernels e outros modelos são bloqueados. Não force o perfil nem use este APK no Snapdragon/r9q.
 
           ### Novidades
 
-          - tráfego de propriedades bloqueado até o checkpoint nativo exato `native_df_self_insmod`, com liberação única e testes contra fases parecidas;
-          - contagem stray registrada antes da espera e poll de seis marcadores `/dev/df*` durante a janela de 500 ms;
-          - snapshot da última fase regravado no mesmo inode com `fsync`, evitando o atraso observado na 0.3.4;
+          - shellcode preparado com o trampolim desarmado; espera da page-cache de 500 ms ocorre antes de `native_arm_hook`;
+          - checkpoints separados para preparação, espera, ativação, hook armado e `df_self`, sem sleep entre ativação e disparo;
+          - abort fail-closed se algum marcador `/dev/df*` surgir antes da ativação e restauração do shellcode mesmo em falha pré-arm;
+          - tráfego de propriedades bloqueado até `native_df_self_insmod`, com liberação única e testes contra fases parecidas;
+          - contagem stray registrada antes da espera e checagem de seis marcadores ao final da janela desarmada;
+          - snapshot da última fase no mesmo inode com `fsync`, validado fisicamente pela fase V5 recuperada;
           - caixa de log com gravação contínua e restauração automática depois do reboot, validada fisicamente na 0.3.4;
           - checkpoints persistentes para `crash_dump`, `df_self`, primeiro `insmod`, daemon, `insmod` do KernelSU, mounts, serviços e cleanup;
           - aviso com a última fase interrompida, sem IMEI, serial, telemetria ou execução em background;

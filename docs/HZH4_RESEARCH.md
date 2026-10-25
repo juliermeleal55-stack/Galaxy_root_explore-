@@ -91,7 +91,13 @@ A 0.3.5 faz três alterações delimitadas:
 2. O nativo grava a contagem stray antes da espera, emite `native_settle_hook` e consulta seis marcadores a cada 10 ms durante os 500 ms, para distinguir carregamento antecipado de ausência de módulo.
 3. O snapshot de fase é regravado no mesmo inode com `fsync`, sem trocar o mecanismo já validado do log completo.
 
-Nenhum offset, import, layout, módulo ou guarda de firmware foi alterado por suposição. Essas mudanças não comprovam que o panic foi eliminado; a próxima tentativa física continua obrigatória.
+Nenhum offset, import, layout, módulo ou guarda de firmware foi alterado por suposição na 0.3.5.
+
+O teste físico da 0.3.5 confirmou o snapshot no mesmo inode, mas ainda terminou em reboot. O final recuperado foi `stray meter: 0 round-0 bad blocks` seguido de `native_settle_hook`; não apareceram `early marker`, resumo da espera, `triggering`, daemon ou KernelSU. O tráfego de propriedades do app estava bloqueado nesse intervalo. Isso não exclui uma chamada externa ao hook nem uma falha de cache: a primeira consulta ocorria somente após 10 ms e os marcadores do shellcode são criados depois de suas primeiras instruções.
+
+A 0.3.6 separa `prepare_hook` de `arm_hook`. O shellcode e o trampolim original são preparados sem instalar o branch; a espera de 500 ms ocorre em `native_settle_pages`, com o trampolim desarmado. Qualquer marcador `/dev/df*` encontrado ao final dessa janela provoca abort. Depois, `native_arm_hook` instala o trampolim, `native_hook_armed` confirma o readback e o disparo ocorre sem outro sleep. Uma falha antes da ativação também restaura o shellcode original.
+
+Assim, reboot em `native_settle_pages` aponta para a preparação/cache sem hook ativo; reboot em `native_arm_hook` ou `native_hook_armed` delimita a ativação. Os bytes dos módulos, o shellcode e os offsets dinâmicos não foram alterados. A próxima tentativa física continua obrigatória e não há declaração de panic corrigido.
 
 ## Validação física necessária
 

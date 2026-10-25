@@ -93,10 +93,18 @@ def main() -> None:
         fail("native same-kernel Android fallback guard is missing")
     for required in ("kHzH4KoTargetBytes = 106120", "read_vendor_content(kHzH4KoTargetBytes - 16",
                      "patch #2 verification failed", "verified = 1",
-                     "@phase native_settle_hook", "early marker: hook fired",
-                     "@phase native_df_self_insmod", "@phase native_cleanup"):
+                     "prepare_hook", "arm_hook", "trampoline remains disarmed",
+                     "@phase native_libcxx_prepared", "@phase native_settle_pages",
+                     "@phase native_arm_hook", "@phase native_hook_armed",
+                     "pre-arm markers:", "@phase native_df_self_insmod", "@phase native_cleanup"):
         if required not in native:
             fail(f"native HZH4 vendor/readback guard is missing: {required}")
+    ordered = ("native_settle_pages", "native_arm_hook", "native_hook_armed", "native_df_self_insmod")
+    positions = [native.index(f'REPORTLN("@phase {phase}")') for phase in ordered]
+    if positions != sorted(positions):
+        fail("disarmed settle, hook arm and explicit trigger are out of order")
+    if "usleep(" in native[positions[1]:positions[-1]]:
+        fail("the live-hook window must not contain the old settling sleep")
 
     runner = (ROOT / "android/app/src/main/java/df/root/ExploitRunner.java").read_text(encoding="utf-8")
     if "/data/user_de/0/df.root" in runner or "MainActivity.foreground" in runner:
