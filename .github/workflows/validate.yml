@@ -89,7 +89,7 @@ jobs:
             BUILD_LOG="$BUILD_LOG" python3 - <<'PY'
           import os
           from pathlib import Path
-          text = Path(os.environ["BUILD_LOG"]).read_text(errors="replace")[-12000:]
+          text = Path(os.environ["BUILD_LOG"]).read_text(errors="replace")[-3000:]
           escaped = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
           print("::error title=Android build failure::" + escaped)
           PY
