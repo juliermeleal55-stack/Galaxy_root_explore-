@@ -17,7 +17,7 @@ jobs:
       - name: Install read-only kernel readers
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends abootimg binutils file python3-pip
+          sudo apt-get install -y --no-install-recommends abootimg binutils file lz4 python3-pip
           python3 -m pip install --break-system-packages vmlinux-to-elf
       - name: Inspect exact public HZH4 kernel package
         run: |
@@ -29,6 +29,10 @@ jobs:
           curl --fail --location --retry 3 --output "$WORK/kernel.tar" "$URL"
           tar -tvf "$WORK/kernel.tar" > tar-members.txt
           tar -xf "$WORK/kernel.tar" -C "$WORK/unpack"
+          for IMAGE in "$WORK"/unpack/*.lz4; do
+            [ -f "$IMAGE" ] || continue
+            lz4 -d --force "$IMAGE" "${IMAGE%.lz4}" >/dev/null
+          done
           find "$WORK/unpack" -maxdepth 2 -type f -printf '%s %f\n' | sort -n > extracted-files.txt
           BOOT=$(find "$WORK/unpack" -maxdepth 2 -type f -name 'boot.img' -print -quit)
           : > boot-header.txt
