@@ -54,7 +54,7 @@ Na V8, o desvio direto ao servidor eliminou o grandchild/`df_self`, mas o teste 
 
 A V9 remove o servidor inline e o clone completo desse intervalo. O filho usa `CLONE_VM|CLONE_VFORK|SIGCHLD`, cria `dfX0` e chama imediatamente `execve` no `sud` dinâmico preparado pelo staging. O pai de `init` fica suspenso apenas até `execve`/`exit` e depois retorna pela trampolinagem restaurada. Em erro de `execve`, o filho grava o retorno negativo em `dfws` e só depois publica `dfE1`.
 
-O Java fornece o caminho absoluto real do asset staged. O nativo valida tamanho e `X_OK`, conclui `patch_ko` e só então sobrescreve o buffer compartilhado de 64 bytes. O layout reutiliza esse buffer para o caminho, coloca padding antes da epilogagem e mantém a instrução restaurada adjacente ao salto final. `.org 1284` e uma asserção do assembler fixam o estágio em 1328 bytes.
+O Java fornece o caminho absoluto real do asset staged. O nativo valida tamanho e `X_OK`, conclui `patch_ko` e só então sobrescreve o buffer compartilhado de 64 bytes. O layout reutiliza esse buffer para o caminho, coloca padding antes da epilogagem e mantém a instrução restaurada adjacente ao salto final. `.org 1284` e `.org 1328` fixam o estágio em 1328 bytes; qualquer excesso provoca erro de endereço retrocedido no assembler.
 
 Essa rota pressupõe que `vfork` + `execve` evite a falha comum e que o `sud` dinâmico em armazenamento privado possa executar no contexto resultante. Ambas as premissas estão **não validadas** em HZH4; SELinux/dynamic linker podem falhar depois de `dfX0`. O verificador rejeita clone completo, servidor inline, grandchild, caminho hardcoded e alterações na ordem de identidade. O controller não espera `dfr0`, não exige KernelSU Manager e não chama `loadKsu`.
 

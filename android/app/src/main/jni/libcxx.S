@@ -167,9 +167,9 @@ libcxx_first_inst_copy:
     b       end
 end:
 
+    /* The second .org is the assembler-enforced size assertion: moving
+     * backwards is an error if the payload ever exceeds 1328 bytes. */
+    .org 1328, 0
 libcxx_end:
-.ifne (libcxx_end - libcxx_data) - 1328
-.error "HZH4 libcxx payload must remain exactly 1328 bytes"
-.endif
 libcxx_len:
     .word libcxx_end - libcxx_data

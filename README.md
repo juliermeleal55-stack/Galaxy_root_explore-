@@ -43,7 +43,7 @@ O port reutiliza a cadeia `kurtulusakyuz/dfroot-s21` no commit `5770730529430497
 - o kernel HZH4 exato foi lido em modo somente pesquisa: 5/5 imports do bootstrap e 139/139 do KernelSU estão presentes no inventário recuperado;
 - na V9, um único `clone(CLONE_VM|CLONE_VFORK|SIGCHLD)` suspende o pai de `init` somente até o filho executar `execve` ou `exit`; o filho não retorna sobre a pilha compartilhada;
 - o caminho real do `sud` vem do staging do pacote, é validado como executável e reutiliza o buffer de 64 bytes somente depois de `patch_ko`; não há pacote hardcoded no shellcode;
-- `dfX0` registra a chegada ao `execve`; em falha, `dfws` recebe o `errno` negativo antes de `dfE1`; o estágio continua com exatamente 1328 bytes por `.org` e asserção do assembler;
+- `dfX0` registra a chegada ao `execve`; em falha, `dfws` recebe o `errno` negativo antes de `dfE1`; o estágio continua com exatamente 1328 bytes por `.org 1284`/`.org 1328`, com erro do assembler se o código ultrapassar os limites;
 - `dfm0` do `sud` ocorre antes do `bind`, portanto o controlador espera `/dev/.sud` e executa um comando exato com `id`; somente saída concluída, `id -u = 0` e `dfROOTED` permitem mostrar root parcial;
 - KernelSU e `loadKsu` continuam fora da rota ativa; o Shizuku é tentado somente depois dessa identidade.
 

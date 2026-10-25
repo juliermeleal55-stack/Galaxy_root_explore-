@@ -152,7 +152,7 @@ jobs:
           - um único `clone(CLONE_VM|CLONE_VFORK|SIGCHLD)` substitui o clone completo; o pai de `init` retorna quando o filho faz `execve`/`exit`;
           - o filho cria `dfX0` e executa imediatamente o `sud` standalone já empacotado; o servidor inline, grandchild, `insmod` do `df_self` e KernelSU ficam fora da rota;
           - o Java fornece o caminho absoluto real do `sud` staged; o nativo valida tamanho/`X_OK` e reutiliza o buffer de 64 bytes somente depois de `patch_ko`;
-          - o estágio permanece com exatamente **1328 bytes**, imposto por `.org` e asserção do assembler; a instrução restaurada e o salto final permanecem adjacentes;
+          - o estágio permanece com exatamente **1328 bytes**, imposto por `.org 1284`/`.org 1328`, que fazem o assembler falhar se o código exceder esses limites; a instrução restaurada e o salto final permanecem adjacentes;
           - se `execve` retornar, o `errno` negativo é gravado em `dfws` antes do marcador `dfE1`;
           - `dfm0` vem do `sud` antes do `bind`: o Java espera `/dev/.sud` e não trata esse marcador como root;
           - o probe vazio da V8 foi substituído por um comando exato de 81 bytes que preserva a saída de `id`, testa `id -u = 0`, cria `dfROOTED` somente com uid=0 e marca `dfD` ao concluir;

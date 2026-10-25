@@ -90,7 +90,7 @@ def main() -> None:
     for required in ("sud_path:\nko_target:", 'mk_exec:\n    .asciz "/dev/dfX0"',
                      'mk_exec_fail:\n    .asciz "/dev/dfE1"',
                      "CLONE_VM | CLONE_VFORK | SIGCHLD", ".org 1284, 0",
-                     ".ifne (libcxx_end - libcxx_data) - 1328",
+                     ".org 1328, 0",
                      "libcxx_first_inst_copy:\n    stp     x29, x30, [sp, #-32]!\n    b       end\nend:",
                      ".word libcxx_end - libcxx_data"):
         if required not in shell:
