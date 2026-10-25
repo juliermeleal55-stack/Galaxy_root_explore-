@@ -1,0 +1,54 @@
+name: inspect-hzh4-vendor
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/inspect-hzh4-vendor.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install filesystem readers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends erofs-utils f2fs-tools unzip file
+      - name: Read exact public HZH4 vendor image
+        run: |
+          set -euo pipefail
+          URL='https://github.com/saadelasfur/proprietary_vendor_samsung_r9x/releases/download/G990EXXSOHZH4_ZTO/G990EXXSOHZH4_vendor.zip'
+          curl --fail --location --retry 3 --output vendor.zip "$URL"
+          unzip -q vendor.zip
+          file vendor.img
+          mkdir -p /tmp/hzh4-vendor
+          sudo mkdir -p /mnt/hzh4-vendor
+          cleanup() { sudo umount /mnt/hzh4-vendor 2>/dev/null || true; }
+          trap cleanup EXIT
+          if sudo mount -o loop,ro vendor.img /mnt/hzh4-vendor; then
+            ROOT=/mnt/hzh4-vendor
+          else
+            mkdir -p /tmp/hzh4-vendor/extracted
+            sudo dump.erofs --extract=/tmp/hzh4-vendor/extracted --force vendor.img
+            ROOT=/tmp/hzh4-vendor/extracted
+          fi
+          sudo find "$ROOT/lib64" -maxdepth 3 -type f -name '*.so' -printf '%s %P\n' | sort -n > lib64-inventory.txt
+          echo '=== Preferred demand-loaded candidates ==='
+          grep -E 'stagefright|soundfx|recordalive|wrappergps|camera_vpl|triple' lib64-inventory.txt || true
+          echo '=== Full lib64 inventory (bytes relative-path) ==='
+          cat lib64-inventory.txt
+          {
+            echo '# HZH4 vendor lib64 inventory'
+            echo 'Source: public G990EXXSOHZH4_ZTO vendor.img; sizes in bytes.'
+            echo '```text'
+            cat lib64-inventory.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hzh4-vendor-lib64-inventory
+          path: lib64-inventory.txt
+          retention-days: 3
