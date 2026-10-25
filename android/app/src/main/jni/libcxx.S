@@ -168,7 +168,7 @@ libcxx_first_inst_copy:
 end:
 
 libcxx_end:
-.if (libcxx_end - libcxx_data) != 1328
+.ifne (libcxx_end - libcxx_data) - 1328
 .error "HZH4 libcxx payload must remain exactly 1328 bytes"
 .endif
 libcxx_len:
