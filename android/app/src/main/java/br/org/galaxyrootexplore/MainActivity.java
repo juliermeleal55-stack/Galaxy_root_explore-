@@ -9,9 +9,11 @@ import df.root.RootSession;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+        // BridgeActivity creates the bridge in super.onCreate(). Custom
+        // plugins must be added to bridgeBuilder before that happens.
         registerPlugin(DeviceInfoPlugin.class);
         registerPlugin(RootEnginePlugin.class);
+        super.onCreate(savedInstanceState);
     }
 
     @Override

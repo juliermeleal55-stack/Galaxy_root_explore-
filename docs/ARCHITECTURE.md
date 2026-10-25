@@ -1,4 +1,4 @@
-# Arquitetura — v0.3.0
+# Arquitetura — v0.3.1
 
 ## Objetivo
 

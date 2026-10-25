@@ -105,6 +105,15 @@ def main() -> None:
         if required not in target:
             fail(f"native HZH4 preflight is missing: {required}")
 
+    activity = (ROOT / "android/app/src/main/java/br/org/galaxyrootexplore/MainActivity.java").read_text(encoding="utf-8")
+    bridge_init = activity.find("super.onCreate(savedInstanceState);")
+    if bridge_init < 0:
+        fail("MainActivity bridge initialization is missing")
+    for plugin in ("DeviceInfoPlugin", "RootEnginePlugin"):
+        registration = activity.find(f"registerPlugin({plugin}.class);")
+        if registration < 0 or registration > bridge_init:
+            fail(f"{plugin} must be registered before super.onCreate")
+
     manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
     for forbidden in ("RECEIVE_BOOT_COMPLETED", "BootReceiver", "USE_FULL_SCREEN_INTENT"):
         if forbidden in manifest:

@@ -25,6 +25,7 @@ export function OneClickRootPage() {
       setStatus(next);
       setStarting(false);
     } catch (cause) {
+      setStarting(false);
       setError(cause instanceof Error ? cause.message : String(cause));
     }
   }, [isNative]);
@@ -94,7 +95,7 @@ export function OneClickRootPage() {
       : !isNative
         ? 'USE O APK ANDROID'
         : !status
-          ? 'VERIFICANDO APARELHO…'
+          ? error ? 'PLUGIN NATIVO INDISPONÍVEL' : 'VERIFICANDO APARELHO…'
           : consumed
             ? 'REINICIE PARA TENTAR NOVAMENTE'
             : blocked
@@ -103,7 +104,7 @@ export function OneClickRootPage() {
   const disabled = !isNative || active || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.0',
+    '* app version: 0.3.1',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
