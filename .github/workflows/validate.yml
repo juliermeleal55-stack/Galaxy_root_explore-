@@ -59,3 +59,72 @@ jobs:
           name: galaxy-root-explore-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
+
+  release:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release]')
+    needs: android
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: v0.1.0-alpha.1
+      RELEASE_TITLE: 'Galaxy Root Explore v0.1.0 Alpha 1 — Diagnóstico'
+      APK_NAME: Galaxy-Root-Explore-0.1.0-alpha.1-debug.apk
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: galaxy-root-explore-debug
+          path: artifact
+      - name: Package release
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp artifact/app-debug.apk "release/$APK_NAME"
+          (cd release && sha256sum "$APK_NAME" > SHA256SUMS.txt)
+      - name: Publish GitHub Release
+        working-directory: release
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'EOF'
+          ## Pré-lançamento de diagnóstico
+
+          Esta é a primeira versão pública do **Galaxy Root Explore**, voltada ao **Samsung Galaxy S21 FE 5G Exynos (SM-G990E / r9s)**.
+
+          **Importante:** esta versão não executa root, exploit, desbloqueio de bootloader, carregamento de módulos ou gravação de partições.
+
+          ### Funcionalidades
+
+          - leitura local de modelo, chipset, Android, patch, firmware e kernel;
+          - coletor ADB e preenchimento manual pela versão web;
+          - matriz conservadora para DFRoot, Root My Galaxy e Magisk;
+          - importação e exportação de diagnóstico sem IMEI ou número de série.
+
+          ### Instalação e uso
+
+          1. Baixe o APK e, se desejar, confira o hash em `SHA256SUMS.txt`.
+          2. Instale somente em um aparelho próprio ou explicitamente autorizado. O Android pode solicitar permissão para instalar apps desta origem.
+          3. Abra o app e toque em **Ler aparelho**.
+          4. Revise os dados e use **Exportar relatório** somente quando necessário.
+
+          Este é um APK **debug**, assinado com chave de desenvolvimento e marcado como pré-lançamento. Ainda não foi validado em um SM-G990E físico por este projeto.
+
+          ### Validação da publicação
+
+          O pacote foi publicado somente após testes TypeScript, Python e JVM, build web e `assembleDebug` passarem na mesma execução da CI.
+          EOF
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              --target "$GITHUB_SHA" \
+              --title "$RELEASE_TITLE" \
+              --notes-file notes.md \
+              --prerelease
+          else
+            gh release edit "$RELEASE_TAG" \
+              --title "$RELEASE_TITLE" \
+              --notes-file notes.md \
+              --prerelease
+          fi
+          gh release upload "$RELEASE_TAG" "$APK_NAME" SHA256SUMS.txt --clobber

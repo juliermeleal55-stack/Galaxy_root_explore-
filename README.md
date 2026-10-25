@@ -4,6 +4,10 @@ Laboratório Android para **diagnóstico e pesquisa de compatibilidade de root a
 
 > **Status: fase 01 — diagnóstico.** Este incremento não executa exploit, não chama `su`, não carrega módulos de kernel, não desbloqueia bootloader e não grava partições. Nenhum método é apresentado como pronto para o S21 FE Exynos.
 
+## Baixar o APK
+
+O APK debug e seu SHA-256 estão publicados na release [**v0.1.0-alpha.1 — Diagnóstico**](https://github.com/juliermeleal55-stack/Galaxy_root_explore-/releases/tag/v0.1.0-alpha.1). É um pré-lançamento; instale somente em aparelho próprio ou autorizado.
+
 ## Por que este projeto existe
 
 Root em Galaxy depende de mais do que o nome comercial do aparelho. Modelo, codinome, firmware, fingerprint e kernel precisam convergir. Em particular:
