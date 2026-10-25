@@ -104,7 +104,7 @@ public class RootEnginePlugin extends Plugin {
         Future<Integer> exploit = null;
         boolean nativeStarted = false;
         try {
-            emitStage("preflight", "active", "Alvo GYI3 confirmado; iniciando com a tela aberta.");
+            emitStage("preflight", "active", "Alvo HZH4 confirmado; iniciando com a tela aberta.");
             Context context = getContext();
             emitStage("exploit", "active", "Executando DirtyFrag e verificando o daemon.");
             exploit = exploitExecutor.submit(() -> ExploitRunner.run(context, reporter, false, false));

@@ -109,6 +109,7 @@ export function OneClickRootPage() {
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
     `* kernel version: ${status?.kernelRelease || 'aguardando Android'}`,
     `* manager: ${status ? status.managerInstalled ? 'KernelSU 32601 detectado' : 'não detectado / incompatível' : 'aguardando Android'}`,
+    '* port: HZH4 experimental derivado · sem validação física',
   ];
 
   return (

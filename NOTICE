@@ -18,7 +18,10 @@ This distribution includes a modified integration of:
 
 The full dfroot-s21 corresponding source tree is referenced as a Git submodule
 in third_party/dfroot-s21. Local integration changes are visible in this
-repository, including dynamic application paths and the Capacitor controller.
+repository, including dynamic application paths, the Capacitor controller,
+exact Android 16 selection, vendor target checks, and a reproducible HZH4
+vermagic-only derivation of the two reviewed 5.4 module binaries. The derived
+modules are experimental and are not represented as hardware-validated.
 No ownership of upstream projects is implied. Samsung, Galaxy and KernelSU
 names belong to their respective owners.
 

@@ -30,7 +30,7 @@ export interface FirmwareTarget {
   firmware: string;
   kernelRelease: string;
   buildFingerprint?: string;
-  verification: 'static-analysis' | 'community-reported' | 'device-tested';
+  verification: 'static-analysis' | 'community-reported' | 'device-tested' | 'experimental-derived';
   adapterIntegrated: boolean;
 }
 

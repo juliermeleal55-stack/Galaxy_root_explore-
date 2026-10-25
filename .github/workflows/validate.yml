@@ -96,7 +96,7 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
       RELEASE_TAG: v0.3.0-alpha.1
-      RELEASE_TITLE: 'Galaxy Root Explore v0.3.0 Alpha 1 — S21 FE Temporary Root'
+      RELEASE_TITLE: 'Galaxy Root Explore v0.3.0 Alpha 1 — HZH4 Experimental Root'
       APK_NAME: Galaxy-Root-Explore-0.3.0-alpha.1-debug.apk
     steps:
       - uses: actions/download-artifact@v7
@@ -123,17 +123,19 @@ jobs:
           ### Alvo obrigatório
 
           - `SM-G990E` / `r9s` / Exynos 2100;
-          - Android 15, firmware **`G990EXXSIGYI3`**;
-          - kernel **`5.4.242-30976065-abG990EXXSIGYI3`**;
+          - Android 16 / API 36, firmware **`G990EXXSOHZH4`**;
+          - kernel **`5.4.242-32179049-abG990EXXSOHZH4`**;
           - `arm64-v8a`;
           - KernelSU Manager `me.weishu.kernelsu`, versionCode `32601`, disponível em https://github.com/kurtulusakyuz/dfroot-s21/releases/tag/o1s-HZC2-v3 .
 
-          **HZH4/Android 16, outros kernels e outros modelos são bloqueados.** Não force o perfil nem use este APK no Snapdragon/r9q.
+          **HZH4 é um experimento derivado, sem validação física.** GYI3, outros kernels e outros modelos são bloqueados. Não force o perfil nem use este APK no Snapdragon/r9q.
 
           ### Novidades
 
-          - integração do port S21 de DirtyFrag com daemon root e KernelSU;
-          - consentimento explícito, execução somente em foreground e uma tentativa por boot;
+          - port HZH4 derivado do DFRoot S21, com daemon root e KernelSU;
+          - derivação reproduzível vermagic-only, hashes fixos e `__versions` vazio verificado;
+          - seleção nativa Android 16/5.4 sem fallback e guarda de tamanho do alvo `/vendor/lib64`;
+          - consentimento pelo clique, execução somente em foreground e uma tentativa por boot;
           - preflight fail-closed no plugin nativo;
           - confirmação por daemon, `id`, `/proc/modules`, montagens e serviços;
           - uma única tela, sem dock ou páginas internas, com botão de root e log real;
@@ -141,7 +143,7 @@ jobs:
 
           ### Evidência e limites
 
-          A compatibilidade GYI3 vem de **relato comunitário**, não de validação física do projeto. O projeto não obteve root em um aparelho real nesta fase e não garante sucesso.
+          O port HZH4 muda somente o `vermagic` dos módulos e reutiliza o resolver em runtime. Isso **não comprova** imports, ABI, layouts, CFI, DEFEX, RKP ou SELinux. Nenhum root HZH4 foi validado fisicamente; panic, reboot ou falha de módulo são resultados possíveis.
 
           Não grava `boot`, `AP` ou `vbmeta` e não desbloqueia o bootloader. O root é temporário e sai no reboot, mas arquivos de suporte em `/data/adb` podem permanecer; portanto, não é uma cadeia somente em RAM. SELinux pode ficar permissivo até o reboot.
 
@@ -149,7 +151,7 @@ jobs:
 
           1. Confira o SHA-256 em `SHA256SUMS.txt` e instale o APK debug. Pode ser necessário desinstalar uma alpha com outra assinatura.
           2. Instale o gerenciador KernelSU compatível indicado acima.
-          3. Abra **Root**, confira o preflight, marque o consentimento e toque em **Obter root temporário**.
+          3. Abra o app, confira o preflight e o aviso experimental e toque em **Obter root temporário**.
           4. Mantenha o app em primeiro plano até o resultado. Não repita a cadeia no mesmo boot.
 
           Documentação: `README.md`, `docs/ROOT_ENGINE.md` e `docs/devices/SM-G990E.md` no código desta tag. Build produzido pelo GitHub Actions a partir do commit desta release.

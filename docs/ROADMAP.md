@@ -21,16 +21,17 @@ O progresso descreve código integrado, não garantia de root. Cada fase preserv
 
 - [x] interface mínima de um clique, sem páginas internas;
 - [x] port S21 fixado em submodule e proveniente de código auditável;
-- [x] preflight nativo para SM-G990E/r9s/GYI3/kernel/Android/ABI;
+- [x] preflight nativo para SM-G990E/r9s/HZH4/kernel/Android/ABI;
 - [x] consentimento, foreground e uma tentativa por boot;
 - [x] daemon root, `id`, KernelSU, montagens e serviços com logs;
 - [x] hashes críticos e verificação de assets/autoboot;
 - [x] build nativo integrado à CI;
-- [ ] validação física do projeto em SM-G990E/GYI3;
+- [x] derivação HZH4 reproduzível, seleção Android 16 exata e guarda de tamanho vendor;
+- [ ] validação física do projeto em SM-G990E/HZH4;
 - [ ] evidência de reboot, limpeza e recuperação;
 - [ ] relatório sanitizado de uma tentativa real.
 
-HZH4/Android 16 continua fora do escopo executável.
+HZH4/Android 16 está no escopo como tentativa experimental derivada; sucesso e segurança continuam não validados.
 
 ## Fase 04 — Endurecimento
 

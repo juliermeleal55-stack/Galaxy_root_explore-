@@ -1,6 +1,6 @@
 import type { RootMethod } from '../types';
 
-export const CATALOG_SNAPSHOT_DATE = '2026-10-25';
+export const CATALOG_SNAPSHOT_DATE = '2026-10-24';
 
 /**
  * Catálogo deliberadamente pequeno e auditável. Um modelo semelhante nunca é
@@ -14,27 +14,27 @@ export const ROOT_METHODS: RootMethod[] = [
     vulnerability: 'CVE-2026-43284',
     kind: 'temporary-exploit',
     maturity: 'research',
-    summary: 'Executor experimental integrado somente para o firmware GYI3.',
+    summary: 'Port experimental derivado somente para o firmware HZH4.',
     description:
-      'A cadeia integrada é derivada do DFRoot for S21 e usa DirtyFrag, daemon uid=0 e KernelSU. Um relato comunitário documenta root em SM-G990E/GYI3; isso não é validação do projeto nem suporte a outras builds. HZH4/Android 16 permanece bloqueado.',
+      'A cadeia é derivada do DFRoot for S21 e usa DirtyFrag, daemon uid=0 e KernelSU. O port HZH4 reutiliza o resolver em runtime e altera somente o vermagic dos módulos 5.4, com seleção Android 16 e guarda de tamanho do alvo vendor. Não houve validação física; GYI3 e todas as outras builds permanecem bloqueados.',
     sourceUrl: 'https://github.com/kurtulusakyuz/dfroot-s21',
     sourceLabel: 'kurtulusakyuz/dfroot-s21',
     supportedModels: ['SM-G990E'],
     supportedCodenames: ['r9s'],
     targets: [
       {
-        id: 'r9s-G990EXXSIGYI3-dirtyfrag',
+        id: 'r9s-G990EXXSOHZH4-dirtyfrag',
         models: ['SM-G990E'],
         codenames: ['r9s'],
-        firmware: 'G990EXXSIGYI3',
-        kernelRelease: '5.4.242-30976065-abG990EXXSIGYI3',
-        verification: 'community-reported',
+        firmware: 'G990EXXSOHZH4',
+        kernelRelease: '5.4.242-32179049-abG990EXXSOHZH4',
+        verification: 'experimental-derived',
         adapterIntegrated: true,
       },
     ],
     requirements: [
-      'SM-G990E/r9s, Android 15 e arm64-v8a',
-      'Firmware G990EXXSIGYI3 e kernel 30976065 exatos',
+      'SM-G990E/r9s, Android 16 e arm64-v8a',
+      'Firmware G990EXXSOHZH4 e kernel 32179049 exatos',
       'KernelSU Manager compatível, versionCode 32601',
       'Consentimento, backup, tela aberta e recuperação disponível',
     ],

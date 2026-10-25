@@ -3,7 +3,7 @@
   "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Root temporário autorizado para o Galaxy S21 FE GYI3, com Payload Lab e preflight nativo.",
+  "description": "Tentativa experimental de root temporário autorizado para o Galaxy S21 FE HZH4, com preflight nativo e log real.",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",

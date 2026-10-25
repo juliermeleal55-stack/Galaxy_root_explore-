@@ -2,15 +2,13 @@
 
 ## Objetivo
 
-Executor temporário autorizado para um único SM-G990E/GYI3, com diagnóstico e Payload Lab ao redor. Compatibilidade aproximada e sucesso simulado são falhas de segurança.
+Tentativa de root temporário autorizado para um único SM-G990E/HZH4, em uma tela mínima. O port é experimental e sem validação física; compatibilidade aproximada e sucesso simulado são falhas de segurança.
 
 ## Fluxo principal
 
 ```text
 Aparelho real
-  -> DeviceInfoPlugin / relatório ADB sanitizado
-  -> preflight TypeScript (orientação)
-  -> RootPage: consentimento + app visível
+  -> OneClickRootPage: status e clique autorizado + app visível
   -> RootEnginePlugin.start
   -> RootTarget: validação nativa independente
   -> ExploitRunner / df_self / df_sh
@@ -19,7 +17,7 @@ Aparelho real
   -> statusRoot por poll
 ```
 
-O app web executa apenas o diagnóstico e o Boot Lab. O botão de root é informativo e desabilitado sem Capacitor.
+O app web não executa diagnóstico nem root: o botão é informativo e desabilitado sem Capacitor.
 
 ## Camadas
 
@@ -35,7 +33,9 @@ O app web executa apenas o diagnóstico e o Boot Lab. O botão de root é inform
 | `RootTarget.java` | modelo/kernel/Android/ABI/gerenciador nativos |
 | `ExploitRunner.java` | cadeia S21 adaptada, polls e janela de patches |
 | `RootSession.java` | estado compartilhado de foreground com `MainActivity` |
-| `third_party/dfroot-s21` | C/assembly/CMake upstream em commit fixado |
+| `third_party/dfroot-s21` | fonte e artefatos upstream em commit fixado |
+| `android/app/src/main/jni` | engine local com seleção exata Android 16/5.4 |
+| `scripts/build_hzh4_port.py` | derivação vermagic-only reproduzível |
 | `scripts/verify_s21_engine.py` | proveniência, hashes e política de autoboot |
 
 ## Contrato nativo
@@ -51,7 +51,7 @@ O app web executa apenas o diagnóstico e o Boot Lab. O botão de root é inform
 ## Boundaries de segurança
 
 1. Sem autoexecução, receiver de boot ou download de payload.
-2. Consentimento verificado no plugin, não apenas na checkbox.
+2. Consentimento do clique verificado no plugin, não apenas na interface.
 3. Executor fail-closed no Java, mesmo se a web for modificada.
 4. Uma cadeia por vez e uma tentativa consumida por boot.
 5. Foreground exigido antes do exploit e antes do LKM.
@@ -73,6 +73,6 @@ O executor não baixa payloads. A única rede normal da web é o serviço de des
 
 - CI: engine verifier, 29 testes TypeScript, 6 Python, 8 JVM, build web e APK debug.
 - Assinatura: debug enquanto não houver identidade release protegida.
-- Não executado pelo projeto: root em hardware físico, recuperação após falha real e compatibilidade com HZH4.
+- Não executado pelo projeto: root HZH4 em hardware físico e recuperação após falha real.
 
-“Compila” e “há relato comunitário” não equivalem a “root validado no aparelho”.
+“Compila” e “o vermagic corresponde” não equivalem a “root validado no aparelho”.

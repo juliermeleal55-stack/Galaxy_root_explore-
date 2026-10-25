@@ -28,7 +28,7 @@ android {
     }
     externalNativeBuild {
         cmake {
-            path "$rootDir/../third_party/dfroot-s21/app/src/main/jni/CMakeLists.txt"
+            path "src/main/jni/CMakeLists.txt"
         }
     }
     packaging {

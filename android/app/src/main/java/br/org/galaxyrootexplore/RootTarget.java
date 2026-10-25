@@ -9,9 +9,9 @@ import java.util.Locale;
 public final class RootTarget {
     public static final String MODEL = "SM-G990E";
     public static final String CODENAME = "r9s";
-    public static final String FIRMWARE = "G990EXXSIGYI3";
-    public static final String KERNEL = "5.4.242-30976065-abG990EXXSIGYI3";
-    public static final String ANDROID = "15";
+    public static final String FIRMWARE = "G990EXXSOHZH4";
+    public static final String KERNEL = "5.4.242-32179049-abG990EXXSOHZH4";
+    public static final String ANDROID = "16";
     public static final String ABI = "arm64-v8a";
     public static final long MANAGER_VERSION = 32601L;
 
@@ -23,9 +23,9 @@ public final class RootTarget {
         List<String> reasons = new ArrayList<>();
         if (!MODEL.equalsIgnoreCase(clean(model))) reasons.add("Modelo diferente de SM-G990E.");
         if (!CODENAME.equals(clean(codename).toLowerCase(Locale.ROOT))) reasons.add("Codinome diferente de r9s.");
-        if (!FIRMWARE.equals(clean(firmware))) reasons.add("Firmware não é G990EXXSIGYI3.");
-        if (!KERNEL.equals(clean(kernel))) reasons.add("Kernel não corresponde ao perfil 30976065.");
-        if (!ANDROID.equals(clean(androidRelease)) || !"35".equals(clean(sdk))) reasons.add("O executor exige Android 15 / API 35.");
+        if (!FIRMWARE.equals(clean(firmware))) reasons.add("Firmware não é G990EXXSOHZH4.");
+        if (!KERNEL.equals(clean(kernel))) reasons.add("Kernel não corresponde ao perfil HZH4 32179049.");
+        if (!ANDROID.equals(clean(androidRelease)) || !"36".equals(clean(sdk))) reasons.add("O executor exige Android 16 / API 36.");
         if (!ABI.equals(clean(abi))) reasons.add("O executor exige arm64-v8a.");
         return new Evaluation(reasons);
     }

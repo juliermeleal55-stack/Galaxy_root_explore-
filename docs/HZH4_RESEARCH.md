@@ -1,4 +1,4 @@
-# Pesquisa HZH4 — SM-G990E / Android 16
+# Port experimental HZH4 — SM-G990E / Android 16
 
 Data da revisão: 24/10/2026.
 
@@ -13,35 +13,59 @@ Firmware:        G990EXXSOHZH4
 Kernel:          5.4.242-32179049-abG990EXXSOHZH4
 ```
 
-A captura fornecida mostra o DFRoot genérico 4.7 encerrando com `Unsupported kernel 5.4 android 11`. Isso é rejeição de compatibilidade do loader genérico, não evidência de que um port específico seja impossível.
+A captura fornecida mostra o DFRoot genérico 4.7 encerrando com `Unsupported kernel 5.4 android 11`. Isso é rejeição do loader genérico, não evidência de que um port específico seja impossível.
 
-## Resultado da pesquisa
+## Base e pesquisa
 
 | Fonte | Resultado |
 | --- | --- |
-| `diabl0w/DFRoot` v4.7 | Não possui KMI 5.4 para este aparelho; o erro da captura é esperado. |
-| `kurtulusakyuz/dfroot-s21` | Código disponível, mas `df_self` e `kko` têm `vermagic=5.4.242-30958140-abG991BXXSJHZC2`; não servem para HZH4. |
-| `meesam4687/dfroot-s21fe` | O índice de busca descreve um port HZH4 com resolver em runtime e KernelSU. Repositório, API e `git ls-remote` retornam 404. Nenhum fork, PR, código ou release recuperável foi localizado. |
-| Root My Galaxy issue #789 | Solicitação exata de HZH4 permanece aberta, sem comentários e sem payload. |
-| `r0xx3z/android_kernel_samsung_r9s` | Fonte recente é 5.4.304-openela; não é o fonte exato 5.4.242/HZH4. |
-| GhostLock/Root My Galaxy | Nenhum perfil r9s/HZH4 encontrado; offsets de outros modelos não podem ser reutilizados. |
+| `diabl0w/DFRoot` v4.7 | Não possui KMI 5.4 para este aparelho. |
+| `kurtulusakyuz/dfroot-s21` | Base escolhida, commit `5770730529430497d964dba91591df279e994c81`; os binários originais são G991B/HZC2. |
+| `meesam4687/dfroot-s21fe` | O índice descreve um port HZH4, mas repositório, API e `git ls-remote` retornam 404. Nenhum código ou release recuperável foi localizado. |
+| Root My Galaxy issue #789 | Solicitação HZH4 sem payload publicado. |
+| `r0xx3z/android_kernel_samsung_r9s` | Fonte recente é 5.4.304-openela, não o fonte exato 5.4.242/HZH4. |
+| GhostLock/Root My Galaxy | Nenhum perfil r9s/HZH4 encontrado; perfis de outros modelos não são reutilizados. |
 
-O cache do port desaparecido é uma pista de arquitetura, não uma dependência executável nem validação do projeto:
-<https://github.com/meesam4687/dfroot-s21fe>.
+O cache do port indisponível serviu apenas como pista de arquitetura. Esta implementação foi derivada dos artefatos auditáveis do DFRoot S21, não de código atribuído ao repositório ausente.
 
-## Por que o executor atual não foi simplesmente liberado
+## Derivação implementada
 
-Os módulos atuais declaram `modversions` e o `vermagic` do G991B/HZC2. Alterar apenas a string de firmware ou o texto `vermagic` não reconstrói símbolos, layouts, CRCs, endereços ou hooks para o r9s/HZH4. Um `insmod` forçado pode falhar ou provocar panic.
+`scripts/build_hzh4_port.py` reproduz dois artefatos HZH4 e `scripts/verify_s21_engine.py` exige seus hashes na CI:
 
-O app, portanto, mostra HZH4 como bloqueado e não chama o exploit com artefatos de outro kernel.
+| Artefato | SHA-256 derivado |
+| --- | --- |
+| `dirtyfrag-android16-5.4.ko` | `1394aa2cb914e4390fc21ebb76199a5bf60861f6464c52868297a2a294aaf4bd` |
+| `kko` (KernelSU) | `3fdc5c2d9e3e06ea0911d4452e9741d63f9883cb2dd4dbf731e9563b86fec4ae` |
 
-## O que é necessário para um port executável
+A transformação é deliberadamente limitada:
 
-1. Recuperar o fonte do `dfroot-s21fe`, **ou** obter o `Kernel.tar.gz` exato de HZH4 e o toolchain correspondente.
-2. Conferir defconfig, `Module.symvers`, `vermagic`, CFI/PAC/RKP/DEFEX e tamanho do alvo `/vendor/lib64`.
-3. Reconstruir o módulo de bootstrap e o KernelSU para `5.4.242-32179049-abG990EXXSOHZH4`.
-4. Revisar o resolver e quaisquer endereços específicos; não copiar offsets do G991B.
-5. Verificar hashes e código correspondente na CI.
-6. Testar fisicamente no SM-G990E/HZH4 com backup e recuperação, registrando `id`, `/proc/modules`, SELinux, mounts, serviços e reboot.
+1. Exige o SHA-256 exato de cada fonte HZC2.
+2. Exige ELF64 little-endian/AArch64 e seção `__versions` presente e vazia; não há entradas CRC a adaptar.
+3. Substitui `5.4.242-30958140-abG991BXXSJHZC2` por `5.4.242-32179049-abG990EXXSOHZH4` em `vermagic`.
+4. As strings têm o mesmo tamanho. O script comprova prefixo, sufixo e tamanho idênticos, portanto nenhum endereço ou seção é deslocado.
+5. Somente 11 posições de bytes mudam em cada arquivo, todas dentro da identidade de release.
 
-Sem esses artefatos, não há base honesta para afirmar que um clique fará root nesse firmware.
+O bootstrap possui somente cinco imports indefinidos (`__stack_chk_fail`, `__stack_chk_guard`, `param_ops_charp`, `printk` e `sprint_symbol`) e procura `kallsyms_lookup_name` em runtime. Isso torna a tentativa tecnicamente plausível, não comprovada.
+
+O seletor nativo agora exige **Android 16 + kernel 5.4** e não faz fallback para outra versão do Android. O Java mantém o alvo HZH4 completo e rejeita GYI3, outros kernels, r9q e demais modelos. Antes do patch, o runner também exige um alvo `/vendor/lib64` com pelo menos 16 KiB, em vez de usar um arquivo pequeno ou um fallback inadequado.
+
+## Limites que continuam abertos
+
+Mudar `vermagic` **não prova compatibilidade**. Ainda não foi possível estabelecer, sem o kernel exato ou um teste físico:
+
+- disponibilidade e ABI de todos os símbolos importados, especialmente os numerosos imports do KernelSU;
+- layouts de estruturas, CFI/PAC, RKP, DEFEX e comportamento SELinux do HZH4;
+- confiabilidade do DirtyFrag e adequação integral do alvo vendor nesta build;
+- se o daemon uid=0, o carregamento do `kko`, mounts e serviços completarão sem panic/reboot.
+
+O app, portanto, identifica o resultado como **experimental derivado e fisicamente não testado**. Uma falha de `insmod`, símbolo ausente ou reboot é um resultado possível; nenhum sucesso é presumido.
+
+## Validação física necessária
+
+1. Backup e recuperação disponíveis; instalar o APK e KernelSU Manager 32601 compatível.
+2. Conferir o preflight HZH4, manter o app aberto e fazer uma única tentativa.
+3. Preservar o log completo, incluindo seleção do KO, alvo vendor, daemon, `id`, `/proc/modules`, mounts e serviços.
+4. Registrar qualquer falha de símbolo, módulo, CFI/DEFEX ou reinicialização sem repetir a cadeia no mesmo boot.
+5. Após reboot, confirmar que root/módulos saíram e verificar arquivos de suporte remanescentes em `/data/adb`.
+
+Até essa evidência existir, o projeto não afirma que HZH4 foi rooteado nem que o port é seguro.

@@ -1,44 +1,55 @@
 # Galaxy Root Explore
 
-App Android de **um clique para root temporário autorizado**, com uma única tela, dados do aparelho, log nativo e links dos projetos. Sem dock, Boot Lab, diagnóstico ou páginas internas na interface 0.3.
+App Android de **um clique para tentar root temporário autorizado**, com uma única tela, dados do aparelho, log nativo e links dos projetos. Sem dock, Boot Lab, diagnóstico ou páginas internas na interface 0.3.
 
-> **Estado:** v0.3 em desenvolvimento. A última release publicada continua sendo v0.2. O executor integrado ainda **não suporta HZH4/Android 16**; não há APK v0.3 publicado como se suportasse.
+> **Estado HZH4:** v0.3 contém um port **experimental derivado**, ainda sem validação física. Ele permite uma tentativa real no alvo exato; não é uma promessa de root nem de segurança.
 
 ## Uso
 
-Em um firmware compatível, instale o APK e o KernelSU Manager 32601 do port S21, mantenha o app aberto e toque em **Obter root temporário**. O próprio clique confirma a autorização e os riscos exibidos na tela. Não há autoboot nem execução oculta.
+No firmware exato, instale o APK e o KernelSU Manager 32601 do port S21, mantenha o app aberto e toque em **Obter root temporário**. O clique confirma a autorização e os riscos exibidos. Não há autoboot nem execução oculta.
 
 A tela contém somente:
 
 - botão principal de root;
 - modelo, Android, firmware, kernel e gerenciador detectados;
+- identificação do port HZH4 experimental;
 - output real da cadeia;
 - links externos para DFRoot, DFRoot S21 e Root My Galaxy.
 
-## Compatibilidade do executor atual
+## Compatibilidade do executor
 
 | Campo | Alvo executável |
 | --- | --- |
 | Modelo / dispositivo | `SM-G990E` / `r9s` |
-| Firmware | `G990EXXSIGYI3` |
-| Kernel | `5.4.242-30976065-abG990EXXSIGYI3` |
-| Android | 15 / API 35 |
+| Firmware | `G990EXXSOHZH4` |
+| Kernel | `5.4.242-32179049-abG990EXXSOHZH4` |
+| Android | 16 / API 36 |
 | ABI | `arm64-v8a` |
 | Gerenciador | `me.weishu.kernelsu`, versionCode `32601` |
-| Evidência | Relato comunitário; sem validação física do projeto |
+| Evidência | Derivação estática auditável; **nenhum teste físico de root concluído** |
 
-**O aparelho do usuário foi confirmado como HZH4/Android 16 e permanece bloqueado.** Os módulos disponíveis têm `vermagic` de outro kernel. Não há fallback aproximado nem opção para forçar o perfil.
+GYI3/Android 15, outros kernels, SM-G990B/r9q e demais modelos são bloqueados. Não há fallback aproximado nem opção para forçar o perfil.
 
-A pesquisa HZH4, incluindo o port `dfroot-s21fe` atualmente indisponível, está em [docs/HZH4_RESEARCH.md](docs/HZH4_RESEARCH.md).
+## O que foi adaptado para HZH4
+
+O port reutiliza a cadeia `kurtulusakyuz/dfroot-s21` no commit `5770730529430497d964dba91591df279e994c81`:
+
+- os dois módulos 5.4 têm `__versions` vazio e recebem somente o `vermagic` HZH4, sem mudança de tamanho ou de qualquer byte fora dessa string;
+- o bootstrap mantém a resolução de símbolos em runtime;
+- o seletor nativo exige Android 16/5.4 e rejeita fallback de outra versão do Android;
+- o runner verifica o tamanho do alvo `/vendor/lib64` antes do patch;
+- hashes e reprodução da derivação são obrigatórios na CI.
+
+**Vermagic não comprova ABI, layouts, CFI, DEFEX, RKP ou SELinux.** O KernelSU tem muitos imports adicionais e pode falhar mesmo se o bootstrap carregar. Consulte [docs/HZH4_RESEARCH.md](docs/HZH4_RESEARCH.md).
 
 ## Riscos e recuperação
 
-A cadeia compatível executa DirtyFrag real e pode causar panic, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita.
+A cadeia executa DirtyFrag real e pode causar panic, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita.
 
 - Não grava `boot`, `AP` ou `vbmeta` e não desbloqueia o bootloader.
-- Root e KernelSU saem no reboot.
+- Root e KernelSU devem sair no reboot.
 - SELinux pode permanecer permissivo até o reboot.
-- Arquivos de suporte em `/data/adb` podem permanecer; a cadeia não é somente RAM.
+- Arquivos de suporte em `/data/adb` podem permanecer; a cadeia não é estritamente somente RAM.
 - Uma tentativa consumida sem sessão ativa exige reboot antes de outra.
 
 ## Build e validação
@@ -52,13 +63,14 @@ npm install
 npm test
 npm run build
 python3 -m unittest discover -s scripts -p '*_test.py'
+python3 scripts/build_hzh4_port.py --check
 npm run verify:engine
 npx cap sync android
 cd android
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-A suíte contém 29 testes TypeScript, 6 testes Python e 8 testes JVM. A CI instala um SDK isolado, compila o native engine e só publica release em commit marcado `[release]`. O build nativo passou na run [40156265618](https://github.com/juliermeleal55-stack/Galaxy_root_explore-/actions/runs/40156265618), mas isso não valida root em hardware nem adiciona HZH4.
+A CI instala um SDK isolado, compila o native engine e publica release em commit marcado `[release]`. Compilação e testes não validam root em hardware.
 
 ## Estrutura ativa
 
@@ -67,10 +79,12 @@ src/App.tsx                       somente a tela de um clique
 src/pages/OneClickRootPage.tsx    botão, preflight, status e log
 src/minimal.css                   interface escura esverdeada
 src/plugins/rootEngine.ts         contrato TypeScript do plugin
+android/app/src/main/jni/         engine nativo local e KO HZH4 derivado
 android/app/src/main/java/
   br/org/galaxyrootexplore/        preflight e controller Capacitor
   df/root/                         integração adaptada do runner S21
 third_party/dfroot-s21/            fonte upstream fixado por submodule
+scripts/build_hzh4_port.py         derivação reproduzível dos módulos
 scripts/verify_s21_engine.py       proveniência, hashes e política
 ```
 

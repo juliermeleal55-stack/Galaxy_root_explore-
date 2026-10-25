@@ -82,21 +82,21 @@ describe('avaliação fail-closed', () => {
     }
   });
 
-  it('libera somente o alvo GYI3 exato com evidência comunitária', () => {
+  it('libera somente o alvo HZH4 exato como derivado experimental', () => {
     const exact: DeviceInfo = {
       ...EXYNOS_TEST_DEVICE,
-      androidRelease: '15',
-      sdk: '35',
-      firmware: 'G990EXXSIGYI3',
-      buildFingerprint: 'samsung/r9sxxx/r9s:15/TEST/G990EXXSIGYI3:user/release-keys',
-      kernelRelease: '5.4.242-30976065-abG990EXXSIGYI3',
+      androidRelease: '16',
+      sdk: '36',
+      firmware: 'G990EXXSOHZH4',
+      buildFingerprint: 'samsung/r9sxxx/r9s:16/TEST/G990EXXSOHZH4:user/release-keys',
+      kernelRelease: '5.4.242-32179049-abG990EXXSOHZH4',
     };
     const result = evaluateMethodById(exact, 'dfroot');
     expect(result.status).toBe('ready');
     expect(result.canExecute).toBe(true);
-    expect(result.matchedTarget?.verification).toBe('community-reported');
+    expect(result.matchedTarget?.verification).toBe('experimental-derived');
     expect(evaluateMethodById({ ...exact, kernelRelease: '5.4.242-other' }, 'dfroot').canExecute).toBe(false);
-    expect(evaluateMethodById({ ...exact, firmware: 'G990EXXSOHZH4' }, 'dfroot').canExecute).toBe(false);
+    expect(evaluateMethodById({ ...exact, firmware: 'G990EXXSIGYI3' }, 'dfroot').canExecute).toBe(false);
   });
 });
 

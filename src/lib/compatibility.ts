@@ -122,15 +122,18 @@ function evaluateMethod(method: RootMethod, device: DeviceInfo): MethodEvaluatio
   }
 
   const matchedTarget = method.targets.find((target) => targetMatches(target, device));
-  if (matchedTarget?.adapterIntegrated && (matchedTarget.verification === 'device-tested' || matchedTarget.verification === 'community-reported')) {
+  if (matchedTarget?.adapterIntegrated && ['device-tested', 'community-reported', 'experimental-derived'].includes(matchedTarget.verification)) {
     const communityOnly = matchedTarget.verification === 'community-reported';
+    const derived = matchedTarget.verification === 'experimental-derived';
     return {
       methodId: method.id,
       status: 'ready',
-      title: communityOnly ? 'Executor experimental disponível' : 'Perfil verificado',
-      reason: communityOnly
-        ? 'Firmware e kernel correspondem ao alvo com evidência comunitária. Execute somente na tela Root, com consentimento e preflight nativo.'
-        : 'Há correspondência exata e validação em aparelho. Execute somente na tela Root.',
+      title: derived ? 'Port derivado não validado' : communityOnly ? 'Executor experimental disponível' : 'Perfil verificado',
+      reason: derived
+        ? 'Firmware e kernel correspondem ao port HZH4 derivado. Não houve teste físico; o clique executa uma tentativa real com risco de panic/reboot.'
+        : communityOnly
+          ? 'Firmware e kernel correspondem ao alvo com evidência comunitária. Execute somente com preflight nativo.'
+          : 'Há correspondência exata e validação em aparelho. Execute somente com preflight nativo.',
       missingFields,
       matchedTarget,
       canExecute: true,
