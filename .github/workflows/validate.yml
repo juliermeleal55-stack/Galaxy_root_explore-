@@ -59,7 +59,9 @@ jobs:
       - run: python3 scripts/verify_s21_engine.py
       - name: Install Android NDK and CMake
         run: |
+          set +o pipefail
           yes | sdkmanager --licenses >/dev/null
+          set -o pipefail
           sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
       - name: Test and assemble Android
         working-directory: android
