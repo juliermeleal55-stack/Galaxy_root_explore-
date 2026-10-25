@@ -2,7 +2,7 @@
 
 App Android de **um clique para tentar root temporário autorizado**, com uma única tela, dados do aparelho, log nativo e links dos projetos. Sem dock, Boot Lab, diagnóstico ou páginas internas na interface 0.3.
 
-> **Estado HZH4:** v0.3 contém um port **experimental derivado**, ainda sem validação física. Ele permite uma tentativa real no alvo exato; não é uma promessa de root nem de segurança. A 0.3.3 corrige a seleção do alvo vendor com a imagem HZH4 exata, probe nativo e readback obrigatório do módulo.
+> **Estado HZH4:** v0.3 contém um port **experimental derivado**, ainda sem root físico validado. Ele permite uma tentativa real no alvo exato; não é uma promessa de root nem de segurança. A 0.3.3 corrigiu a seleção do alvo vendor, mas o aparelho reiniciou na etapa final em teste físico. A 0.3.4 preserva o log completo e a última fase após o reboot para identificar a causa; não declara que o reinício foi corrigido.
 
 ## Uso
 
@@ -26,7 +26,7 @@ A tela contém somente:
 | Android | 16 / API 36 |
 | ABI | `arm64-v8a` |
 | Gerenciador | `me.weishu.kernelsu`, versionCode `32601` |
-| Evidência | Derivação estática auditável; **nenhum teste físico de root concluído** |
+| Evidência | Derivação auditável e tentativa física com reboot; **nenhum root validado** |
 
 GYI3/Android 15, outros kernels, SM-G990B/r9q e demais modelos são bloqueados. Não há fallback aproximado nem opção para forçar o perfil.
 

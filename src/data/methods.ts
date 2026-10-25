@@ -16,7 +16,7 @@ export const ROOT_METHODS: RootMethod[] = [
     maturity: 'research',
     summary: 'Port experimental derivado somente para o firmware HZH4.',
     description:
-      'A cadeia é derivada do DFRoot for S21 e usa DirtyFrag, daemon uid=0 e KernelSU. O port HZH4 reutiliza o resolver em runtime e altera somente o vermagic dos módulos 5.4, com seleção Android 16 e guarda de tamanho do alvo vendor. Não houve validação física; GYI3 e todas as outras builds permanecem bloqueados.',
+      'A cadeia é derivada do DFRoot for S21 e usa DirtyFrag, daemon uid=0 e KernelSU. O port HZH4 reutiliza o resolver em runtime e altera somente o vermagic dos módulos 5.4, com seleção Android 16 e guarda de tamanho do alvo vendor. Uma tentativa física da 0.3.3 terminou em reboot, sem root validado; a 0.3.4 preserva o log e a fase. GYI3 e todas as outras builds permanecem bloqueados.',
     sourceUrl: 'https://github.com/kurtulusakyuz/dfroot-s21',
     sourceLabel: 'kurtulusakyuz/dfroot-s21',
     supportedModels: ['SM-G990E'],

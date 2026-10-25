@@ -26,6 +26,16 @@ export interface RootStatus {
   attemptConsumed: boolean;
   reasons: string[];
   alreadyActive?: boolean;
+  interruptedPhase?: string;
+  interruptedAt?: number;
+}
+
+export interface SavedRootLog {
+  log: string;
+  interrupted: boolean;
+  state?: 'running' | 'failed' | 'complete';
+  phase?: string;
+  updatedAt?: number;
 }
 
 export interface RootProgressEvent {
@@ -42,6 +52,7 @@ export interface RootLogEvent {
 
 interface RootEngineContract {
   getStatus(): Promise<RootStatus>;
+  getSavedLog(): Promise<SavedRootLog>;
   start(options: { acceptedRisk: boolean }): Promise<RootStatus & { started?: boolean }>;
   addListener(event: 'rootLog', callback: (event: RootLogEvent) => void): Promise<PluginListenerHandle>;
   addListener(event: 'rootProgress', callback: (event: RootProgressEvent) => void): Promise<PluginListenerHandle>;

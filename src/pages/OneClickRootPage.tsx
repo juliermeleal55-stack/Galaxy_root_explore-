@@ -18,11 +18,37 @@ function managerDescription(status: RootStatus | null): string {
   return 'KernelSU não detectado · instale a versão 32601';
 }
 
+const PHASE_LABELS: Record<string, string> = {
+  java_preflight: 'preflight',
+  native_patch_crash_dump: 'patch do crash_dump',
+  native_df_self_probe: 'leitura do alvo vendor',
+  native_patch_vendor_df_self: 'gravação do df_self no vendor',
+  native_df_self_verified: 'verificação do df_self',
+  native_patch_libcxx: 'patch do libc++',
+  native_stray_check: 'verificação de blocos divergentes',
+  native_df_self_insmod: 'primeiro insmod / df_self',
+  native_df_self_loaded: 'df_self carregado; aguardando daemon',
+  native_daemon_ready: 'daemon root iniciado',
+  java_root_probe: 'probe do daemon root',
+  java_root_identity: 'validação de id',
+  java_kernelsu_deploy: 'implantação dos arquivos do KernelSU',
+  java_kernelsu_copy: 'cópia do módulo KernelSU',
+  java_kernelsu_insmod: 'insmod do KernelSU',
+  java_kernelsu_loaded: 'KernelSU carregado',
+  java_kernelsu_permissions: 'permissões do KernelSU',
+  java_kernelsu_mounts: 'montagens dos módulos',
+  java_kernelsu_services: 'serviços dos módulos',
+  java_native_cleanup: 'limpeza/restauração nativa',
+  native_cleanup: 'limpeza/restauração nativa',
+  java_complete: 'conclusão',
+};
+
 export function OneClickRootPage() {
   const isNative = Capacitor.isNativePlatform();
   const [status, setStatus] = useState<RootStatus | null>(null);
   const [starting, setStarting] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
+  const [restoredLog, setRestoredLog] = useState(false);
   const [error, setError] = useState('');
   const consoleEnd = useRef<HTMLDivElement>(null);
 
@@ -36,6 +62,24 @@ export function OneClickRootPage() {
       setStarting(false);
       setError(cause instanceof Error ? cause.message : String(cause));
     }
+  }, [isNative]);
+
+  useEffect(() => {
+    if (!isNative) return;
+    let disposed = false;
+    const restore = async () => {
+      try {
+        const saved = await RootEngine.getSavedLog();
+        if (disposed || !saved.log) return;
+        const lines = saved.log.split('\n').filter((line) => line.trim());
+        setLogs(lines.slice(-1200));
+        setRestoredLog(true);
+      } catch {
+        // A unreadable diagnostic file must not disable the root preflight.
+      }
+    };
+    void restore();
+    return () => { disposed = true; };
   }, [isNative]);
 
   useEffect(() => {
@@ -79,6 +123,7 @@ export function OneClickRootPage() {
     setError('');
     if (!isNative || !status?.supported || status.attemptConsumed) return;
     setLogs([]);
+    setRestoredLog(false);
     setStarting(true);
     try {
       const result = await RootEngine.start({ acceptedRisk: true });
@@ -112,13 +157,14 @@ export function OneClickRootPage() {
   const disabled = !isNative || active || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.3',
+    '* app version: 0.3.4',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
     `* kernel version: ${status?.kernelRelease || 'aguardando Android'}`,
     `* manager: ${managerDescription(status)}`,
-    '* port: HZH4 experimental derivado · sem validação física',
+    '* log: salvamento contínuo privado + restauração após reboot',
+    '* port: HZH4 experimental derivado · sem root validado',
   ];
 
   return (
@@ -148,6 +194,13 @@ export function OneClickRootPage() {
         {!isNative && <div>* modo web: o executor existe somente no APK Android.</div>}
         {status?.reasons.map((reason) => <div key={reason}>* bloqueio: {reason}</div>)}
         {consumed && <div>* tentativa deste boot já consumida; reinicie o aparelho.</div>}
+        {status?.interruptedPhase && (
+          <div className="minimal-error">
+            REBOOT NA ÚLTIMA TENTATIVA: {PHASE_LABELS[status.interruptedPhase] || 'fase não identificada'}
+            {` [${status.interruptedPhase}]`}
+          </div>
+        )}
+        {restoredLog && <div>* log da tentativa anterior restaurado do armazenamento privado.</div>}
         {active && <div>*** ROOT + KERNELSU ATIVOS ATÉ O REBOOT ***</div>}
         {error && <div className="minimal-error">ERRO: {error}</div>}
         {logs.map((line, index) => <div key={`${index}-${line.slice(0, 20)}`}>{line}</div>)}

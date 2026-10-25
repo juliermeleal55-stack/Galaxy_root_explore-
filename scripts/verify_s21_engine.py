@@ -92,7 +92,8 @@ def main() -> None:
     if "Never reuse a same-kernel image from another Android release" not in native:
         fail("native same-kernel Android fallback guard is missing")
     for required in ("kHzH4KoTargetBytes = 106120", "read_vendor_content(kHzH4KoTargetBytes - 16",
-                     "patch #2 verification failed", "verified = 1"):
+                     "patch #2 verification failed", "verified = 1",
+                     "@phase native_df_self_insmod", "@phase native_cleanup"):
         if required not in native:
             fail(f"native HZH4 vendor/readback guard is missing: {required}")
 
@@ -103,6 +104,8 @@ def main() -> None:
         fail("runner integration guards are missing")
     if "VendorTarget.inventoryBackedSize" not in runner or "VendorTarget.HZH4_PATH" not in runner:
         fail("inventory-backed vendor target selection is missing")
+    if '"java_kernelsu_insmod"' not in runner or '"java_kernelsu_mounts"' not in runner:
+        fail("KernelSU persistent phase checkpoints are missing")
     vendor_target = (ROOT / "android/app/src/main/java/df/root/VendorTarget.java").read_text(encoding="utf-8")
     for required in ("/vendor/lib64/libstagefright_flacdec.so", "106_120L", "10_448L"):
         if required not in vendor_target:
@@ -116,6 +119,13 @@ def main() -> None:
     plugin = (ROOT / "android/app/src/main/java/br/org/galaxyrootexplore/RootEnginePlugin.java").read_text(encoding="utf-8")
     if plugin.count("KernelInfo.release()") < 2:
         fail("status and preflight must share the robust kernel release reader")
+    if "getSavedLog" not in plugin or "interruptedPhase" not in plugin:
+        fail("saved-log restoration or interrupted-phase status is missing")
+    journal = (ROOT / "android/app/src/main/java/df/root/AttemptJournal.java").read_text(encoding="utf-8")
+    for required in ("hzh4-attempt.log", "appendLog", "getFD().sync()",
+                     "interruptedBy", "createDeviceProtectedStorageContext"):
+        if required not in journal:
+            fail(f"persistent crash journal guard is missing: {required}")
     kernel_info = (ROOT / "android/app/src/main/java/br/org/galaxyrootexplore/KernelInfo.java").read_text(encoding="utf-8")
     for required in ('System.getProperty("os.version")', '/proc/sys/kernel/osrelease', '/system/bin/uname'):
         if required not in kernel_info:

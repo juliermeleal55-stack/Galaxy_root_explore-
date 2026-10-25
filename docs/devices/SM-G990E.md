@@ -15,7 +15,7 @@
 
 | Firmware | Kernel | Android | Estado no app | Evidência |
 | --- | --- | --- | --- | --- |
-| `G990EXXSOHZH4` | `5.4.242-32179049-abG990EXXSOHZH4` | 16 | **Tentativa experimental integrada** | Derivação vermagic-only auditável; sem teste físico |
+| `G990EXXSOHZH4` | `5.4.242-32179049-abG990EXXSOHZH4` | 16 | **Tentativa experimental integrada** | Tentativa 0.3.3 terminou em reboot; causa sob investigação |
 | `G990EXXSIGYI3` | `5.4.242-30976065-abG990EXXSIGYI3` | 15 | **Bloqueado nesta versão** | Relato comunitário histórico, mas não é o alvo do binário HZH4 |
 | Outros | Outros | Outros | **Bloqueado** | Sem alvo exato |
 
@@ -25,7 +25,7 @@ HZH4 foi confirmado no aparelho do usuário em 24/10/2026. O app agora contém u
 
 | Rota | Estado |
 | --- | --- |
-| DFRoot for S21 / DirtyFrag | Integrado somente para HZH4, experimental e sem validação física |
+| DFRoot for S21 / DirtyFrag | Integrado somente para HZH4, experimental, com reboot relatado e sem root validado |
 | Root My Galaxy / GhostLock | Sem alvo r9s no catálogo consultado; não usar perfis de outros modelos |
 | Magisk + bootloader | Rota manual separada; depende de desbloqueio oficial e firmware AP exato |
 

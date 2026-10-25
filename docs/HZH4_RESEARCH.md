@@ -59,14 +59,22 @@ Um tamanho não zero divergente é rejeitado no Java. Quando o `stat` do app é 
 
 ## Limites que continuam abertos
 
-Mudar `vermagic` **não prova compatibilidade**. Ainda não foi possível estabelecer, sem o kernel exato ou um teste físico:
+Mudar `vermagic` **não prova compatibilidade**. A inspeção dos artefatos e a primeira tentativa física ainda não estabeleceram:
 
 - disponibilidade e ABI de todos os símbolos importados, especialmente os numerosos imports do KernelSU;
 - layouts de estruturas, CFI/PAC, RKP, DEFEX e comportamento SELinux do HZH4;
 - confiabilidade do DirtyFrag e adequação integral do alvo vendor nesta build;
 - se o daemon uid=0, o carregamento do `kko`, mounts e serviços completarão sem panic/reboot.
 
-O app, portanto, identifica o resultado como **experimental derivado e fisicamente não testado**. Uma falha de `insmod`, símbolo ausente ou reboot é um resultado possível; nenhum sucesso é presumido.
+O app, portanto, identifica o resultado como **experimental derivado, com tentativa física e reboot, mas sem root validado**. Uma falha de `insmod`, símbolo ausente ou reboot é um resultado possível; nenhum sucesso é presumido.
+
+## Reboot físico e captura da fase
+
+O teste físico da 0.3.3 avançou além da antiga falha de seleção vendor, mas o usuário relatou desligamento/reinício na parte final. Sem o log preservado não é possível distinguir o primeiro `insmod`/`df_self`, o `insmod` do KernelSU, mounts, serviços ou cleanup. Nenhuma dessas causas é presumida.
+
+A 0.3.4 mantém a mesma caixa de log e passa a anexar cada mensagem em `hzh4-attempt.log`, no armazenamento privado direct-boot do app, com flush contínuo, sincronização periódica e `fsync` nos checkpoints. Um snapshot separado guarda somente boot ID, estado, fase e timestamp. Na reabertura após outro boot, o app restaura o log e mostra a última fase. O diário tem limite de 2 MiB, não contém comandos de execução e não faz rede.
+
+Essa instrumentação não altera os módulos nem comprova uma correção do panic. O próximo ajuste deve ser baseado no checkpoint e nas últimas linhas recuperadas.
 
 ## Validação física necessária
 

@@ -21,6 +21,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import df.root.AttemptJournal;
 import df.root.ExploitRunner;
 import df.root.IReporter;
 import df.root.RootSession;
@@ -37,8 +38,10 @@ public class RootEnginePlugin extends Plugin {
     private volatile boolean running = false;
 
     private final IReporter reporter = message -> {
+        AttemptJournal.appendLog(getContext(), message);
+        boolean checkpoint = AttemptJournal.nativeCheckpoint(getContext(), message);
         JSObject event = new JSObject();
-        event.put("message", message);
+        event.put("message", checkpoint ? "* fase: " + message.substring(7).trim() + "\n" : message);
         event.put("at", System.currentTimeMillis());
         notifyListeners("rootLog", event);
     };
@@ -56,6 +59,22 @@ public class RootEnginePlugin extends Plugin {
     @PluginMethod
     public void getStatus(PluginCall call) {
         call.resolve(status());
+    }
+
+    @PluginMethod
+    public void getSavedLog(PluginCall call) {
+        Context context = getContext();
+        JSObject result = new JSObject();
+        result.put("log", AttemptJournal.savedLog(context));
+        AttemptJournal.Snapshot saved = AttemptJournal.savedAttempt(context);
+        AttemptJournal.Snapshot interrupted = AttemptJournal.interruptedAttempt(context);
+        result.put("interrupted", interrupted != null);
+        if (saved != null) {
+            result.put("state", saved.state);
+            result.put("phase", saved.phase);
+            result.put("updatedAt", saved.updatedAt);
+        }
+        call.resolve(result);
     }
 
     @PluginMethod
@@ -103,9 +122,11 @@ public class RootEnginePlugin extends Plugin {
     private void runChain() {
         Future<Integer> exploit = null;
         boolean nativeStarted = false;
+        boolean chainCompleted = false;
+        Context context = getContext();
+        AttemptJournal.start(context);
         try {
             emitStage("preflight", "active", "Alvo HZH4 confirmado; iniciando com a tela aberta.");
-            Context context = getContext();
             emitStage("exploit", "active", "Executando DirtyFrag e verificando o daemon.");
             exploit = exploitExecutor.submit(() -> ExploitRunner.run(context, reporter, false, false));
             nativeStarted = true;
@@ -126,10 +147,12 @@ public class RootEnginePlugin extends Plugin {
             }
             if (!daemonReady) throw new IllegalStateException("Tempo esgotado aguardando o daemon root.");
 
+            ExploitRunner.checkpoint(reporter, "java_root_probe");
             ExploitRunner.probeSud(reporter);
             if (!new File("/dev/dfROOTED").exists()) {
                 throw new IllegalStateException("O daemon respondeu, mas uid=0 não foi confirmado.");
             }
+            ExploitRunner.checkpoint(reporter, "java_root_identity");
             emitStage("root", "active", "Root temporário confirmado; validando identidade.");
             if (!ExploitRunner.sudShell(reporter, "id", 20)) {
                 throw new IllegalStateException("A consulta de identidade root não concluiu.");
@@ -143,16 +166,29 @@ public class RootEnginePlugin extends Plugin {
             if (!isKernelSuLoaded()) throw new IllegalStateException("KernelSU não apareceu em /proc/modules.");
 
             emitStage("complete", "active", "Root temporário + KernelSU ativos até o reboot.");
+            chainCompleted = true;
         } catch (Throwable error) {
             reporter.report("\nFALHA: " + error.getMessage() + "\n");
             emitStage("failed", "error", error.getMessage() == null ? "Falha na cadeia." : error.getMessage());
+            AttemptJournal.Snapshot last = AttemptJournal.savedAttempt(context);
+            AttemptJournal.finish(context, "failed", last == null ? "java_failed" : last.phase);
         } finally {
             if (nativeStarted) {
                 try { ExploitRunner.closeWindow(); } catch (Throwable ignored) {}
             }
-            if (exploit != null && !exploit.isDone()) {
-                reporter.report("Aguardando a restauração nativa antes de liberar uma nova tentativa.\n");
-                try { exploit.get(310, TimeUnit.SECONDS); } catch (Exception ignored) {}
+            boolean cleanupConfirmed = false;
+            if (exploit != null) {
+                try {
+                    if (!exploit.isDone()) {
+                        reporter.report("Aguardando a restauração nativa antes de liberar uma nova tentativa.\n");
+                    }
+                    exploit.get(310, TimeUnit.SECONDS);
+                    cleanupConfirmed = true;
+                } catch (Exception ignored) {}
+            }
+            if (chainCompleted) {
+                AttemptJournal.finish(context, cleanupConfirmed ? "complete" : "failed",
+                        cleanupConfirmed ? "java_complete" : "native_cleanup");
             }
             running = false;
             keepScreenOn(false);
@@ -191,6 +227,11 @@ public class RootEnginePlugin extends Plugin {
         result.put("selinux", selinuxState());
         result.put("running", running);
         result.put("attemptConsumed", new File("/dev/df").exists());
+        AttemptJournal.Snapshot interrupted = AttemptJournal.interruptedAttempt(getContext());
+        if (interrupted != null) {
+            result.put("interruptedPhase", interrupted.phase);
+            result.put("interruptedAt", interrupted.updatedAt);
+        }
         JSArray reasons = new JSArray();
         for (String reason : evaluation.getReasons()) reasons.put(reason);
         if (evaluation.isTargetSupported() && !manager) reasons.put("KernelSU Manager 32601 compatível não detectado.");
@@ -242,6 +283,7 @@ public class RootEnginePlugin extends Plugin {
     }
 
     private void emitStage(String stage, String state, String message) {
+        AttemptJournal.appendLog(getContext(), "[stage " + stage + "/" + state + "] " + message + "\n");
         JSObject event = new JSObject();
         event.put("stage", stage);
         event.put("state", state);

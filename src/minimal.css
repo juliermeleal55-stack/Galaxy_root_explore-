@@ -137,6 +137,7 @@ body {
   background: rgba(0, 0, 0, .66);
   font: 13px/1.65 "Roboto Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   white-space: pre-wrap;
+  user-select: text;
 }
 
 .minimal-error {

@@ -2,7 +2,7 @@
 
 ## Estado
 
-A versão 0.3.3 integra uma tentativa **experimental e fisicamente não validada** para SM-G990E/HZH4, derivada de `kurtulusakyuz/dfroot-s21`, commit `5770730529430497d964dba91591df279e994c81`. A derivação dos módulos e seus limites estão documentados em [HZH4_RESEARCH.md](HZH4_RESEARCH.md).
+A versão 0.3.4 integra uma tentativa **experimental e sem root físico validado** para SM-G990E/HZH4, derivada de `kurtulusakyuz/dfroot-s21`, commit `5770730529430497d964dba91591df279e994c81`. A derivação dos módulos e seus limites estão documentados em [HZH4_RESEARCH.md](HZH4_RESEARCH.md). Um teste físico da 0.3.3 avançou além da seleção vendor, mas terminou em reboot sem preservar a fase exata; esta versão adiciona diário persistente para capturar essa evidência.
 
 O Root My Galaxy/GhostLock não é o executor desta versão. Nenhum payload de outro aparelho é reutilizado.
 
@@ -35,6 +35,8 @@ Qualquer campo divergente impede `RootEngine.start`. O JavaScript não pode subs
 8. Comando `id` registrado no log.
 9. Novo guard de foreground e carregamento do KernelSU.
 10. Verificação de `kernelsu` em `/proc/modules`, montagens e serviços; encerramento da janela e restauração nativa.
+
+Cada mensagem é anexada ao log privado e liberada imediatamente, com `fsync` periódico e obrigatório nos checkpoints. A última fase usa um snapshot atômico com boot ID. Após um reboot, `getSavedLog` restaura o conteúdo na mesma caixa e o status informa a fase interrompida. O diário não executa comandos, não inicia em background e não envia telemetria.
 
 A UI só apresenta “Root ativo” quando daemon/root e KernelSU estão presentes. Não há execução simulada na versão web.
 

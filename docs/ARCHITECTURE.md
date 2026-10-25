@@ -1,8 +1,8 @@
-# Arquitetura — v0.3.3
+# Arquitetura — v0.3.4
 
 ## Objetivo
 
-Tentativa de root temporário autorizado para um único SM-G990E/HZH4, em uma tela mínima. O port é experimental e sem validação física; compatibilidade aproximada e sucesso simulado são falhas de segurança.
+Tentativa de root temporário autorizado para um único SM-G990E/HZH4, em uma tela mínima. O port é experimental e sem root físico validado; compatibilidade aproximada e sucesso simulado são falhas de segurança.
 
 ## Fluxo principal
 
@@ -31,7 +31,8 @@ O app web não executa diagnóstico nem root: o botão é informativo e desabili
 | `src/lib/boot/` | parsing local e análise estática de boot v0–v4 |
 | `RootEnginePlugin.java` | lifecycle, controller, foreground e ponte Capacitor |
 | `RootTarget.java` | modelo/kernel/Android/ABI/gerenciador nativos |
-| `ExploitRunner.java` | cadeia S21 adaptada, polls e janela de patches |
+| `ExploitRunner.java` | cadeia S21 adaptada, polls, checkpoints e janela de patches |
+| `AttemptJournal.java` | log contínuo e última fase em armazenamento privado, sem telemetria |
 | `RootSession.java` | estado compartilhado de foreground com `MainActivity` |
 | `third_party/dfroot-s21` | fonte e artefatos upstream em commit fixado |
 | `android/app/src/main/jni` | engine local com seleção exata Android 16/5.4 |
@@ -71,8 +72,9 @@ O executor não baixa payloads. A única rede normal da web é o serviço de des
 
 ## Validação e limites
 
-- CI: engine verifier, 29 testes TypeScript, 6 Python, 11 JVM, build web e APK debug.
+- CI: engine verifier, 29 testes TypeScript, 6 Python, 15 JVM, build web e APK debug.
 - Assinatura: debug enquanto não houver identidade release protegida.
-- Não executado pelo projeto: root HZH4 em hardware físico e recuperação após falha real.
+- Evidência física atual: a 0.3.3 avançou na cadeia, mas o aparelho reiniciou e a fase exata se perdeu; a 0.3.4 passa a preservá-la.
+- Ainda não validado: root HZH4 completo, causa do reboot ou recuperação segura em todas as fases.
 
 “Compila” e “o vermagic corresponde” não equivalem a “root validado no aparelho”.

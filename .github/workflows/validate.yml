@@ -95,9 +95,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: v0.3.3-alpha.1
-      RELEASE_TITLE: 'Galaxy Root Explore v0.3.3 Alpha 1 — HZH4 Vendor Target Fix'
-      APK_NAME: Galaxy-Root-Explore-0.3.3-alpha.1-debug.apk
+      RELEASE_TAG: v0.3.4-alpha.1
+      RELEASE_TITLE: 'Galaxy Root Explore v0.3.4 Alpha 1 — HZH4 Persistent Crash Log'
+      APK_NAME: Galaxy-Root-Explore-0.3.4-alpha.1-debug.apk
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -128,12 +128,14 @@ jobs:
           - `arm64-v8a`;
           - KernelSU Manager `me.weishu.kernelsu`, versionCode `32601`, disponível em https://github.com/kurtulusakyuz/dfroot-s21/releases/tag/o1s-HZC2-v3 .
 
-          **HZH4 é um experimento derivado, sem validação física.** GYI3, outros kernels e outros modelos são bloqueados. Não force o perfil nem use este APK no Snapdragon/r9q.
+          **HZH4 é um experimento derivado, sem root físico validado.** A 0.3.3 terminou em reboot em teste no aparelho; esta versão captura a fase, não declara corrigir o panic. GYI3, outros kernels e outros modelos são bloqueados. Não force o perfil nem use este APK no Snapdragon/r9q.
 
           ### Novidades
 
-          - correção do alvo vendor usando o inventário da imagem HZH4 exata: `libstagefright_flacdec.so`, 106.120 bytes;
-          - probe nativo via `crash_dump` antes da escrita e falha obrigatória se o readback do KO não ficar limpo;
+          - caixa de log com gravação contínua em armazenamento privado e restauração automática depois do reboot;
+          - checkpoints persistentes para `crash_dump`, `df_self`, primeiro `insmod`, daemon, `insmod` do KernelSU, mounts, serviços e cleanup;
+          - aviso com a última fase interrompida, sem IMEI, serial, telemetria ou execução em background;
+          - correção do alvo vendor da 0.3.3 mantida: `libstagefright_flacdec.so`, 106.120 bytes, com probe e readback obrigatório;
           - leitura do kernel por `os.version`, `/proc` e `uname -r`, sem root, mantida da 0.3.2;
           - versão do KernelSU Manager detectada na tela, link direto para a 32601 e crédito `By:Julier` no fim da rolagem;
           - correção do registro dos plugins antes de `super.onCreate`, mantida da 0.3.1;
@@ -144,7 +146,7 @@ jobs:
           - preflight fail-closed no plugin nativo;
           - confirmação por daemon, `id`, `/proc/modules`, montagens e serviços;
           - uma única tela, sem dock ou páginas internas, com botão de root e log real;
-          - 29 testes TypeScript, 6 testes Python, 11 testes JVM e verificação de hashes/engine.
+          - 29 testes TypeScript, 6 testes Python, 15 testes JVM e verificação de hashes/engine.
 
           ### Evidência e limites
 
@@ -158,6 +160,7 @@ jobs:
           2. Instale o gerenciador KernelSU compatível indicado acima.
           3. Abra o app, confira o preflight e o aviso experimental e toque em **Obter root temporário**.
           4. Mantenha o app em primeiro plano até o resultado. Não repita a cadeia no mesmo boot.
+          5. Se o aparelho reiniciar, apenas abra o app: não toque no botão novamente. Fotografe/copie a caixa restaurada e a linha `REBOOT NA ÚLTIMA TENTATIVA`.
 
           Documentação: `README.md`, `docs/ROOT_ENGINE.md` e `docs/devices/SM-G990E.md` no código desta tag. Build produzido pelo GitHub Actions a partir do commit desta release.
           EOF
