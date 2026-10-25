@@ -1,8 +1,8 @@
 # Arquitetura
 
-## Objetivo da fase 01
+## Objetivo das fases 01–02
 
-Construir uma base auditável para responder **“qual é exatamente este aparelho e qual é a evidência de suporte?”** antes de qualquer executor nativo.
+Construir uma base auditável para responder **“qual é exatamente este aparelho/imagem e qual é a evidência de suporte?”** antes de qualquer executor nativo. A fase 02 adiciona análise estática de boot e inventário ADB, sem transformar metadados em prova de vulnerabilidade.
 
 ## Camadas
 
@@ -34,7 +34,13 @@ Há três entradas, todas convertidas pela mesma allowlist `sanitizeDeviceInfo`:
 
 Campos desconhecidos são descartados. O schema não possui IMEI, serial, Android ID, contas, operadora, localização ou lista de aplicativos. O estado não é persistido em `localStorage`.
 
-### 4. Shell Android
+### 4. Boot Lab estático
+
+`src/lib/boot` e `src/workers/bootAnalysis.worker.ts` processam boot.img fora da thread principal. A entrada é limitada a 128 MiB; o parser valida magic, headers v0–v4 e limites dos segmentos antes de apresentar metadados. SHA-256 usa Web Crypto e o arquivo original não é persistido.
+
+O inventário USB usa um schema separado. O coletor Python permite apenas leitura de propriedades, identidade, SELinux e `service list`; a UI não possui API para invocar serviços. Consulte [BOOT_LAB.md](BOOT_LAB.md) para os limites de emulação e evidência.
+
+### 5. Shell Android
 
 Capacitor fornece somente o empacotamento e a ponte de diagnóstico. Não há biblioteca nativa de exploit, `jniLibs`, `su`, serviço em background ou receptor de boot.
 
@@ -46,7 +52,7 @@ Configurações relevantes:
 - nenhuma escrita de partição ou propriedade;
 - bootloader ausente/ambíguo resulta em `unknown`.
 
-A permissão `INTERNET` do template é mantida para abrir documentação externa, mas a fase 01 não possui cliente de telemetria, endpoint de upload nem feed remoto automático.
+A permissão `INTERNET` do template é mantida para abrir documentação externa, mas as fases 01–02 não possuem cliente de telemetria, endpoint de upload nem feed remoto automático.
 
 ## Fronteira para um futuro adaptador
 

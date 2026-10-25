@@ -42,8 +42,8 @@ export function OverviewPage({ device, source, evaluations, onRead, onUseBase, o
             <button className="button button--primary" type="button" onClick={onRead}>
               <ScanLine size={18} /> Diagnosticar aparelho
             </button>
-            <button className="button button--ghost" type="button" onClick={() => onNavigate('methods')}>
-              Explorar métodos <ArrowRight size={17} />
+            <button className="button button--ghost" type="button" onClick={() => onNavigate('bootlab')}>
+              Abrir Boot Lab <ArrowRight size={17} />
             </button>
           </div>
           <div className="hero__principles">
@@ -140,9 +140,9 @@ export function OverviewPage({ device, source, evaluations, onRead, onUseBase, o
           <p>Cada etapa produz evidência. Nenhuma etapa é pulada por pressa.</p>
         </div>
         <ol className="research-track__steps">
-          <li className="is-current"><span>01</span><div><strong>Diagnóstico</strong><small>Em desenvolvimento</small></div></li>
-          <li><span>02</span><div><strong>Perfil r9s</strong><small>Firmware exato</small></div></li>
-          <li><span>03</span><div><strong>Adaptador</strong><small>Revisão e assinatura</small></div></li>
+          <li className="is-complete"><span>01</span><div><strong>Diagnóstico</strong><small>Disponível</small></div></li>
+          <li className="is-current"><span>02</span><div><strong>Boot Lab</strong><small>Análise estática</small></div></li>
+          <li><span>03</span><div><strong>Perfil r9s</strong><small>Firmware exato</small></div></li>
           <li><span>04</span><div><strong>Validação</strong><small>Aparelho autorizado</small></div></li>
         </ol>
       </section>

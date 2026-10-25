@@ -20,3 +20,5 @@ android/.idea/
 
 # Diagnostics may contain firmware details; export only intentionally.
 diagnostic*.json
+usb-surface*.json
+boot-analysis*.json

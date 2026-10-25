@@ -8,17 +8,24 @@
 - [x] Importação manual e relatório local;
 - [x] Catálogo DFRoot, GhostLock e Magisk com fontes;
 - [x] Regras fail-closed e testes;
-- [ ] Validação do APK em um SM-G990E físico.
+- [ ] Validação do diagnóstico em um SM-G990E físico.
 
 **Critério de saída:** relatório real revisado, sem campos sensíveis e com dados de kernel/firmware suficientes para iniciar um registro de alvo.
 
-## Fase 02 — Perfil de firmware r9s
+## Fase 02 — Boot Lab e perfil de firmware r9s 🚧
 
+- [x] Interface Glass azul/ciano;
+- [x] Sandbox estática local para boot.img v0–v4;
+- [x] SHA-256, mapa de segmentos, cmdline e achados de hardening;
+- [x] Perfil de referência SM-G990E/r9s;
+- [x] Inventário ADB autorizado de serviços, sem escalada ou invocação;
+- [x] Testes de parser, entrada truncada, redação e política de coleta;
+- [ ] Validar um boot.img oficial e comparar o relatório com uma ferramenta independente;
 - [ ] Criar um documento por firmware testado;
-- [ ] Confirmar `/proc/version`, `uname -r`, fingerprint e patch;
-- [ ] Obter fontes/binários de kernel por canais legítimos quando necessários à análise;
-- [ ] Registrar mitigações Samsung relevantes e limitações observadas;
-- [ ] Revisar se a vulnerabilidade está presente sem transformar tentativa e erro em estratégia;
+- [ ] Confirmar `/proc/version`, `uname -r`, fingerprint e patch no hardware;
+- [ ] Obter fontes/binários de kernel por canais legítimos quando necessários;
+- [ ] Registrar configuração, backports e mitigações Samsung relevantes;
+- [ ] Especificar limites de um backend dinâmico antes de chamá-lo de VM;
 - [ ] Definir recuperação antes de qualquer teste dinâmico.
 
 **Critério de saída:** evidência reproduzível de que um alvo específico merece desenvolvimento; os demais permanecem fora do escopo.
@@ -62,6 +69,8 @@ Somente se as fases anteriores produzirem evidência suficiente:
 
 - suporte “universal” por nome de aparelho;
 - execução sequencial de vários exploits até um funcionar;
+- varredura que trate toda versão antiga como vulnerável;
+- escalada automática por serviços ocultos ou ADB;
 - instalação automática de módulos de origem não revisada;
 - bypass de MDM, FRP, operadora ou controles de propriedade;
 - ocultação de atividade, persistência furtiva ou acesso remoto;

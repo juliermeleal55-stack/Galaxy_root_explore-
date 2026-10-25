@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   LoaderCircle,
   Menu,
+  Microchip,
   ScanLine,
   ShieldCheck,
   X,
@@ -12,6 +13,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Brand } from './components/Brand';
 import { evaluateDevice } from './lib/compatibility';
 import { EMPTY_DEVICE, getDeviceFamily, S21_FE_EXYNOS_BASE } from './lib/device';
+import { BootLabPage } from './pages/BootLabPage';
 import { DiagnosticPage } from './pages/DiagnosticPage';
 import { MethodsPage } from './pages/MethodsPage';
 import { OverviewPage } from './pages/OverviewPage';
@@ -22,6 +24,7 @@ import type { DeviceInfo, DeviceSource, ViewId } from './types';
 const NAV_ITEMS = [
   { id: 'overview' as const, label: 'Visão geral', icon: LayoutDashboard },
   { id: 'diagnostic' as const, label: 'Diagnóstico', icon: ScanLine },
+  { id: 'bootlab' as const, label: 'Boot Lab', icon: Microchip },
   { id: 'methods' as const, label: 'Métodos', icon: FlaskConical },
   { id: 'safety' as const, label: 'Segurança', icon: ShieldCheck },
 ];
@@ -95,7 +98,7 @@ export default function App() {
       <a className="skip-link" href="#main-content">Pular para o conteúdo</a>
       <aside className={`sidebar ${menuOpen ? 'is-open' : ''}`}>
         <div className="sidebar__brand"><Brand /><button className="sidebar__close" type="button" onClick={() => setMenuOpen(false)} aria-label="Fechar menu"><X size={20} /></button></div>
-        <div className="sidebar__phase"><span>FASE ATUAL</span><strong><i /> 01 · Diagnóstico</strong></div>
+        <div className="sidebar__phase"><span>FASE ATUAL</span><strong><i /> 02 · Boot Lab</strong></div>
         <nav className="sidebar__nav" aria-label="Navegação principal">
           <span className="sidebar__label">LABORATÓRIO</span>
           {NAV_ITEMS.map((item) => {
@@ -119,7 +122,7 @@ export default function App() {
           <BookOpenCheck size={16} />
           <p>Somente aparelhos próprios ou com autorização explícita.</p>
         </div>
-        <div className="sidebar__version"><span>GRE / 0.1.0</span><span>Research build</span></div>
+        <div className="sidebar__version"><span>GRE / 0.2.0</span><span>Research build</span></div>
       </aside>
       {menuOpen && <button className="sidebar-backdrop" aria-label="Fechar menu" type="button" onClick={() => setMenuOpen(false)} />}
 
@@ -150,6 +153,7 @@ export default function App() {
           {view === 'diagnostic' && (
             <DiagnosticPage device={device} source={source} busy={busy} onReadNative={readDevice} onApply={applyDevice} onUseBase={useBaseProfile} onNotify={setNotice} />
           )}
+          {view === 'bootlab' && <BootLabPage onNotify={setNotice} />}
           {view === 'methods' && <MethodsPage device={device} evaluations={evaluations} onNavigate={navigate} />}
           {view === 'safety' && <SafetyPage />}
         </main>
@@ -163,7 +167,7 @@ export default function App() {
       <nav className="mobile-nav" aria-label="Navegação móvel">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
-          return <button key={item.id} type="button" className={view === item.id ? 'is-active' : ''} onClick={() => navigate(item.id)}><Icon size={20} /><span>{item.label === 'Visão geral' ? 'Início' : item.label}</span></button>;
+          return <button key={item.id} type="button" className={view === item.id ? 'is-active' : ''} onClick={() => navigate(item.id)}><Icon size={20} /><span>{item.label === 'Visão geral' ? 'Início' : item.label === 'Diagnóstico' ? 'Aparelho' : item.label}</span></button>;
         })}
       </nav>
 

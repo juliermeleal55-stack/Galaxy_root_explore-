@@ -10,10 +10,10 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "android" / "app" / "src" / "main" / "res"
-BACKGROUND = "#101312"
-SURFACE = "#171B19"
-ACCENT = "#C8F57A"
-TEXT = "#EDF1E9"
+BACKGROUND = "#07101F"
+SURFACE = "#152945"
+ACCENT = "#75BAFF"
+TEXT = "#EDF5FF"
 
 
 def orbit_mark(size: int, transparent: bool = True, rounded: bool = False) -> Image.Image:

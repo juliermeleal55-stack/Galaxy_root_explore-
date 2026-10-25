@@ -1,4 +1,4 @@
-export type ViewId = 'overview' | 'diagnostic' | 'methods' | 'safety';
+export type ViewId = 'overview' | 'diagnostic' | 'bootlab' | 'methods' | 'safety';
 
 export type DeviceSource = 'android' | 'adb' | 'manual' | 'base-profile';
 
