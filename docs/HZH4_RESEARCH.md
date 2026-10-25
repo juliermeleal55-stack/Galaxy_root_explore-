@@ -47,7 +47,15 @@ A transformação é deliberadamente limitada:
 
 O bootstrap possui somente cinco imports indefinidos (`__stack_chk_fail`, `__stack_chk_guard`, `param_ops_charp`, `printk` e `sprint_symbol`) e procura `kallsyms_lookup_name` em runtime. Isso torna a tentativa tecnicamente plausível, não comprovada.
 
-O seletor nativo agora exige **Android 16 + kernel 5.4** e não faz fallback para outra versão do Android. O Java mantém o alvo HZH4 completo e rejeita GYI3, outros kernels, r9q e demais modelos. Antes do patch, o runner também exige um alvo `/vendor/lib64` com pelo menos 16 KiB, em vez de usar um arquivo pequeno ou um fallback inadequado.
+O seletor nativo exige **Android 16 + kernel 5.4** e não faz fallback para outra versão do Android. O Java mantém o alvo HZH4 completo e rejeita GYI3, outros kernels, r9q e demais modelos.
+
+### Alvo vendor confirmado na imagem HZH4
+
+A tentativa 0.3.2 mostrou que o Java recebe `0B` ao consultar os caminhos vendor. Uma inspeção read-only da imagem pública exata `G990EXXSOHZH4_ZTO` confirmou que isso não significa arquivo vazio ou ausente. O inventário textual está em [HZH4_VENDOR_LIB64.md](HZH4_VENDOR_LIB64.md), sem blobs proprietários.
+
+O alvo inicial agora é `/vendor/lib64/libstagefright_flacdec.so`, com **106.120 bytes** no HZH4, suficiente para o `df_self` de 10.448 bytes e usado como codec sob demanda. Os fallbacks antigos não são apropriados: `libbinderdebug.so` não aparece no inventário e `libstagefrighthw.so` tem somente 11.512 bytes.
+
+Um tamanho não zero divergente é rejeitado no Java. Quando o `stat` do app é ocultado por SELinux, o nativo usa a ponte `crash_dump` para ler o último bloco esperado antes de qualquer escrita no vendor. Ausência, permissão negada ou arquivo menor interrompe a cadeia. Após o patch, todos os blocos do KO precisam ser confirmados por readback; cinco rodadas sem verificação limpa agora são falha, não autorização para carregar um módulo parcial.
 
 ## Limites que continuam abertos
 

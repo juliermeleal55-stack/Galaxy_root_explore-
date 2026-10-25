@@ -2,7 +2,7 @@
 
 App Android de **um clique para tentar root temporário autorizado**, com uma única tela, dados do aparelho, log nativo e links dos projetos. Sem dock, Boot Lab, diagnóstico ou páginas internas na interface 0.3.
 
-> **Estado HZH4:** v0.3 contém um port **experimental derivado**, ainda sem validação física. Ele permite uma tentativa real no alvo exato; não é uma promessa de root nem de segurança. A 0.3.2 mantém a correção da ponte Capacitor, lê o kernel por ART/`proc`/`uname`, detalha o gerenciador detectado e inclui o crédito By:Julier.
+> **Estado HZH4:** v0.3 contém um port **experimental derivado**, ainda sem validação física. Ele permite uma tentativa real no alvo exato; não é uma promessa de root nem de segurança. A 0.3.3 corrige a seleção do alvo vendor com a imagem HZH4 exata, probe nativo e readback obrigatório do módulo.
 
 ## Uso
 
@@ -37,7 +37,7 @@ O port reutiliza a cadeia `kurtulusakyuz/dfroot-s21` no commit `5770730529430497
 - os dois módulos 5.4 têm `__versions` vazio e recebem somente o `vermagic` HZH4, sem mudança de tamanho ou de qualquer byte fora dessa string;
 - o bootstrap mantém a resolução de símbolos em runtime;
 - o seletor nativo exige Android 16/5.4 e rejeita fallback de outra versão do Android;
-- o runner verifica o tamanho do alvo `/vendor/lib64` antes do patch;
+- o alvo FLAC de 106.120 bytes é conferido contra o inventário da imagem HZH4 exata e por leitura nativa via `crash_dump`;
 - hashes e reprodução da derivação são obrigatórios na CI.
 
 **Vermagic não comprova ABI, layouts, CFI, DEFEX, RKP ou SELinux.** O KernelSU tem muitos imports adicionais e pode falhar mesmo se o bootstrap carregar. Consulte [docs/HZH4_RESEARCH.md](docs/HZH4_RESEARCH.md).

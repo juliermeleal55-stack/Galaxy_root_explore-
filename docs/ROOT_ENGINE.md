@@ -2,7 +2,7 @@
 
 ## Estado
 
-A versão 0.3.2 integra uma tentativa **experimental e fisicamente não validada** para SM-G990E/HZH4, derivada de `kurtulusakyuz/dfroot-s21`, commit `5770730529430497d964dba91591df279e994c81`. A derivação dos módulos e seus limites estão documentados em [HZH4_RESEARCH.md](HZH4_RESEARCH.md).
+A versão 0.3.3 integra uma tentativa **experimental e fisicamente não validada** para SM-G990E/HZH4, derivada de `kurtulusakyuz/dfroot-s21`, commit `5770730529430497d964dba91591df279e994c81`. A derivação dos módulos e seus limites estão documentados em [HZH4_RESEARCH.md](HZH4_RESEARCH.md).
 
 O Root My Galaxy/GhostLock não é o executor desta versão. Nenhum payload de outro aparelho é reutilizado.
 
@@ -29,7 +29,7 @@ Qualquer campo divergente impede `RootEngine.start`. O JavaScript não pode subs
 2. Nova avaliação nativa do alvo e do gerenciador.
 3. Verificação de tentativa anterior no mesmo boot.
 4. Seleção nativa exata de Android 16/5.4, sem fallback de Android.
-5. DirtyFrag/page-cache e patches temporários da cadeia upstream, com guarda de tamanho do alvo `/vendor/lib64`.
+5. DirtyFrag/page-cache e patches temporários, com alvo FLAC confirmado pelo inventário HZH4 e probe nativo do último bloco antes da escrita.
 6. Espera dos marcadores de módulo e daemon; exit code isolado não basta.
 7. Probe do daemon e confirmação do marcador `uid=0`.
 8. Comando `id` registrado no log.
@@ -48,7 +48,8 @@ A UI só apresenta “Root ativo” quando daemon/root e KernelSU estão present
 - nenhum download de payload em runtime;
 - hashes, transformação vermagic-only e commit upstream verificados na CI;
 - seleção nativa sem fallback aproximado de Android;
-- alvos vendor pequenos/inexistentes são rejeitados antes do patch;
+- alvos vendor ausentes, menores ou divergentes do inventário HZH4 são rejeitados antes do patch;
+- readback incompleto do KO após cinco rodadas impede o carregamento do módulo;
 - comandos longos não são truncados pelo socket de 96 bytes quando não há poll autoritativo;
 - sem terminal root arbitrário exposto na UI.
 

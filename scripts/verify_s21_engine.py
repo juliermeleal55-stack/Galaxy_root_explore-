@@ -91,14 +91,22 @@ def main() -> None:
         fail("native Android 16 / 5.4 HZH4 selection is missing")
     if "Never reuse a same-kernel image from another Android release" not in native:
         fail("native same-kernel Android fallback guard is missing")
+    for required in ("kHzH4KoTargetBytes = 106120", "read_vendor_content(kHzH4KoTargetBytes - 16",
+                     "patch #2 verification failed", "verified = 1"):
+        if required not in native:
+            fail(f"native HZH4 vendor/readback guard is missing: {required}")
 
     runner = (ROOT / "android/app/src/main/java/df/root/ExploitRunner.java").read_text(encoding="utf-8")
     if "/data/user_de/0/df.root" in runner or "MainActivity.foreground" in runner:
         fail("runner contains a hardcoded package path or wrong foreground guard")
     if "RootSession.foreground" not in runner or "ctx.getPackageName()" not in runner:
         fail("runner integration guards are missing")
-    if "size >= 16 * 1024" not in runner:
-        fail("vendor target size guard is missing")
+    if "VendorTarget.inventoryBackedSize" not in runner or "VendorTarget.HZH4_PATH" not in runner:
+        fail("inventory-backed vendor target selection is missing")
+    vendor_target = (ROOT / "android/app/src/main/java/df/root/VendorTarget.java").read_text(encoding="utf-8")
+    for required in ("/vendor/lib64/libstagefright_flacdec.so", "106_120L", "10_448L"):
+        if required not in vendor_target:
+            fail(f"exact HZH4 vendor metadata is missing: {required}")
 
     target = (ROOT / "android/app/src/main/java/br/org/galaxyrootexplore/RootTarget.java").read_text(encoding="utf-8")
     for required in ("G990EXXSOHZH4", "5.4.242-32179049-abG990EXXSOHZH4", '!"36".equals(clean(sdk))'):

@@ -1,4 +1,4 @@
-# Arquitetura — v0.3.2
+# Arquitetura — v0.3.3
 
 ## Objetivo
 
@@ -71,7 +71,7 @@ O executor não baixa payloads. A única rede normal da web é o serviço de des
 
 ## Validação e limites
 
-- CI: engine verifier, 29 testes TypeScript, 6 Python, 9 JVM, build web e APK debug.
+- CI: engine verifier, 29 testes TypeScript, 6 Python, 11 JVM, build web e APK debug.
 - Assinatura: debug enquanto não houver identidade release protegida.
 - Não executado pelo projeto: root HZH4 em hardware físico e recuperação após falha real.
 
