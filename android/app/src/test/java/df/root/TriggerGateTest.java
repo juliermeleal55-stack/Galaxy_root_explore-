@@ -22,6 +22,9 @@ public class TriggerGateTest {
         assertFalse(gate.shouldStart("@phase native_settle_pages\n"));
         assertFalse(gate.shouldStart("@phase native_arm_hook\n"));
         assertFalse(gate.shouldStart("@phase native_hook_armed\n"));
+        assertFalse(gate.shouldStart("@phase native_hook_mutex\n"));
+        assertFalse(gate.shouldStart("@phase native_hook_fired\n"));
+        assertFalse(gate.shouldStart("@phase native_df_self_writeback\n"));
         assertFalse(gate.shouldStart("@phase native_cleanup\n"));
     }
 

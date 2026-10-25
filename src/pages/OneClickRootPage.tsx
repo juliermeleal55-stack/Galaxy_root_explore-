@@ -32,6 +32,10 @@ const PHASE_LABELS: Record<string, string> = {
   native_arm_hook: 'ativação do trampolim libc++',
   native_hook_armed: 'hook ativo; preparando disparo',
   native_df_self_insmod: 'primeiro insmod / df_self',
+  native_hook_mutex: 'hook executado; mutex /dev/df criado',
+  native_hook_fired: 'hook confirmado por /dev/dfH',
+  native_df_self_writeback: 'df_self avançou até o writeback',
+  native_df_self_failed: 'insmod do df_self falhou',
   native_df_self_loaded: 'df_self carregado; aguardando daemon',
   native_daemon_ready: 'daemon root iniciado',
   java_root_probe: 'probe do daemon root',
@@ -162,7 +166,7 @@ export function OneClickRootPage() {
   const disabled = !isNative || active || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.6',
+    '* app version: 0.3.7',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,

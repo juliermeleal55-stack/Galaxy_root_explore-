@@ -97,7 +97,13 @@ O teste físico da 0.3.5 confirmou o snapshot no mesmo inode, mas ainda terminou
 
 A 0.3.6 separa `prepare_hook` de `arm_hook`. O shellcode e o trampolim original são preparados sem instalar o branch; a espera de 500 ms ocorre em `native_settle_pages`, com o trampolim desarmado. Qualquer marcador `/dev/df*` encontrado ao final dessa janela provoca abort. Depois, `native_arm_hook` instala o trampolim, `native_hook_armed` confirma o readback e o disparo ocorre sem outro sleep. Uma falha antes da ativação também restaura o shellcode original.
 
-Assim, reboot em `native_settle_pages` aponta para a preparação/cache sem hook ativo; reboot em `native_arm_hook` ou `native_hook_armed` delimita a ativação. Os bytes dos módulos, o shellcode e os offsets dinâmicos não foram alterados. A próxima tentativa física continua obrigatória e não há declaração de panic corrigido.
+Assim, reboot em `native_settle_pages` aponta para a preparação/cache sem hook ativo; reboot em `native_arm_hook` ou `native_hook_armed` delimita a ativação. Os bytes dos módulos, o shellcode e os offsets dinâmicos não foram alterados.
+
+Na 0.3.6, a espera desarmada terminou com todos os marcadores em zero, o trampolim foi armado e verificado, e o log avançou por `native_hook_armed` e `native_df_self_insmod` até `libc++: mutex acquired`. O aparelho ainda reiniciou. O marcador `/dev/df` comprova execução do hook e criação do mutex, não conclusão do `insmod`; não houve confirmação de `df_self`, daemon ou KernelSU.
+
+A leitura anterior aguardava 10 ms antes da primeira consulta e incluía marcadores legados que o shellcode atual não emite. A 0.3.7 consulta imediatamente, usa 1 ms nos primeiros 250 ms e transforma os seis marcadores reais (`df`, `dfH`, `dfWB`, `dfr0`, `dfr1` e `dfm0`) em checkpoints com `fsync` e prioridade monotônica. `dfr1` aborta depois de registrar a rodada completa. Nenhum byte do shellcode, dos módulos ou dos offsets foi mudado nessa revisão; o objetivo é distinguir a região pós-mutex antes de alterar `clone` ou a inicialização do módulo.
+
+A próxima tentativa física continua obrigatória e não há declaração de panic corrigido.
 
 ## Validação física necessária
 

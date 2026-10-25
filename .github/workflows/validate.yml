@@ -95,9 +95,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: v0.3.6-alpha.1
-      RELEASE_TITLE: 'Galaxy Root Explore v0.3.6 Alpha 1 — HZH4 Disarmed Settle'
-      APK_NAME: Galaxy-Root-Explore-0.3.6-alpha.1-debug.apk
+      RELEASE_TAG: v0.3.7-alpha.1
+      RELEASE_TITLE: 'Galaxy Root Explore v0.3.7 Alpha 1 — HZH4 Post-Hook Trace'
+      APK_NAME: Galaxy-Root-Explore-0.3.7-alpha.1-debug.apk
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -128,10 +128,13 @@ jobs:
           - `arm64-v8a`;
           - KernelSU Manager `me.weishu.kernelsu`, versionCode `32601`, disponível em https://github.com/kurtulusakyuz/dfroot-s21/releases/tag/o1s-HZC2-v3 .
 
-          **HZH4 é um experimento derivado, sem root físico validado.** A V5 registrou 0 bloco ruim, nenhum marcador precoce e reboot em `native_settle_hook`, antes do daemon e do KernelSU. Esta versão aguarda a page-cache com o trampolim desarmado e separa ativação e disparo; não declara que o panic foi corrigido. GYI3, outros kernels e outros modelos são bloqueados. Não force o perfil nem use este APK no Snapdragon/r9q.
+          **HZH4 é um experimento derivado, sem root físico validado.** A V6 passou pela espera desarmada e pela ativação, mas reiniciou depois do mutex `/dev/df`, sem confirmar `df_self`, daemon ou KernelSU. Esta versão aumenta a resolução e a durabilidade dos marcadores pós-hook; não declara que o panic foi corrigido. GYI3, outros kernels e outros modelos são bloqueados. Não force o perfil nem use este APK no Snapdragon/r9q.
 
           ### Novidades
 
+          - poll pós-hook sem sleep inicial e a cada 1 ms nos primeiros 250 ms, depois 10 ms até o timeout;
+          - checkpoints persistentes para `df`, `dfH`, `dfWB`, `dfr0/dfr1` e `dfm0`, priorizando evidência avançada sem regredir a fase persistida;
+          - marcadores antigos não emitidos pelo shellcode removidos; `dfr1` aborta após registrar todos os marcadores da rodada;
           - shellcode preparado com o trampolim desarmado; espera da page-cache de 500 ms ocorre antes de `native_arm_hook`;
           - checkpoints separados para preparação, espera, ativação, hook armado e `df_self`, sem sleep entre ativação e disparo;
           - abort fail-closed se algum marcador `/dev/df*` surgir antes da ativação e restauração do shellcode mesmo em falha pré-arm;

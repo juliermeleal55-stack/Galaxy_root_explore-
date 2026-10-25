@@ -2,7 +2,7 @@
 
 ## Estado
 
-A versão 0.3.6 integra uma tentativa **experimental e sem root físico validado** para SM-G990E/HZH4, derivada de `kurtulusakyuz/dfroot-s21`, commit `5770730529430497d964dba91591df279e994c81`. A V5 registrou 0 bloco ruim, nenhum marcador precoce e reboot em `native_settle_hook`, antes do daemon e do KernelSU. Esta versão prepara o shellcode sem armar o trampolim, aguarda a page-cache nesse estado e somente depois ativa e dispara o hook. A mudança reduz a janela ativa e separa as evidências, mas não comprova a eliminação do panic.
+A versão 0.3.7 integra uma tentativa **experimental e sem root físico validado** para SM-G990E/HZH4, derivada de `kurtulusakyuz/dfroot-s21`, commit `5770730529430497d964dba91591df279e994c81`. A V6 passou pela espera desarmada e pela ativação, mas reiniciou depois do mutex `/dev/df`, sem confirmar `df_self`, daemon ou KernelSU. Esta versão consulta os seis marcadores reais imediatamente, usa 1 ms nos primeiros 250 ms e grava um checkpoint durável para cada um. Isso melhora a localização da falha, não declara root nem panic corrigido.
 
 O Root My Galaxy/GhostLock não é o executor desta versão. Nenhum payload de outro aparelho é reutilizado.
 
@@ -34,7 +34,7 @@ Qualquer campo divergente impede `RootEngine.start`. O JavaScript não pode subs
 7. Espera da page-cache em `native_settle_pages`; qualquer marcador `/dev/df*` encontrado ao final dessa janela provoca abort.
 8. `native_arm_hook` instala o trampolim e `native_hook_armed` confirma o readback, sem sleep antes do disparo.
 9. Somente no checkpoint `native_df_self_insmod`, o gate único inicia o tráfego de propriedades e o `insmod` explícito.
-10. Espera dos marcadores de módulo e daemon, probe `uid=0` e comando `id`.
+10. Poll imediato dos marcadores `df`, `dfH`, `dfWB`, `dfr0/dfr1` e `dfm0`, a cada 1 ms no início, com fases persistentes; depois probe `uid=0` e `id`.
 11. Novo guard de foreground, KernelSU, montagens e serviços; encerramento da janela e restauração nativa.
 
 Cada mensagem é anexada ao log privado e liberada imediatamente, com `fsync` periódico e obrigatório nos checkpoints. A última fase usa um pequeno snapshot com boot ID, regravado no mesmo inode e sincronizado para não ficar atrás do log após um panic. Após um reboot, `getSavedLog` restaura o conteúdo na mesma caixa e o status informa a fase interrompida. O diário não executa comandos, não inicia em background e não envia telemetria.
@@ -56,6 +56,7 @@ A UI só apresenta “Root ativo” quando daemon/root e KernelSU estão present
 - tráfego de propriedades bloqueado até o checkpoint nativo exato e liberado uma única vez;
 - espera de 500 ms somente com o trampolim desarmado; ativação e disparo permanecem separados por checkpoints;
 - shellcode original restaurável mesmo quando uma falha ocorre antes da ativação do trampolim;
+- somente marcadores realmente emitidos nesta cadeia; `dfr1` interrompe a espera após registrar a rodada completa;
 - comandos longos não são truncados pelo socket de 96 bytes quando não há poll autoritativo;
 - sem terminal root arbitrário exposto na UI.
 

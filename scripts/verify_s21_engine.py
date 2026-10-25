@@ -96,6 +96,9 @@ def main() -> None:
                      "prepare_hook", "arm_hook", "trampoline remains disarmed",
                      "@phase native_libcxx_prepared", "@phase native_settle_pages",
                      "@phase native_arm_hook", "@phase native_hook_armed",
+                     "native_hook_mutex", "native_hook_fired", "native_df_self_writeback",
+                     "native_df_self_failed", 'REPORTLN("@phase %s", markers[j].phase)',
+                     "markers[j].phase_rank > durable_rank", "elapsed < 250 ? 1 : 10",
                      "pre-arm markers:", "@phase native_df_self_insmod", "@phase native_cleanup"):
         if required not in native:
             fail(f"native HZH4 vendor/readback guard is missing: {required}")
@@ -105,6 +108,12 @@ def main() -> None:
         fail("disarmed settle, hook arm and explicit trigger are out of order")
     if "usleep(" in native[positions[1]:positions[-1]]:
         fail("the live-hook window must not contain the old settling sleep")
+    poll_start = native.index("for (int elapsed = 0; elapsed < 30000;)")
+    marker_loop = native.index("for (size_t j", poll_start)
+    if "usleep(" in native[poll_start:marker_loop]:
+        fail("marker polling must run once before any sleep")
+    if '"/dev/dfgE"' in native or '"/dev/dfL0"' in native:
+        fail("stale markers not emitted by this shellcode must stay removed")
 
     runner = (ROOT / "android/app/src/main/java/df/root/ExploitRunner.java").read_text(encoding="utf-8")
     if "/data/user_de/0/df.root" in runner or "MainActivity.foreground" in runner:

@@ -15,7 +15,7 @@
 
 | Firmware | Kernel | Android | Estado no app | Evidência |
 | --- | --- | --- | --- | --- |
-| `G990EXXSOHZH4` | `5.4.242-32179049-abG990EXXSOHZH4` | 16 | **Tentativa experimental integrada** | V5: 0 bloco ruim e reboot em `native_settle_hook`; V6 separa espera desarmada e ativação, sem root validado |
+| `G990EXXSOHZH4` | `5.4.242-32179049-abG990EXXSOHZH4` | 16 | **Tentativa experimental integrada** | V6 chegou a `/dev/df` e reiniciou; V7 rastreia marcadores pós-hook, sem root validado |
 | `G990EXXSIGYI3` | `5.4.242-30976065-abG990EXXSIGYI3` | 15 | **Bloqueado nesta versão** | Relato comunitário histórico, mas não é o alvo do binário HZH4 |
 | Outros | Outros | Outros | **Bloqueado** | Sem alvo exato |
 
@@ -33,7 +33,7 @@ HZH4 foi confirmado no aparelho do usuário em 24/10/2026. O app agora contém u
 
 - [x] modelo, codinome, SoC e ABI informados;
 - [x] Android/SDK, patch, firmware e `uname -r` confirmados pela captura;
-- [x] logs contínuos recuperados até os reboots da 0.3.4 e 0.3.5;
+- [x] logs contínuos recuperados até os reboots da 0.3.4, 0.3.5 e 0.3.6;
 - [ ] resultado de `id`, daemon e `/proc/modules`;
 - [ ] estado SELinux, mounts e serviços;
 - [ ] comportamento após reboot e arquivos de suporte remanescentes.

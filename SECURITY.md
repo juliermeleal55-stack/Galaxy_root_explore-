@@ -2,7 +2,7 @@
 
 ## Escopo
 
-A versão 0.3.6 contém um executor de root experimental para um alvo exato, diário persistente de falhas e disparo nativo controlado por checkpoint. Problemas prioritários incluem:
+A versão 0.3.7 contém um executor de root experimental para um alvo exato, diário persistente de falhas e disparo nativo controlado por checkpoint. Problemas prioritários incluem:
 
 - correspondência incorreta entre aparelhos, kernels ou firmwares;
 - bypass do preflight nativo, consentimento ou guard de foreground;

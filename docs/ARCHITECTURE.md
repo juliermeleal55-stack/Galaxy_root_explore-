@@ -1,4 +1,4 @@
-# Arquitetura — v0.3.6
+# Arquitetura — v0.3.7
 
 ## Objetivo
 
@@ -75,7 +75,7 @@ O executor não baixa payloads. A única rede normal da web é o serviço de des
 
 - CI: engine verifier, 29 testes TypeScript, 6 Python, 18 JVM, build web e APK debug.
 - Assinatura: debug enquanto não houver identidade release protegida.
-- Evidência física atual: a 0.3.5 recuperou `stray meter: 0` e terminou em `native_settle_hook`, sem daemon nem KernelSU. A 0.3.6 separa preparação, espera desarmada, ativação e disparo.
+- Evidência física atual: a 0.3.6 passou pela espera desarmada e chegou a `/dev/df`, mas reiniciou antes de `df_self`/daemon. A 0.3.7 persiste checkpoints dos seis marcadores reais com poll inicial de 1 ms.
 - Ainda não validado: root HZH4 completo, eliminação do reboot ou recuperação segura em todas as fases.
 
 “Compila” e “o vermagic corresponde” não equivalem a “root validado no aparelho”.
