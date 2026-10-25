@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#C8F57A</color>
+    <color name="colorPrimaryDark">#101312</color>
+    <color name="colorAccent">#C8F57A</color>
+    <color name="app_background">#101312</color>
+</resources>

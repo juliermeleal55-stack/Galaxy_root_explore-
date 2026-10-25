@@ -1,0 +1,22 @@
+node_modules/
+dist/
+.vite/
+coverage/
+*.local
+*.log
+.DS_Store
+__pycache__/
+.venv/
+
+# Android / Gradle
+.android/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.keystore
+!debug.keystore
+
+# Diagnostics may contain firmware details; export only intentionally.
+diagnostic*.json

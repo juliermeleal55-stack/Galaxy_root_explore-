@@ -1,0 +1,37 @@
+{
+  "name": "galaxy-root-explore",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Diagnóstico e pesquisa de compatibilidade para root autorizado em Samsung Galaxy.",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "android:sync": "npm run build && cap sync android",
+    "android:open": "cap open android",
+    "collect:device": "python3 scripts/collect_device_info.py"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.5.3",
+    "@capacitor/core": "8.5.3",
+    "lucide-react": "^0.468.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.5.3",
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "typescript": "^5.9.3",
+    "vite": "8.3.5",
+    "vitest": "4.1.12"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
