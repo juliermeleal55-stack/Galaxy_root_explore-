@@ -2,7 +2,7 @@
 
 ## Estado
 
-A versão 0.3.1 integra uma tentativa **experimental e fisicamente não validada** para SM-G990E/HZH4, derivada de `kurtulusakyuz/dfroot-s21`, commit `5770730529430497d964dba91591df279e994c81`. A derivação dos módulos e seus limites estão documentados em [HZH4_RESEARCH.md](HZH4_RESEARCH.md).
+A versão 0.3.2 integra uma tentativa **experimental e fisicamente não validada** para SM-G990E/HZH4, derivada de `kurtulusakyuz/dfroot-s21`, commit `5770730529430497d964dba91591df279e994c81`. A derivação dos módulos e seus limites estão documentados em [HZH4_RESEARCH.md](HZH4_RESEARCH.md).
 
 O Root My Galaxy/GhostLock não é o executor desta versão. Nenhum payload de outro aparelho é reutilizado.
 
@@ -21,7 +21,7 @@ ABI principal                arm64-v8a
 KernelSU manager             me.weishu.kernelsu / versionCode 32601
 ```
 
-Qualquer campo divergente impede `RootEngine.start`. O JavaScript não pode substituir esses valores. GYI3/Android 15, outros kernels e outros modelos permanecem bloqueados.
+Qualquer campo divergente impede `RootEngine.start`. O JavaScript não pode substituir esses valores. O release é lido sem root por `os.version`, com fallback para `/proc/sys/kernel/osrelease` e `/system/bin/uname -r`; vazio continua bloqueado. GYI3/Android 15, outros kernels e outros modelos permanecem bloqueados.
 
 ## Sequência
 

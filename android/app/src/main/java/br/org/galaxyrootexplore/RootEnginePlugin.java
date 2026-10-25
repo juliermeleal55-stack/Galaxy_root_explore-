@@ -163,7 +163,7 @@ public class RootEnginePlugin extends Plugin {
     private RootTarget.Evaluation evaluation() {
         String abi = Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "";
         return RootTarget.evaluate(Build.MODEL, Build.DEVICE, Build.VERSION.INCREMENTAL,
-                readFirstLine("/proc/sys/kernel/osrelease"), Build.VERSION.RELEASE,
+                KernelInfo.release(), Build.VERSION.RELEASE,
                 String.valueOf(Build.VERSION.SDK_INT), abi);
     }
 
@@ -176,7 +176,7 @@ public class RootEnginePlugin extends Plugin {
         result.put("model", Build.MODEL);
         result.put("codename", Build.DEVICE);
         result.put("firmware", Build.VERSION.INCREMENTAL);
-        result.put("kernelRelease", readFirstLine("/proc/sys/kernel/osrelease"));
+        result.put("kernelRelease", KernelInfo.release());
         result.put("androidRelease", Build.VERSION.RELEASE);
         result.put("sdk", String.valueOf(Build.VERSION.SDK_INT));
         result.put("abi", Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "");

@@ -2,7 +2,7 @@
 
 App Android de **um clique para tentar root temporário autorizado**, com uma única tela, dados do aparelho, log nativo e links dos projetos. Sem dock, Boot Lab, diagnóstico ou páginas internas na interface 0.3.
 
-> **Estado HZH4:** v0.3 contém um port **experimental derivado**, ainda sem validação física. Ele permite uma tentativa real no alvo exato; não é uma promessa de root nem de segurança. A 0.3.1 corrige o registro dos plugins nativos antes da criação da ponte Capacitor.
+> **Estado HZH4:** v0.3 contém um port **experimental derivado**, ainda sem validação física. Ele permite uma tentativa real no alvo exato; não é uma promessa de root nem de segurança. A 0.3.2 mantém a correção da ponte Capacitor, lê o kernel por ART/`proc`/`uname`, detalha o gerenciador detectado e inclui o crédito By:Julier.
 
 ## Uso
 

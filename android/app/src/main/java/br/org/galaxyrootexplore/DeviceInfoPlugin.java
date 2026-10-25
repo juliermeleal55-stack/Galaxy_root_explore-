@@ -33,7 +33,7 @@ public class DeviceInfoPlugin extends Plugin {
         result.put("buildId", value(Build.ID));
         result.put("firmware", value(Build.VERSION.INCREMENTAL));
         result.put("buildFingerprint", value(Build.FINGERPRINT));
-        result.put("kernelRelease", readFirstLine(new File("/proc/sys/kernel/osrelease")));
+        result.put("kernelRelease", KernelInfo.release());
         result.put("kernelVersion", readFirstLine(new File("/proc/version")));
         result.put("abi", Build.SUPPORTED_ABIS.length > 0 ? value(Build.SUPPORTED_ABIS[0]) : "");
         result.put("bootloader", readBootloaderState());

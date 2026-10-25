@@ -105,6 +105,14 @@ def main() -> None:
         if required not in target:
             fail(f"native HZH4 preflight is missing: {required}")
 
+    plugin = (ROOT / "android/app/src/main/java/br/org/galaxyrootexplore/RootEnginePlugin.java").read_text(encoding="utf-8")
+    if plugin.count("KernelInfo.release()") < 2:
+        fail("status and preflight must share the robust kernel release reader")
+    kernel_info = (ROOT / "android/app/src/main/java/br/org/galaxyrootexplore/KernelInfo.java").read_text(encoding="utf-8")
+    for required in ('System.getProperty("os.version")', '/proc/sys/kernel/osrelease', '/system/bin/uname'):
+        if required not in kernel_info:
+            fail(f"kernel release fallback is missing: {required}")
+
     activity = (ROOT / "android/app/src/main/java/br/org/galaxyrootexplore/MainActivity.java").read_text(encoding="utf-8")
     bridge_init = activity.find("super.onCreate(savedInstanceState);")
     if bridge_init < 0:
@@ -115,6 +123,8 @@ def main() -> None:
             fail(f"{plugin} must be registered before super.onCreate")
 
     manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+    if 'android:name="me.weishu.kernelsu"' not in manifest:
+        fail("KernelSU package visibility declaration is missing")
     for forbidden in ("RECEIVE_BOOT_COMPLETED", "BootReceiver", "USE_FULL_SCREEN_INTENT"):
         if forbidden in manifest:
             fail(f"background/autoboot capability is not allowed: {forbidden}")

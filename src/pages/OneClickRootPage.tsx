@@ -2,13 +2,21 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { ExternalLink, Github, Loader2, ShieldCheck, TerminalSquare, Zap } from 'lucide-react';
-import { RootEngine, type RootStatus } from '../plugins/rootEngine';
+import { ROOT_MANAGER_URL, RootEngine, type RootStatus } from '../plugins/rootEngine';
 
 const PROJECTS = [
   { label: 'DFRoot', url: 'https://github.com/diabl0w/DFRoot' },
   { label: 'DFRoot S21', url: 'https://github.com/kurtulusakyuz/dfroot-s21' },
+  { label: 'KernelSU 32601', url: ROOT_MANAGER_URL },
   { label: 'Root My Galaxy', url: 'https://github.com/BuSung-dev/Root-My-Galaxy' },
 ];
+
+function managerDescription(status: RootStatus | null): string {
+  if (!status) return 'aguardando Android';
+  if (status.managerInstalled) return 'KernelSU 32601 detectado';
+  if (status.managerDetected) return `KernelSU ${status.managerVersion} detectado · necessário 32601`;
+  return 'KernelSU não detectado · instale a versão 32601';
+}
 
 export function OneClickRootPage() {
   const isNative = Capacitor.isNativePlatform();
@@ -104,12 +112,12 @@ export function OneClickRootPage() {
   const disabled = !isNative || active || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.1',
+    '* app version: 0.3.2',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
     `* kernel version: ${status?.kernelRelease || 'aguardando Android'}`,
-    `* manager: ${status ? status.managerInstalled ? 'KernelSU 32601 detectado' : 'não detectado / incompatível' : 'aguardando Android'}`,
+    `* manager: ${managerDescription(status)}`,
     '* port: HZH4 experimental derivado · sem validação física',
   ];
 
@@ -157,6 +165,8 @@ export function OneClickRootPage() {
           ))}
         </div>
       </footer>
+
+      <div className="minimal-watermark">By:Julier</div>
     </main>
   );
 }

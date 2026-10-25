@@ -95,9 +95,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: v0.3.1-alpha.1
-      RELEASE_TITLE: 'Galaxy Root Explore v0.3.1 Alpha 1 — HZH4 Plugin Fix'
-      APK_NAME: Galaxy-Root-Explore-0.3.1-alpha.1-debug.apk
+      RELEASE_TAG: v0.3.2-alpha.1
+      RELEASE_TITLE: 'Galaxy Root Explore v0.3.2 Alpha 1 — HZH4 Preflight Fix'
+      APK_NAME: Galaxy-Root-Explore-0.3.2-alpha.1-debug.apk
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -132,7 +132,9 @@ jobs:
 
           ### Novidades
 
-          - **correção do registro dos plugins antes de `super.onCreate`**, resolvendo `RootEngine plugin is not implemented on android` da alpha 0.3.0;
+          - leitura do kernel por `os.version`, `/proc` e `uname -r`, sem root, corrigindo o preflight vazio da 0.3.1;
+          - versão do KernelSU Manager detectada na tela, link direto para a 32601 e crédito `By:Julier` no fim da rolagem;
+          - correção do registro dos plugins antes de `super.onCreate`, mantida da 0.3.1;
           - port HZH4 derivado do DFRoot S21, com daemon root e KernelSU;
           - derivação reproduzível vermagic-only, hashes fixos e `__versions` vazio verificado;
           - seleção nativa Android 16/5.4 sem fallback e guarda de tamanho do alvo `/vendor/lib64`;
@@ -140,7 +142,7 @@ jobs:
           - preflight fail-closed no plugin nativo;
           - confirmação por daemon, `id`, `/proc/modules`, montagens e serviços;
           - uma única tela, sem dock ou páginas internas, com botão de root e log real;
-          - 29 testes TypeScript, 6 testes Python, 8 testes JVM e verificação de hashes/engine.
+          - 29 testes TypeScript, 6 testes Python, 9 testes JVM e verificação de hashes/engine.
 
           ### Evidência e limites
 

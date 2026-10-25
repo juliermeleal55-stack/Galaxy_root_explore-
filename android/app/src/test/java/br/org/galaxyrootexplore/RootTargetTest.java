@@ -40,6 +40,14 @@ public class RootTargetTest {
     }
 
     @Test
+    public void unreadableKernelIsReportedAndBlocked() {
+        RootTarget.Evaluation result = RootTarget.evaluate("SM-G990E", "r9s", "G990EXXSOHZH4",
+                "", "16", "36", "arm64-v8a");
+        assertFalse(result.isTargetSupported());
+        assertTrue(result.getReasons().stream().anyMatch(reason -> reason.contains("Não foi possível")));
+    }
+
+    @Test
     public void whitespaceAndModelCaseAreNormalized() {
         assertTrue(RootTarget.evaluate(" sm-g990e ", " R9S ", " G990EXXSOHZH4 ",
                 " 5.4.242-32179049-abG990EXXSOHZH4 ", " 16 ", " 36 ", " arm64-v8a ")

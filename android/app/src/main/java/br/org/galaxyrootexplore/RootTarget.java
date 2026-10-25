@@ -24,7 +24,8 @@ public final class RootTarget {
         if (!MODEL.equalsIgnoreCase(clean(model))) reasons.add("Modelo diferente de SM-G990E.");
         if (!CODENAME.equals(clean(codename).toLowerCase(Locale.ROOT))) reasons.add("Codinome diferente de r9s.");
         if (!FIRMWARE.equals(clean(firmware))) reasons.add("Firmware não é G990EXXSOHZH4.");
-        if (!KERNEL.equals(clean(kernel))) reasons.add("Kernel não corresponde ao perfil HZH4 32179049.");
+        if (clean(kernel).isEmpty()) reasons.add("Não foi possível ler a versão do kernel.");
+        else if (!KERNEL.equals(clean(kernel))) reasons.add("Kernel não corresponde ao perfil HZH4 32179049.");
         if (!ANDROID.equals(clean(androidRelease)) || !"36".equals(clean(sdk))) reasons.add("O executor exige Android 16 / API 36.");
         if (!ABI.equals(clean(abi))) reasons.add("O executor exige arm64-v8a.");
         return new Evaluation(reasons);
