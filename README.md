@@ -1,18 +1,23 @@
 # Galaxy Root Explore
 
-APK de **root temporário autorizado para o Samsung Galaxy S21 FE 5G Exynos**, com interface Glass/dock, Payload Lab e preflight nativo fail-closed.
+App Android de **um clique para root temporário autorizado**, com uma única tela, dados do aparelho, log nativo e links dos projetos. Sem dock, Boot Lab, diagnóstico ou páginas internas na interface 0.3.
 
-> **Atenção:** a versão 0.3.0 contém um executor DirtyFrag real. Ela pode causar kernel panic, reboot, encerramento de apps e perda de dados. Use somente em aparelho próprio ou com autorização explícita, com backup e recuperação disponíveis.
+> **Estado:** v0.3 em desenvolvimento. A última release publicada continua sendo v0.2. O executor integrado ainda **não suporta HZH4/Android 16**; não há APK v0.3 publicado como se suportasse.
 
-## Download
+## Uso
 
-Pré-lançamento: [**v0.3.0-alpha.1 — S21 FE Temporary Root**](https://github.com/juliermeleal55-stack/Galaxy_root_explore-/releases/tag/v0.3.0-alpha.1).
+Em um firmware compatível, instale o APK e o KernelSU Manager 32601 do port S21, mantenha o app aberto e toque em **Obter root temporário**. O próprio clique confirma a autorização e os riscos exibidos na tela. Não há autoboot nem execução oculta.
 
-O APK é debug, apenas **arm64-v8a**, e ainda não foi validado pelo projeto em um SM-G990E físico. Se a assinatura debug impedir uma atualização, desinstale a alpha anterior antes de instalar a nova.
+A tela contém somente:
 
-## Suporte: somente um alvo exato
+- botão principal de root;
+- modelo, Android, firmware, kernel e gerenciador detectados;
+- output real da cadeia;
+- links externos para DFRoot, DFRoot S21 e Root My Galaxy.
 
-| Campo | Executor 0.3.0 |
+## Compatibilidade do executor atual
+
+| Campo | Alvo executável |
 | --- | --- |
 | Modelo / dispositivo | `SM-G990E` / `r9s` |
 | Firmware | `G990EXXSIGYI3` |
@@ -20,55 +25,21 @@ O APK é debug, apenas **arm64-v8a**, e ainda não foi validado pelo projeto em 
 | Android | 15 / API 35 |
 | ABI | `arm64-v8a` |
 | Gerenciador | `me.weishu.kernelsu`, versionCode `32601` |
-| Evidência | Relato comunitário; validação física do projeto pendente |
+| Evidência | Relato comunitário; sem validação física do projeto |
 
-**HZH4/Android 16, outros kernels, SM-G990B/r9q e qualquer outro Galaxy ficam bloqueados.** Não existe fallback aproximado nem opção para forçar outro perfil.
+**O aparelho do usuário foi confirmado como HZH4/Android 16 e permanece bloqueado.** Os módulos disponíveis têm `vermagic` de outro kernel. Não há fallback aproximado nem opção para forçar o perfil.
 
-A base é o [DFRoot for S21](https://github.com/kurtulusakyuz/dfroot-s21), derivado do [DFRoot](https://github.com/diabl0w/DFRoot). Um [relato de usuário](https://github.com/kurtulusakyuz/IonStack_S21/issues/3) documenta root temporário em um G990E/GYI3; a correção DEFEX posterior foi validada pelo autor em um G991B, não novamente no G990E. Isso é evidência comunitária, não garantia de funcionamento.
+A pesquisa HZH4, incluindo o port `dfroot-s21fe` atualmente indisponível, está em [docs/HZH4_RESEARCH.md](docs/HZH4_RESEARCH.md).
 
-## Antes de iniciar
+## Riscos e recuperação
 
-1. Faça backup e saiba como restaurar o firmware oficial.
-2. Instale o **KernelSU Manager compatível** disponível na release [o1s-HZC2-v3](https://github.com/kurtulusakyuz/dfroot-s21/releases/tag/o1s-HZC2-v3). O app verifica o pacote e o versionCode; outro build pode ser recusado.
-3. Instale o Galaxy Root Explore e abra **Root** na dock central.
-4. Confira todos os itens do preflight. Se o firmware não for GYI3, não prossiga nem tente alterar os dados manualmente.
-5. Marque o consentimento e toque em **Obter root temporário**.
-6. Mantenha o app em primeiro plano e acompanhe o log até a confirmação de `uid=0`, KernelSU, montagens e serviços.
-7. Abra o gerenciador para administrar permissões de root. Não repita a cadeia no mesmo boot.
+A cadeia compatível executa DirtyFrag real e pode causar panic, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita.
 
-O processo não baixa payloads, não executa no boot e não inicia em background. A tela fica ativa durante a cadeia por proteção; o root resultante permanece até o reboot.
-
-## O que a cadeia faz
-
-- valida o alvo novamente no plugin nativo;
-- executa a cadeia DirtyFrag/page-cache derivada do port S21;
-- verifica daemon e marcadores de root antes de continuar;
-- executa `id` pelo daemon para registrar a identidade obtida;
-- carrega o KernelSU e verifica `/proc/modules`;
-- executa montagens/serviços do port e mostra o output nativo;
-- restaura os patches temporários de bibliotecas ao final da janela.
-
-### Efeitos e limites
-
-- Não grava `boot`, `AP`, `vbmeta` nem desbloqueia o bootloader.
-- O módulo e o acesso root são temporários; **reiniciar remove o root**.
-- SELinux pode permanecer **permissivo** até o reboot.
-- O engine pode encerrar processos em background para reduzir risco de OOM.
-- Arquivos de suporte do KernelSU são gravados em `/data/adb` e podem permanecer após o reboot; portanto, a cadeia não é “somente RAM”.
-- Não há promessa de Knox, Play Integrity, Zygisk ou compatibilidade universal.
-- Uma tentativa consumida sem sessão ativa exige reboot antes de outra tentativa.
-
-Consulte [docs/ROOT_ENGINE.md](docs/ROOT_ENGINE.md) antes de usar.
-
-## Dock e Payload Lab
-
-- **Aparelho:** diagnóstico nativo, ADB, manual e relatório local.
-- **Payloads:** análise local de `boot.img` v0–v4 e inventário ADB autorizado.
-- **Root:** executor GYI3, preflight, progresso e log.
-- **Rotas:** DirtyFrag, Root My Galaxy/GhostLock e Magisk com limites explícitos.
-- **Segurança:** preparação, escopo e recuperação.
-
-O Boot Lab continua sendo análise estática; não é apresentado como VM nem como prova de vulnerabilidade.
+- Não grava `boot`, `AP` ou `vbmeta` e não desbloqueia o bootloader.
+- Root e KernelSU saem no reboot.
+- SELinux pode permanecer permissivo até o reboot.
+- Arquivos de suporte em `/data/adb` podem permanecer; a cadeia não é somente RAM.
+- Uma tentativa consumida sem sessão ativa exige reboot antes de outra.
 
 ## Build e validação
 
@@ -87,27 +58,24 @@ cd android
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-A suíte contém 29 testes TypeScript, 6 testes Python e 8 testes JVM. `verify:engine` confere o commit upstream, cinco hashes críticos, os assets copiados e a ausência de autoboot. A CI instala o NDK/CMake e publica o APK somente depois de web, Python, JVM e `assembleDebug` passarem.
+A suíte contém 29 testes TypeScript, 6 testes Python e 8 testes JVM. A CI instala um SDK isolado, compila o native engine e só publica release em commit marcado `[release]`. O build nativo passou na run [40156265618](https://github.com/juliermeleal55-stack/Galaxy_root_explore-/actions/runs/40156265618), mas isso não valida root em hardware nem adiciona HZH4.
 
-Se o npm 10 apresentar erro do Arborist, use `npx npm@12.2.1 install`; não use `--force`.
-
-## Estrutura
+## Estrutura ativa
 
 ```text
-src/pages/RootPage.tsx             UI root-first e log
-src/plugins/rootEngine.ts          contrato TypeScript do plugin
-src/root.css                       shell, dock e interface Root
-src/lib/boot/                      Payload Lab estático
+src/App.tsx                       somente a tela de um clique
+src/pages/OneClickRootPage.tsx    botão, preflight, status e log
+src/minimal.css                   interface escura esverdeada
+src/plugins/rootEngine.ts         contrato TypeScript do plugin
 android/app/src/main/java/
-  br/org/galaxyrootexplore/         preflight e controller Capacitor
+  br/org/galaxyrootexplore/        preflight e controller Capacitor
   df/root/                         integração adaptada do runner S21
-android/app/src/main/assets/       artefatos revisados do port
-third_party/dfroot-s21/            fonte upstream fixada por submodule
+third_party/dfroot-s21/            fonte upstream fixado por submodule
 scripts/verify_s21_engine.py       proveniência, hashes e política
 ```
 
+Código experimental de diagnóstico/Boot Lab de versões anteriores pode permanecer no repositório, mas não é incluído na interface ativa.
+
 ## Licença e uso autorizado
 
-A integração derivada de DFRoot/KernelSU é distribuída sob **GPL-2.0**; consulte `LICENSE`, `NOTICE` e o submodule de código correspondente. BusyBox e demais créditos estão no `NOTICE`.
-
-Use somente em aparelhos próprios ou com autorização explícita. Root e exploração de kernel podem causar perda de dados, bootloop, panic, alterações de Knox/garantia e exposição a outros riscos. O projeto não oferece garantia de sucesso nem de recuperação.
+A integração derivada de DFRoot/KernelSU é distribuída sob **GPL-2.0**; consulte `LICENSE`, `NOTICE` e o submodule. Use somente em aparelhos próprios ou com autorização explícita. O projeto não oferece garantia de sucesso nem de recuperação.

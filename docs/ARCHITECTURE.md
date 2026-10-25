@@ -25,8 +25,8 @@ O app web executa apenas o diagnóstico e o Boot Lab. O botão de root é inform
 
 | Camada | Responsabilidade |
 | --- | --- |
-| `src/App.tsx` | dispositivo, relatório, navegação e shell de cinco destinos |
-| `src/pages/RootPage.tsx` | consentimento, preflight, eventos de progresso e status |
+| `src/App.tsx` | renderiza somente a experiência de um clique |
+| `src/pages/OneClickRootPage.tsx` | botão, preflight, eventos de progresso, status e log |
 | `src/plugins/rootEngine.ts` | contrato tipado do plugin e eventos |
 | `src/data/methods.ts` | evidência pública, alvo exato e limites das rotas |
 | `src/lib/compatibility.ts` | gates web fail-closed |

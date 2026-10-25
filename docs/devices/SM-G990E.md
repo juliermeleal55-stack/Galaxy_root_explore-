@@ -16,10 +16,12 @@
 | Firmware | Kernel | Android | Estado no app | Evidência |
 | --- | --- | --- | --- | --- |
 | `G990EXXSIGYI3` | `5.4.242-30976065-abG990EXXSIGYI3` | 15 | Executor experimental integrado | [Relato comunitário](https://github.com/kurtulusakyuz/IonStack_S21/issues/3); não testado pelo projeto |
-| `G990EXXSOHZH4` | `5.4.242-32179049-abG990EXXSOHZH4` | 16 | **Bloqueado** | Sem artefato integrado/verificado |
+| `G990EXXSOHZH4` | `5.4.242-32179049-abG990EXXSOHZH4` | 16 | **Bloqueado** | Confirmado pela captura do usuário; sem artefato integrado/verificado |
 | Outros | Outros | Outros | **Bloqueado** | Sem alvo exato |
 
 O relato GYI3 descreve root temporário antes da correção DEFEX posterior; essa correção foi confirmada pelo autor em G991B, mas não novamente em G990E. A interface, portanto, usa “experimental/community-reported”, não “device-tested”.
+
+HZH4 foi confirmado no aparelho do usuário em 24/10/2026. A pesquisa de ports, módulos e fontes está registrada em [../HZH4_RESEARCH.md](../HZH4_RESEARCH.md); nenhum executor compatível foi recuperado.
 
 ## Rotas
 

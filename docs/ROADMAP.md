@@ -19,7 +19,7 @@ O progresso descreve código integrado, não garantia de root. Cada fase preserv
 
 ## Fase 03 — Executor temporário: integração experimental
 
-- [x] root-first UI e dock central;
+- [x] interface mínima de um clique, sem páginas internas;
 - [x] port S21 fixado em submodule e proveniente de código auditável;
 - [x] preflight nativo para SM-G990E/r9s/GYI3/kernel/Android/ABI;
 - [x] consentimento, foreground e uma tentativa por boot;

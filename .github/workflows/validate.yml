@@ -116,7 +116,7 @@ jobs:
           cat > notes.md <<'EOF'
           ## S21 FE Temporary Root — pré-lançamento experimental
 
-          Executor temporário root-first para o **Samsung Galaxy S21 FE 5G Exynos**, com KernelSU, Payload Lab e nova dock Glass.
+          Executor temporário para o **Samsung Galaxy S21 FE 5G Exynos**, com interface mínima de um clique, KernelSU e log nativo.
 
           > **Risco:** este APK executa uma cadeia real de exploração de kernel. Pode causar panic, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita.
 
@@ -136,7 +136,7 @@ jobs:
           - consentimento explícito, execução somente em foreground e uma tentativa por boot;
           - preflight fail-closed no plugin nativo;
           - confirmação por daemon, `id`, `/proc/modules`, montagens e serviços;
-          - log visível, status real e botão central de root na dock;
+          - uma única tela, sem dock ou páginas internas, com botão de root e log real;
           - 29 testes TypeScript, 6 testes Python, 8 testes JVM e verificação de hashes/engine.
 
           ### Evidência e limites

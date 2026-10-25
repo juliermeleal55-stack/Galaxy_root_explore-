@@ -4,7 +4,7 @@ import App from './App';
 import './styles.css';
 import './glass-theme.css';
 import './bootlab.css';
-import './root.css';
+import './minimal.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
