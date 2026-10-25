@@ -7,30 +7,40 @@
 - Não envie binários/payloads sem origem, licença, hash e procedimento de build.
 - Não marque um método como compatível apenas porque o modelo ou a versão base do kernel coincide.
 - Não adicione fallback automático entre firmwares ou métodos.
-- Preserve avisos de licença e autoria de projetos externos.
+- Preserve avisos de licença, autoria e código correspondente de projetos externos.
+- Não contorne preflight, consentimento ou foreground para “testar” outro aparelho.
 
-## Mudanças no catálogo
+## Mudanças no catálogo/executor
 
-Toda alteração em `src/data/methods.ts` deve incluir:
+Toda alteração em `src/data/methods.ts`, `RootTarget.java` ou no engine deve incluir:
 
 1. fonte pública e data da consulta;
-2. modelo e codinome completos;
-3. distinção entre análise estática e teste em hardware;
+2. modelo, codinome, firmware e kernel completos;
+3. distinção entre relato comunitário e teste em hardware;
 4. motivo para qualquer mudança de estado;
-5. testes de aceitação e de rejeição, incluindo firmware/modelo incorreto.
+5. testes de aceitação e rejeição, incluindo firmware/modelo/kernel incorreto;
+6. código correspondente, hashes e efeitos/recuperação documentados.
 
-Um alvo com `adapterIntegrated=false` não pode ser apresentado como executável. Nesta fase, `canExecute` permanece falso.
+`canExecute` só pode ser verdadeiro para um executor integrado e alvo exato. Relato comunitário permite estado experimental, não alegação de validação pelo projeto.
 
 ## Relatórios de aparelho
 
-Use o coletor ADB ou a leitura nativa. Revise o JSON antes de compartilhar e remova qualquer informação que não seja necessária. Resultados negativos são úteis e não devem ser descartados.
+Use o coletor ADB ou a leitura nativa. Revise o JSON e os logs antes de compartilhar. Resultados negativos e panics são úteis e não devem ser descartados.
 
 ## Validação local
 
 ```bash
 npm test
 npm run build
-python3 -m py_compile scripts/collect_device_info.py
+python3 -m unittest discover -s scripts -p '*_test.py'
+npm run verify:engine
 ```
 
-Se alterar o Android, execute também os testes JVM e o build debug com o SDK configurado.
+Se alterar o Android, execute também:
+
+```bash
+cd android
+./gradlew testDebugUnitTest assembleDebug
+```
+
+Use o NDK/CMake fixados no README. Não envie APKs, keystores ou artefatos de build ao Git; Releases e Actions são os canais de distribuição.

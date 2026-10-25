@@ -25,8 +25,8 @@ export function MethodsPage({ device, evaluations, onNavigate }: {
       <div className="catalog-notice">
         <CircleAlert size={20} />
         <div>
-          <strong>Nenhum executor está integrado nesta fase</strong>
-          <p>Os estados abaixo orientam a pesquisa. Eles não são um convite para baixar ou forçar payloads de terceiros.</p>
+          <strong>Executor restrito ao alvo GYI3</strong>
+          <p>DirtyFrag está integrado somente para o firmware/kernel documentado. Qualquer divergência mantém a execução bloqueada; não force payloads de terceiros.</p>
         </div>
         <span><CalendarDays size={14} /> Catálogo: {new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(new Date(`${CATALOG_SNAPSHOT_DATE}T00:00:00Z`))}</span>
       </div>

@@ -4,7 +4,7 @@ export const CATALOG_SNAPSHOT_DATE = '2026-10-25';
 
 /**
  * Catálogo deliberadamente pequeno e auditável. Um modelo semelhante nunca é
- * tratado como um alvo de firmware. Não há payloads ou offsets neste repositório.
+ * tratado como um alvo de firmware. O catálogo não inventa alvos nem libera perfis aproximados.
  */
 export const ROOT_METHODS: RootMethod[] = [
   {
@@ -14,26 +14,37 @@ export const ROOT_METHODS: RootMethod[] = [
     vulnerability: 'CVE-2026-43284',
     kind: 'temporary-exploit',
     maturity: 'research',
-    summary: 'Linha de pesquisa prioritária para o S21 FE Exynos.',
+    summary: 'Executor experimental integrado somente para o firmware GYI3.',
     description:
-      'O DFRoot upstream é uma ferramenta de root temporário baseada em DirtyFrag. O suporte ao r9s depende de um port e de artefatos específicos para o kernel Samsung; o projeto genérico, sozinho, não comprova compatibilidade com este aparelho.',
-    sourceUrl: 'https://github.com/diabl0w/DFRoot',
-    sourceLabel: 'diabl0w/DFRoot',
+      'A cadeia integrada é derivada do DFRoot for S21 e usa DirtyFrag, daemon uid=0 e KernelSU. Um relato comunitário documenta root em SM-G990E/GYI3; isso não é validação do projeto nem suporte a outras builds. HZH4/Android 16 permanece bloqueado.',
+    sourceUrl: 'https://github.com/kurtulusakyuz/dfroot-s21',
+    sourceLabel: 'kurtulusakyuz/dfroot-s21',
     supportedModels: ['SM-G990E'],
     supportedCodenames: ['r9s'],
-    targets: [],
+    targets: [
+      {
+        id: 'r9s-G990EXXSIGYI3-dirtyfrag',
+        models: ['SM-G990E'],
+        codenames: ['r9s'],
+        firmware: 'G990EXXSIGYI3',
+        kernelRelease: '5.4.242-30976065-abG990EXXSIGYI3',
+        verification: 'community-reported',
+        adapterIntegrated: true,
+      },
+    ],
     requirements: [
-      'Confirmar SM-G990E e codinome r9s',
-      'Coletar fingerprint, firmware e /proc/version completos',
-      'Port do módulo para o kernel exato, com mitigações Samsung verificadas',
-      'Validação em aparelho autorizado, com recuperação disponível',
+      'SM-G990E/r9s, Android 15 e arm64-v8a',
+      'Firmware G990EXXSIGYI3 e kernel 30976065 exatos',
+      'KernelSU Manager compatível, versionCode 32601',
+      'Consentimento, backup, tela aberta e recuperação disponível',
     ],
     risks: [
-      'Falha de kernel, reinicialização ou perda de dados',
+      'Falha de kernel, reinicialização, perda de dados ou encerramento de apps',
+      'SELinux pode permanecer permissivo até o reboot',
       'Root temporário não equivale a bootloader desbloqueado',
-      'Nenhum módulo de outro firmware deve ser reutilizado',
+      'Arquivos de suporte do KernelSU podem permanecer em /data/adb',
     ],
-    persistence: 'Temporário; não persiste após reboot',
+    persistence: 'Root/módulo até o reboot; arquivos de suporte podem persistir em /data/adb',
     snapshotDate: CATALOG_SNAPSHOT_DATE,
   },
   {

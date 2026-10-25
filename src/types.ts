@@ -1,4 +1,4 @@
-export type ViewId = 'overview' | 'diagnostic' | 'bootlab' | 'methods' | 'safety';
+export type ViewId = 'root' | 'diagnostic' | 'bootlab' | 'methods' | 'safety';
 
 export type DeviceSource = 'android' | 'adb' | 'manual' | 'base-profile';
 
@@ -30,7 +30,7 @@ export interface FirmwareTarget {
   firmware: string;
   kernelRelease: string;
   buildFingerprint?: string;
-  verification: 'static-analysis' | 'device-tested';
+  verification: 'static-analysis' | 'community-reported' | 'device-tested';
   adapterIntegrated: boolean;
 }
 
@@ -69,7 +69,7 @@ export interface MethodEvaluation {
   reason: string;
   missingFields: DeviceField[];
   matchedTarget?: FirmwareTarget;
-  canExecute: false;
+  canExecute: boolean;
 }
 
 export interface DeviceReport {

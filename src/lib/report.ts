@@ -2,7 +2,7 @@ import type { DeviceInfo, DeviceReport, DeviceSource } from '../types';
 import { evaluateDevice } from './compatibility';
 import { sanitizeDeviceInfo } from './device';
 
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.3.0';
 
 export function createDeviceReport(device: DeviceInfo, source: DeviceSource, now = new Date()): DeviceReport {
   return {
@@ -13,7 +13,7 @@ export function createDeviceReport(device: DeviceInfo, source: DeviceSource, now
     device: sanitizeDeviceInfo(device),
     evaluations: evaluateDevice(device),
     notice:
-      'Relatório de compatibilidade, não atestado de vulnerabilidade. Nenhum root, exploit ou escrita em partições foi executado.',
+      'Relatório de compatibilidade, não atestado de vulnerabilidade. Gerar este arquivo não executa root, exploit ou escrita em partições.',
   };
 }
 

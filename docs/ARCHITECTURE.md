@@ -1,101 +1,78 @@
-# Arquitetura
+# Arquitetura — v0.3.0
 
-## Objetivo das fases 01–02
+## Objetivo
 
-Construir uma base auditável para responder **“qual é exatamente este aparelho/imagem e qual é a evidência de suporte?”** antes de qualquer executor nativo. A fase 02 adiciona análise estática de boot e inventário ADB, sem transformar metadados em prova de vulnerabilidade.
+Executor temporário autorizado para um único SM-G990E/GYI3, com diagnóstico e Payload Lab ao redor. Compatibilidade aproximada e sucesso simulado são falhas de segurança.
+
+## Fluxo principal
+
+```text
+Aparelho real
+  -> DeviceInfoPlugin / relatório ADB sanitizado
+  -> preflight TypeScript (orientação)
+  -> RootPage: consentimento + app visível
+  -> RootEnginePlugin.start
+  -> RootTarget: validação nativa independente
+  -> ExploitRunner / df_self / df_sh
+  -> daemon root + id
+  -> KernelSU + montagens + serviços
+  -> statusRoot por poll
+```
+
+O app web executa apenas o diagnóstico e o Boot Lab. O botão de root é informativo e desabilitado sem Capacitor.
 
 ## Camadas
 
-### 1. Interface React + TypeScript
-
-Responsável por navegação, formulários, visualização e exportação. Não contém offsets, endereços de kernel, payloads ou comandos privilegiados. O mesmo build roda na prévia web e dentro do WebView Android.
-
-### 2. Domínio de compatibilidade
-
-`src/lib/compatibility.ts` aplica estas invariantes:
-
-1. modelo e codinome são obrigatórios para o alvo r9s;
-2. SM-G990E/r9s e SM-G990B/r9q são variantes diferentes;
-3. um alvo de firmware exige correspondência de `firmware` e `kernelRelease`;
-4. se o alvo declarar `buildFingerprint`, ele também deve corresponder;
-5. um alvo aproximado nunca vira fallback;
-6. `canExecute` é sempre falso neste incremento;
-7. completude do diagnóstico não significa vulnerabilidade nem compatibilidade.
-
-O catálogo é local e datado. Isso evita mudanças remotas silenciosas e permite revisar cada decisão no diff.
-
-### 3. Aquisição de dados
-
-Há três entradas, todas convertidas pela mesma allowlist `sanitizeDeviceInfo`:
-
-- **Android:** `DeviceInfoPlugin` com APIs públicas e leitura não privilegiada;
-- **ADB:** script Python sem `shell=True`, sem root e com timeout;
-- **Manual/importação:** JSON limitado a 512 KB na UI e somente campos conhecidos.
-
-Campos desconhecidos são descartados. O schema não possui IMEI, serial, Android ID, contas, operadora, localização ou lista de aplicativos. O estado não é persistido em `localStorage`.
-
-### 4. Boot Lab estático
-
-`src/lib/boot` e `src/workers/bootAnalysis.worker.ts` processam boot.img fora da thread principal. A entrada é limitada a 128 MiB; o parser valida magic, headers v0–v4 e limites dos segmentos antes de apresentar metadados. SHA-256 usa Web Crypto e o arquivo original não é persistido.
-
-O inventário USB usa um schema separado. O coletor Python permite apenas leitura de propriedades, identidade, SELinux e `service list`; a UI não possui API para invocar serviços. Consulte [BOOT_LAB.md](BOOT_LAB.md) para os limites de emulação e evidência.
-
-### 5. Shell Android
-
-Capacitor fornece somente o empacotamento e a ponte de diagnóstico. Não há biblioteca nativa de exploit, `jniLibs`, `su`, serviço em background ou receptor de boot.
-
-Configurações relevantes:
-
-- `allowBackup=false`;
-- `usesCleartextTraffic=false`;
-- nenhuma permissão privilegiada;
-- nenhuma escrita de partição ou propriedade;
-- bootloader ausente/ambíguo resulta em `unknown`.
-
-A permissão `INTERNET` do template é mantida para abrir documentação externa, mas as fases 01–02 não possuem cliente de telemetria, endpoint de upload nem feed remoto automático.
-
-## Fronteira para um futuro adaptador
-
-Um adaptador de método não deve ser adicionado à UI antes de existir como módulo independente e revisável. O contrato mínimo planejado é:
-
-```text
-DeviceProfile
-  -> ExactTargetMatcher
-  -> ArtifactVerifier
-  -> PreflightCheck
-  -> ExplicitUserConsent
-  -> MethodAdapter (ainda não implementado)
-  -> StructuredResult / RecoveryGuidance
-```
-
-Requisitos mínimos:
-
-- alvo imutável e identificado por commit/versão;
-- hashes SHA-256 e tamanho para cada artefato;
-- origem e licença documentadas;
-- builds reproduzíveis quando tecnicamente possível;
-- nenhuma atualização automática de payload;
-- preflight repete todas as correspondências imediatamente antes de qualquer ação;
-- ausência de dado, divergência ou erro de verificação aborta;
-- logs estruturados sem identificadores únicos;
-- procedimento de interrupção e recuperação definido antes do teste.
-
-## Ameaças consideradas
-
-| Ameaça | Controle atual |
+| Camada | Responsabilidade |
 | --- | --- |
-| Perfil de outro aparelho | Correspondência exata e testes G990E × G990B |
-| JSON malicioso ou excessivo | Limite de tamanho, parsing local, allowlist e limite de strings |
-| Vazamento acidental de identificadores | Schema sem IMEI/serial, descarte de campos extras e sem persistência |
-| Bootloader presumido desbloqueado | Estado desconhecido permanece `unknown` |
-| Falsa sensação de suporte | Nenhum executor e status “em pesquisa” explícito |
-| Mudança remota silenciosa | Catálogo local datado; nenhum download automático |
-| Flash ou exploit acidental | Nenhuma implementação dessas operações nesta fase |
+| `src/App.tsx` | dispositivo, relatório, navegação e shell de cinco destinos |
+| `src/pages/RootPage.tsx` | consentimento, preflight, eventos de progresso e status |
+| `src/plugins/rootEngine.ts` | contrato tipado do plugin e eventos |
+| `src/data/methods.ts` | evidência pública, alvo exato e limites das rotas |
+| `src/lib/compatibility.ts` | gates web fail-closed |
+| `src/lib/boot/` | parsing local e análise estática de boot v0–v4 |
+| `RootEnginePlugin.java` | lifecycle, controller, foreground e ponte Capacitor |
+| `RootTarget.java` | modelo/kernel/Android/ABI/gerenciador nativos |
+| `ExploitRunner.java` | cadeia S21 adaptada, polls e janela de patches |
+| `RootSession.java` | estado compartilhado de foreground com `MainActivity` |
+| `third_party/dfroot-s21` | C/assembly/CMake upstream em commit fixado |
+| `scripts/verify_s21_engine.py` | proveniência, hashes e política de autoboot |
 
-## Decisões que ainda exigem pesquisa
+## Contrato nativo
 
-- formato de assinatura/verificação para futuros catálogos;
-- política de atualização do app sem rebaixar a segurança do aparelho;
-- estratégia de recuperação específica para cada firmware;
-- integração de KernelSU/Magisk somente após compatibilidade e licenciamento estarem claros;
-- critérios objetivos para promover um alvo de análise estática a testado em hardware.
+- `preflightRoot`: devolve alvo, `ready`, razões e gerenciador;
+- `startRoot`: exige consentimento e devolve apenas que a cadeia foi iniciada;
+- `statusRoot`: expõe `running`, `rooted`, `kernelSuLoaded`, `attemptConsumed` e `foreground`;
+- `cancelRoot`: impede que uma cadeia ainda não iniciada execute;
+- `rootProgress`: evento unidirecional com estágio e log sanitizado.
+
+`startRoot` não representa sucesso. A UI depende de `statusRoot` e de marcadores reais de daemon/root/módulo.
+
+## Boundaries de segurança
+
+1. Sem autoexecução, receiver de boot ou download de payload.
+2. Consentimento verificado no plugin, não apenas na checkbox.
+3. Executor fail-closed no Java, mesmo se a web for modificada.
+4. Uma cadeia por vez e uma tentativa consumida por boot.
+5. Foreground exigido antes do exploit e antes do LKM.
+6. Exit code isolado não prova root; são necessários marcadores de conteúdo.
+7. Buffer de comando limitado: comandos longos sem poll autoritativo são rejeitados.
+8. Root ativo só com daemon/root e KernelSU confirmados.
+9. Log visível ao usuário; sem endpoint de telemetria.
+10. Assets com hash e código correspondente versionado.
+
+## Build
+
+Web e workers são empacotados pelo Vite. O Android usa Capacitor 8.5.3, Gradle/AGP 9.2.1, JDK 21, NDK 27.2 e CMake 3.22.1. O executor S21 produz `libexp.so`; `libkpatch.so`/`libpatch.so`/`kpatch` são copiados do snapshot upstream e cobertos por verificação de integridade/procedência. O APK é arm64-only para não sugerir cobertura de outras arquiteturas.
+
+## Dados e rede
+
+O executor não baixa payloads. A única rede normal da web é o serviço de desenvolvimento do Vite; Capacitor usa um servidor local de assets. Boot Lab e relatórios permanecem locais. Não há endpoint de produção, analytics ou ADB iniciado pelo Android.
+
+## Validação e limites
+
+- CI: engine verifier, 29 testes TypeScript, 6 Python, 8 JVM, build web e APK debug.
+- Assinatura: debug enquanto não houver identidade release protegida.
+- Não executado pelo projeto: root em hardware físico, recuperação após falha real e compatibilidade com HZH4.
+
+“Compila” e “há relato comunitário” não equivalem a “root validado no aparelho”.

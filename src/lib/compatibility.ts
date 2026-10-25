@@ -122,15 +122,18 @@ function evaluateMethod(method: RootMethod, device: DeviceInfo): MethodEvaluatio
   }
 
   const matchedTarget = method.targets.find((target) => targetMatches(target, device));
-  if (matchedTarget?.verification === 'device-tested' && matchedTarget.adapterIntegrated) {
+  if (matchedTarget?.adapterIntegrated && (matchedTarget.verification === 'device-tested' || matchedTarget.verification === 'community-reported')) {
+    const communityOnly = matchedTarget.verification === 'community-reported';
     return {
       methodId: method.id,
       status: 'ready',
-      title: 'Perfil verificado',
-      reason: 'Há correspondência exata e validação em aparelho. A execução não faz parte deste incremento.',
+      title: communityOnly ? 'Executor experimental disponível' : 'Perfil verificado',
+      reason: communityOnly
+        ? 'Firmware e kernel correspondem ao alvo com evidência comunitária. Execute somente na tela Root, com consentimento e preflight nativo.'
+        : 'Há correspondência exata e validação em aparelho. Execute somente na tela Root.',
       missingFields,
       matchedTarget,
-      canExecute: false,
+      canExecute: true,
     };
   }
 
@@ -160,7 +163,7 @@ function evaluateMethod(method: RootMethod, device: DeviceInfo): MethodEvaluatio
     status: 'research',
     title: 'Em pesquisa',
     reason: device.firmware
-      ? `Não existe alvo validado para ${device.firmware} com este kernel. Não tente um perfil aproximado.`
+      ? `Não existe executor integrado para ${device.firmware} com este kernel. Não tente um perfil aproximado.`
       : 'A família é o foco da pesquisa, mas ainda faltam um port específico e validação no firmware exato.',
     missingFields,
     matchedTarget,

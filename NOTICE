@@ -1,0 +1,27 @@
+Galaxy Root Explore
+Copyright 2026 Galaxy Root Explore contributors
+
+This distribution includes a modified integration of:
+
+- DFRoot / DirtyFrag, Copyright diabl0w and contributors, GPL-2.0:
+  https://github.com/diabl0w/DFRoot
+- DFRoot for S21, Copyright kurtulusakyuz and contributors, derived from DFRoot:
+  https://github.com/kurtulusakyuz/dfroot-s21
+  Integrated source snapshot: 5770730529430497d964dba91591df279e994c81
+- KernelSU kernel components and manager-related artifacts, GPL-2.0 where
+  indicated in their source tree: https://github.com/tiann/KernelSU
+- DirtyFrag research credits retained by upstream: LSPromise, DFReroot,
+  DirtyInit and the original researchers named in the DFRoot documentation.
+- BusyBox 1.36.1-osm0sis, GPL-2.0. Upstream source:
+  https://git.busybox.net/busybox (tag 1_36_1); Android NDK patches/configs:
+  https://github.com/osm0sis/android-busybox-ndk
+
+The full dfroot-s21 corresponding source tree is referenced as a Git submodule
+in third_party/dfroot-s21. Local integration changes are visible in this
+repository, including dynamic application paths and the Capacitor controller.
+No ownership of upstream projects is implied. Samsung, Galaxy and KernelSU
+names belong to their respective owners.
+
+Galaxy Root Explore is an independent, firmware-restricted research build.
+It is not endorsed by the upstream authors. Community reports are not treated
+as project-owned hardware validation.

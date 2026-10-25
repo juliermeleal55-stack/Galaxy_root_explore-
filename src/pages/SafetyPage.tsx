@@ -20,10 +20,11 @@ const CHECKLIST = [
   { id: 'backup', label: 'Tenho backup dos dados e entendo que desbloqueio pode apagar tudo.', icon: DatabaseBackup },
   { id: 'firmware', label: 'Sei obter o firmware oficial exato para restauração.', icon: HardDriveDownload },
   { id: 'recovery', label: 'Tenho computador, cabo e um caminho de recuperação testável.', icon: FileWarning },
-  { id: 'battery', label: 'O aparelho tem carga suficiente e não será interrompido durante um teste futuro.', icon: BatteryCharging },
+  { id: 'battery', label: 'O aparelho tem carga suficiente e permanecerá com o app aberto durante toda a cadeia.', icon: BatteryCharging },
 ];
 
 const SOURCES = [
+  { name: 'DFRoot for S21', description: 'Base do executor e gerenciador compatível', url: 'https://github.com/kurtulusakyuz/dfroot-s21' },
   { name: 'DFRoot', description: 'Documentação e código upstream', url: 'https://github.com/diabl0w/DFRoot' },
   { name: 'Root My Galaxy', description: 'Aplicação e catálogo de suporte', url: 'https://github.com/BuSung-dev/Root-My-Galaxy' },
   { name: 'Root My Galaxy Payloads', description: 'Perfis e artefatos por firmware', url: 'https://github.com/BuSung-dev/Root-My-Galaxy-Payloads' },
@@ -54,7 +55,7 @@ export function SafetyPage() {
             <div><div className="eyebrow eyebrow--small">ANTES DE UM TESTE REAL</div><h2>Checklist de preparação</h2></div>
             <span>{checked.size}/{CHECKLIST.length}</span>
           </div>
-          <p>Esta lista é informativa nesta fase; marcar os itens não libera nenhum método.</p>
+          <p>Esta revisão não substitui o consentimento nem o preflight nativo da tela Root.</p>
           <div className="checklist">
             {CHECKLIST.map((item) => {
               const Icon = item.icon;
@@ -94,19 +95,19 @@ export function SafetyPage() {
           <div className="scope-column scope-column--yes">
             <h3><ShieldCheck size={18} /> Nesta fase</h3>
             <ul>
-              <li><Check size={15} /> Lê propriedades públicas de build e kernel.</li>
-              <li><Check size={15} /> Compara perfis com regras locais e conservadoras.</li>
-              <li><Check size={15} /> Exporta um relatório sem identificadores únicos.</li>
-              <li><Check size={15} /> Documenta fontes, requisitos e incertezas.</li>
+              <li><Check size={15} /> Executa DirtyFrag somente no alvo GYI3, após consentimento.</li>
+              <li><Check size={15} /> Confirma uid=0 antes de ativar o KernelSU.</li>
+              <li><Check size={15} /> Mantém a cadeia em primeiro plano e mostra o log nativo.</li>
+              <li><Check size={15} /> Oferece Boot Lab, diagnóstico e recuperação por reboot.</li>
             </ul>
           </div>
           <div className="scope-column scope-column--no">
             <h3><ShieldAlert size={18} /> Fora desta fase</h3>
             <ul>
-              <li><X size={15} /> Executar exploits ou carregar módulos.</li>
-              <li><X size={15} /> Desbloquear bootloader ou alterar Knox.</li>
+              <li><X size={15} /> Executar no boot, em segundo plano ou sem consentimento.</li>
+              <li><X size={15} /> Desbloquear bootloader ou prometer preservar Knox.</li>
               <li><X size={15} /> Gravar boot, AP, vbmeta ou outras partições.</li>
-              <li><X size={15} /> Prometer compatibilidade por modelo semelhante.</li>
+              <li><X size={15} /> Aceitar HZH4, G990B ou payloads de outro firmware.</li>
             </ul>
           </div>
         </div>

@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -26,6 +28,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: python3 -m unittest discover -s scripts -p '*_test.py'
+      - run: python3 scripts/verify_s21_engine.py
       - run: npx cap sync android
       - uses: actions/upload-artifact@v7
         with:
@@ -38,6 +41,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -51,6 +56,11 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx cap sync android
+      - run: python3 scripts/verify_s21_engine.py
+      - name: Install Android NDK and CMake
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
       - name: Test and assemble Android
         working-directory: android
         run: ./gradlew testDebugUnitTest assembleDebug
@@ -70,9 +80,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: v0.2.0-alpha.1
-      RELEASE_TITLE: 'Galaxy Root Explore v0.2.0 Alpha 1 — Boot Lab Glass'
-      APK_NAME: Galaxy-Root-Explore-0.2.0-alpha.1-debug.apk
+      RELEASE_TAG: v0.3.0-alpha.1
+      RELEASE_TITLE: 'Galaxy Root Explore v0.3.0 Alpha 1 — S21 FE Temporary Root'
+      APK_NAME: Galaxy-Root-Explore-0.3.0-alpha.1-debug.apk
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -89,33 +99,45 @@ jobs:
         run: |
           set -euo pipefail
           cat > notes.md <<'EOF'
-          ## Boot Lab Glass — pré-lançamento de pesquisa
+          ## S21 FE Temporary Root — pré-lançamento experimental
 
-          Atualização do **Galaxy Root Explore** para o **Samsung Galaxy S21 FE 5G Exynos (SM-G990E / r9s)**.
+          Executor temporário root-first para o **Samsung Galaxy S21 FE 5G Exynos**, com KernelSU, Payload Lab e nova dock Glass.
 
-          **Importante:** esta versão não executa root, exploit, desbloqueio de bootloader, carregamento de módulos ou gravação de partições. O Boot Lab é uma sandbox estática, não uma VM do Galaxy.
+          > **Risco:** este APK executa uma cadeia real de exploração de kernel. Pode causar panic, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita.
+
+          ### Alvo obrigatório
+
+          - `SM-G990E` / `r9s` / Exynos 2100;
+          - Android 15, firmware **`G990EXXSIGYI3`**;
+          - kernel **`5.4.242-30976065-abG990EXXSIGYI3`**;
+          - `arm64-v8a`;
+          - KernelSU Manager `me.weishu.kernelsu`, versionCode `32601`, disponível em https://github.com/kurtulusakyuz/dfroot-s21/releases/tag/o1s-HZC2-v3 .
+
+          **HZH4/Android 16, outros kernels e outros modelos são bloqueados.** Não force o perfil nem use este APK no Snapdragon/r9q.
 
           ### Novidades
 
-          - nova interface Glass em azul e ciano;
-          - análise local de `boot.img` bruto com Android boot headers v0–v4;
-          - SHA-256, mapa de segmentos, compressão, cmdline sanitizada e perfil r9s;
-          - inventário ADB autorizado de serviços com busca por nome/interface;
-          - coletor `collect_usb_surface.py` somente leitura;
-          - diagnóstico e matriz DFRoot, Root My Galaxy e Magisk da versão anterior.
+          - integração do port S21 de DirtyFrag com daemon root e KernelSU;
+          - consentimento explícito, execução somente em foreground e uma tentativa por boot;
+          - preflight fail-closed no plugin nativo;
+          - confirmação por daemon, `id`, `/proc/modules`, montagens e serviços;
+          - log visível, status real e botão central de root na dock;
+          - 29 testes TypeScript, 6 testes Python, 8 testes JVM e verificação de hashes/engine.
+
+          ### Evidência e limites
+
+          A compatibilidade GYI3 vem de **relato comunitário**, não de validação física do projeto. O projeto não obteve root em um aparelho real nesta fase e não garante sucesso.
+
+          Não grava `boot`, `AP` ou `vbmeta` e não desbloqueia o bootloader. O root é temporário e sai no reboot, mas arquivos de suporte em `/data/adb` podem permanecer; portanto, não é uma cadeia somente em RAM. SELinux pode ficar permissivo até o reboot.
 
           ### Instalação e uso
 
-          1. Baixe o APK e, se desejar, confira o hash em `SHA256SUMS.txt`.
-          2. Instale somente em um aparelho próprio ou explicitamente autorizado. O Android pode solicitar permissão para instalar apps desta origem.
-          3. Abra **Boot Lab → Boot Image** para analisar um `boot.img` extraído. Arquivos `boot.img.lz4` precisam ser descomprimidos antes.
-          4. Para a superfície USB, execute `python3 scripts/collect_usb_surface.py --output usb-surface.json` no computador e importe o JSON no app.
+          1. Confira o SHA-256 em `SHA256SUMS.txt` e instale o APK debug. Pode ser necessário desinstalar uma alpha com outra assinatura.
+          2. Instale o gerenciador KernelSU compatível indicado acima.
+          3. Abra **Root**, confira o preflight, marque o consentimento e toque em **Obter root temporário**.
+          4. Mantenha o app em primeiro plano até o resultado. Não repita a cadeia no mesmo boot.
 
-          Este é um APK **debug**, assinado com chave de desenvolvimento e marcado como pré-lançamento. A assinatura pode mudar entre runners da CI; se o Android recusar a atualização, desinstale a alpha anterior antes de instalar esta versão. O app não persiste diagnósticos entre sessões.
-
-          ### Limites e validação
-
-          A imagem não é inicializada nem enviada. Versão de kernel não confirma CVE; inventário ADB não concede privilégios e não invoca serviços. O pacote foi publicado somente após testes TypeScript, Python e JVM, build web e `assembleDebug` passarem na mesma execução da CI. A validação em um SM-G990E físico ainda é necessária.
+          Documentação: `README.md`, `docs/ROOT_ENGINE.md` e `docs/devices/SM-G990E.md` no código desta tag. Build produzido pelo GitHub Actions a partir do commit desta release.
           EOF
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" \

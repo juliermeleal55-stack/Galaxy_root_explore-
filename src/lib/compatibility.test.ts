@@ -76,10 +76,27 @@ describe('avaliação fail-closed', () => {
     expect(evaluateMethodById(snapdragon, 'magisk').status).toBe('unsupported');
   });
 
-  it('não libera nenhum método neste incremento', () => {
+  it('não libera um perfil aproximado', () => {
     for (const evaluation of evaluateDevice(EXYNOS_TEST_DEVICE)) {
       expect(evaluation.canExecute).toBe(false);
     }
+  });
+
+  it('libera somente o alvo GYI3 exato com evidência comunitária', () => {
+    const exact: DeviceInfo = {
+      ...EXYNOS_TEST_DEVICE,
+      androidRelease: '15',
+      sdk: '35',
+      firmware: 'G990EXXSIGYI3',
+      buildFingerprint: 'samsung/r9sxxx/r9s:15/TEST/G990EXXSIGYI3:user/release-keys',
+      kernelRelease: '5.4.242-30976065-abG990EXXSIGYI3',
+    };
+    const result = evaluateMethodById(exact, 'dfroot');
+    expect(result.status).toBe('ready');
+    expect(result.canExecute).toBe(true);
+    expect(result.matchedTarget?.verification).toBe('community-reported');
+    expect(evaluateMethodById({ ...exact, kernelRelease: '5.4.242-other' }, 'dfroot').canExecute).toBe(false);
+    expect(evaluateMethodById({ ...exact, firmware: 'G990EXXSOHZH4' }, 'dfroot').canExecute).toBe(false);
   });
 });
 
@@ -88,7 +105,7 @@ describe('relatórios e importação', () => {
     const report = createDeviceReport(EXYNOS_TEST_DEVICE, 'manual', new Date('2026-10-25T12:00:00Z'));
     const output = serializeReport(report);
     expect(output).toContain('galaxy-root-explore/device-report-v1');
-    expect(output).toContain('Nenhum root, exploit ou escrita');
+    expect(output).toContain('não executa root, exploit ou escrita');
     expect(report.evaluations.every((evaluation) => !evaluation.canExecute)).toBe(true);
   });
 

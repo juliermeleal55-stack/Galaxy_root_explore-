@@ -37,7 +37,7 @@ export function MethodCard({ method, evaluation, compact = false, onOpen }: Meth
         <>
           <div className="method-card__meta">
             <span>{method.persistence}</span>
-            <span>Execução desativada</span>
+            <span>{evaluation?.canExecute ? 'Executor na tela Root' : 'Execução indisponível'}</span>
           </div>
           {evaluation && evaluation.missingFields.length > 0 && status !== 'unsupported' && (
             <div className="method-card__missing">

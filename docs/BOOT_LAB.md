@@ -1,6 +1,6 @@
 # Boot Lab
 
-## Escopo da versão 0.2.0
+## Escopo da versão 0.3.0
 
 O Boot Lab é uma **sandbox estática local**, não uma máquina virtual do Galaxy S21 FE. Ele não inicializa o kernel, não emula Exynos 2100, TrustZone, RKP, DEFEX ou periféricos Samsung e não executa código do arquivo importado.
 

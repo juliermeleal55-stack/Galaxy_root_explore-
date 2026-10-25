@@ -251,7 +251,7 @@ export function DiagnosticPage({
 
           <div className="diagnostic-report__notice">
             <LockKeyhole size={16} />
-            <p>Este diagnóstico não testa vulnerabilidades e não executa <code>su</code>.</p>
+            <p>Este formulário apenas diagnostica e não executa <code>su</code>. A cadeia autorizada fica isolada na tela Root.</p>
           </div>
 
           <button

@@ -1,0 +1,48 @@
+package br.org.galaxyrootexplore;
+
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+public class RootTargetTest {
+    private RootTarget.Evaluation exact() {
+        return RootTarget.evaluate("SM-G990E", "r9s", "G990EXXSIGYI3",
+                "5.4.242-30976065-abG990EXXSIGYI3", "15", "35", "arm64-v8a");
+    }
+
+    @Test
+    public void exactS21FeTargetIsEnabled() {
+        assertTrue(exact().isTargetSupported());
+        assertTrue(exact().getReasons().isEmpty());
+    }
+
+    @Test
+    public void android16HzH4RemainsBlocked() {
+        RootTarget.Evaluation result = RootTarget.evaluate("SM-G990E", "r9s", "G990EXXSOHZH4",
+                "5.4.242-32179049-abG990EXXSOHZH4", "16", "36", "arm64-v8a");
+        assertFalse(result.isTargetSupported());
+        assertTrue(result.getReasons().size() >= 3);
+    }
+
+    @Test
+    public void snapdragonAndSimilarModelsAreBlocked() {
+        assertFalse(RootTarget.evaluate("SM-G990B", "r9q", "G990EXXSIGYI3",
+                "5.4.242-30976065-abG990EXXSIGYI3", "15", "35", "arm64-v8a").isTargetSupported());
+        assertFalse(RootTarget.evaluate("SM-G991B", "o1s", "G990EXXSIGYI3",
+                "5.4.242-30976065-abG990EXXSIGYI3", "15", "35", "arm64-v8a").isTargetSupported());
+    }
+
+    @Test
+    public void sameFirmwareWithDifferentKernelIsBlocked() {
+        assertFalse(RootTarget.evaluate("SM-G990E", "r9s", "G990EXXSIGYI3",
+                "5.4.242-other", "15", "35", "arm64-v8a").isTargetSupported());
+    }
+
+    @Test
+    public void whitespaceAndModelCaseAreNormalized() {
+        assertTrue(RootTarget.evaluate(" sm-g990e ", " R9S ", " G990EXXSIGYI3 ",
+                " 5.4.242-30976065-abG990EXXSIGYI3 ", " 15 ", " 35 ", " arm64-v8a ")
+                .isTargetSupported());
+    }
+}

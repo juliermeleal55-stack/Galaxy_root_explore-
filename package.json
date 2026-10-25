@@ -1,9 +1,9 @@
 {
   "name": "galaxy-root-explore",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Diagnóstico e pesquisa de compatibilidade para root autorizado em Samsung Galaxy.",
+  "description": "Root temporário autorizado para o Galaxy S21 FE GYI3, com Payload Lab e preflight nativo.",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
@@ -13,7 +13,8 @@
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
     "collect:device": "python3 scripts/collect_device_info.py",
-    "collect:usb": "python3 scripts/collect_usb_surface.py"
+    "collect:usb": "python3 scripts/collect_usb_surface.py",
+    "verify:engine": "python3 scripts/verify_s21_engine.py"
   },
   "dependencies": {
     "@capacitor/android": "8.5.3",
