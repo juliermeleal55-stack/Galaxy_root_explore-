@@ -1,4 +1,4 @@
-# Arquitetura — v0.3.8
+# Arquitetura — v0.3.9
 
 ## Objetivo
 
@@ -10,12 +10,11 @@ Tentativa autorizada de **root parcial temporário** para um único SM-G990E/HZH
 Aparelho real
   -> OneClickRootPage: status e clique autorizado + app visível
   -> RootEnginePlugin.start: preflight Java independente
-  -> ExploitRunner: assets, tráfego com gate e nativeRunAll
+  -> ExploitRunner: assets, caminho real do sud, tráfego com gate e nativeRunAll
   -> DirtyFrag + patch/hook libc++
-  -> worker -> desvio direto para servidor uid=0
-  -> probe sem fork -> dfROOTED
-  -> id (verificação separada) + Shizuku opcional
-  -> status partialRoot, sem KernelSU
+  -> clone(CLONE_VM|CLONE_VFORK) -> dfX0 -> execve do sud
+  -> dfm0 -> /dev/.sud -> comando exato id + dfROOTED
+  -> Shizuku opcional -> status partialRoot, sem KernelSU
 ```
 
 O app web não executa root: o botão é informativo e desabilitado sem Capacitor. Não há autoexecução ou serviço em background.
@@ -27,14 +26,14 @@ O app web não executa root: o botão é informativo e desabilitado sem Capacito
 | `src/App.tsx` | renderiza somente a experiência de um clique |
 | `src/pages/OneClickRootPage.tsx` | botão, preflight, eventos, estado parcial e log |
 | `src/plugins/rootEngine.ts` | contrato tipado do plugin e eventos |
-| `RootEnginePlugin.java` | lifecycle, controller, probe, Shizuku e ponte Capacitor |
+| `RootEnginePlugin.java` | lifecycle, socket, identidade uid=0, Shizuku e ponte Capacitor |
 | `RootTarget.java` | modelo/kernel/Android/ABI nativos e fail-closed |
-| `ExploitRunner.java` | cadeia S21 adaptada, shell uid=0 e janela de patches |
-| `TriggerGate.java` | liberação única do tráfego em `native_partial_trigger` |
+| `ExploitRunner.java` | cadeia S21 adaptada, staging do sud e transporte de comando exato |
+| `TriggerGate.java` | liberação única do tráfego em `native_sud_exec_trigger` |
 | `AttemptJournal.java` | log contínuo e última fase em armazenamento privado |
 | `RootSession.java` | estado compartilhado de foreground com `MainActivity` |
 | `third_party/dfroot-s21` | fonte e artefatos upstream em commit fixado |
-| `android/app/src/main/jni` | engine local e desvio parcial de tamanho preservado |
+| `android/app/src/main/jni` | engine local e payload vfork/exec de tamanho fixo |
 | `scripts/build_hzh4_port.py` | derivação vermagic-only reproduzível |
 | `scripts/verify_s21_engine.py` | proveniência, hashes, rota ativa e política de autoboot |
 
@@ -47,15 +46,17 @@ Código de Boot Lab e páginas antigas pode permanecer no repositório, mas não
 - `getSavedLog`: restaura log, estado e fase da tentativa anterior;
 - `rootLog`, `rootProgress` e `rootStatus`: eventos unidirecionais para a mesma tela.
 
-`start` não representa sucesso. O nativo usa `dfm0` apenas para indicar que o servidor chegou ao marcador; o Java ainda exige o probe sem fork e `dfROOTED` antes de declarar root parcial. `id` e Shizuku são verificações posteriores separadas.
+`start` não representa sucesso. O `sud` empacotado emite `dfm0` antes de criar o socket; esse arquivo prova somente que o programa começou. O Java espera `/dev/.sud`, envia o comando exato `id >/dev/dfOUT 2>&1 && [ "$(id -u)" = 0 ] && echo R>/dev/dfROOTED;echo D>/dev/dfD` e exige sua conclusão e `dfROOTED`. Só então declara root parcial. O Shizuku é posterior e separado.
 
-## Decisão da V8
+## Decisão da V9
 
-Na cadeia original, o worker fazia outro clone, executava o `insmod` do `df_self`, aguardava `dfr0/dfr1` e só então iniciava o servidor. A V7 reiniciou depois de `native_hook_fired`, sem evidência que localizasse o grandchild ou o módulo.
+Na V8, o desvio direto ao servidor eliminou o grandchild/`df_self`, mas o teste físico ainda reiniciou depois de `native_hook_fired`, sem `dfm0`. Portanto a V8 não corrigiu a falha e não isolou o `df_self` como causa. O intervalo comum à V7/V8 ficou entre o hook, o clone inicial, a entrada do worker e a preparação do servidor.
 
-A V8 substitui o primeiro `mov x0, #SIGCHLD` desse caminho por `b start_server`. Ambas são instruções AArch64 de quatro bytes, portanto o payload continua com 1328 bytes e os offsets internos não mudam. O código antigo permanece no payload, mas é inalcançável por essa rota. O clone inicial e o worker continuam executando.
+A V9 remove o servidor inline e o clone completo desse intervalo. O filho usa `CLONE_VM|CLONE_VFORK|SIGCHLD`, cria `dfX0` e chama imediatamente `execve` no `sud` dinâmico preparado pelo staging. O pai de `init` fica suspenso apenas até `execve`/`exit` e depois retorna pela trampolinagem restaurada. Em erro de `execve`, o filho grava o retorno negativo em `dfws` e só depois publica `dfE1`.
 
-O verificador reconstrói o assembly esperado a partir do submodule e rejeita qualquer outra diferença em `libcxx.S`. O controller não espera `dfr0`, não exige KernelSU Manager e não chama `loadKsu`.
+O Java fornece o caminho absoluto real do asset staged. O nativo valida tamanho e `X_OK`, conclui `patch_ko` e só então sobrescreve o buffer compartilhado de 64 bytes. O layout reutiliza esse buffer para o caminho, coloca padding antes da epilogagem e mantém a instrução restaurada adjacente ao salto final. `.org 1284` e uma asserção do assembler fixam o estágio em 1328 bytes.
+
+Essa rota pressupõe que `vfork` + `execve` evite a falha comum e que o `sud` dinâmico em armazenamento privado possa executar no contexto resultante. Ambas as premissas estão **não validadas** em HZH4; SELinux/dynamic linker podem falhar depois de `dfX0`. O verificador rejeita clone completo, servidor inline, grandchild, caminho hardcoded e alterações na ordem de identidade. O controller não espera `dfr0`, não exige KernelSU Manager e não chama `loadKsu`.
 
 ## Boundaries de segurança
 
@@ -63,10 +64,10 @@ O verificador reconstrói o assembly esperado a partir do submodule e rejeita qu
 2. Consentimento do clique verificado no plugin, não apenas na interface.
 3. Executor fail-closed no Java para o aparelho/firmware/kernel exatos.
 4. Uma cadeia por vez e uma tentativa consumida por boot.
-5. Foreground exigido antes do exploit e antes das verificações uid=0.
+5. Foreground exigido antes do exploit e nas verificações; `g_window_close` também aborta o nativo antes de arm/disparo e entre polls.
 6. Exit code, nome de fase ou pacote instalado não provam root/serviço.
-7. Root parcial só após `dfm0` + probe sem fork + `dfROOTED`.
-8. KernelSU não faz parte da rota V8; não há promoção silenciosa a root completo.
+7. Root parcial só após socket + comando `id` concluído + `id -u = 0` + `dfROOTED`; `dfm0` isolado não basta.
+8. KernelSU não faz parte da rota V9; não há promoção silenciosa a root completo.
 9. Shizuku só recebe `start.sh` após uid=0; retorno do script não prova serviço ativo.
 10. Log visível, contínuo e restaurável; sem endpoint de telemetria.
 11. Assets com hash e código correspondente versionado.
@@ -83,7 +84,8 @@ O executor não baixa payloads. A única rede normal da web é o serviço de des
 
 - CI: engine verifier, testes TypeScript/Python/JVM, build web e APK debug.
 - Assinatura: debug enquanto não houver identidade release protegida.
-- Evidência física atual: V7 chegou a `native_hook_fired` e reiniciou sem evidência de módulo/daemon; V8 ainda precisa ser testada.
-- Ainda não validado: root parcial ou completo HZH4, shell uid=0, serviço Shizuku, eliminação do reboot ou recuperação segura em todas as fases.
+- Evidência física atual: V8 chegou a `native_partial_trigger`/`native_hook_fired` e reiniciou sem `dfm0`/`dfROOTED`; sair do app em outra tentativa não foi workaround nem root.
+- Ainda não validado: V9 em hardware, root parcial ou completo HZH4, shell uid=0, serviço Shizuku, eliminação do reboot ou recuperação segura em todas as fases.
+- Após o `execve`, o `sud` externo ainda não possui cancelamento privilegiado pelo `g_window_close`; foreground continua obrigatório e background não é anunciado como suporte.
 
 “Compila”, “o vermagic corresponde” e “o hook disparou” não equivalem a “root validado no aparelho”.

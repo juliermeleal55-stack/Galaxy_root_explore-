@@ -109,15 +109,21 @@ A 0.3.8 é uma ablação funcional parcial, não mais apenas diagnóstico. No wo
 
 Essa alteração testa a região pós-hook sem atribuir a causa ao `df_self` antecipadamente. Sem o módulo, SELinux pode continuar enforcing e impedir socket ou shell. Se o pacote Shizuku estiver instalado, o `start.sh` oficial é tentado somente após o probe uid=0; instalação ou retorno do script não comprova serviço ativo.
 
-A próxima tentativa física continua obrigatória e não há declaração de panic corrigido ou root obtido.
+O teste físico da 0.3.8 mostrou que essa ablação **não corrigiu o reboot**. Uma tentativa completa passou por `native_partial_trigger` e `native_hook_fired` e reiniciou sem `dfm0`, `dfROOTED`, shell ou Shizuku. Outra tentativa foi interrompida ao sair do app e falhou durante patching/restauração, sem reboot e sem root; isso não é workaround. O intervalo comum à V7/V8 passa a ser o clone inicial, a entrada do worker e a preparação do servidor, sem evidência para culpar especificamente o `df_self`.
+
+A 0.3.9 é a próxima tentativa funcional. Ela remove o clone completo e o servidor inline: um filho `CLONE_VM|CLONE_VFORK|SIGCHLD` cria `dfX0` e executa imediatamente o `sud` standalone staged. O pai de `init` é liberado no `execve`/`exit`. O caminho vem do pacote real, reutiliza o buffer de 64 bytes depois de `patch_ko`, e o estágio permanece com 1328 bytes por layout e asserção do assembler.
+
+Falha de `execve` grava o retorno negativo em `dfws` antes de `dfE1`. Como o `sud` cria `dfm0` antes do `bind`, o controlador espera `/dev/.sud` e envia um comando exato de 81 bytes que preserva `id`, testa `id -u = 0`, cria `dfROOTED` somente nesse caso e sempre tenta marcar `dfD`. O probe vazio da V8 foi removido da rota ativa porque não é compatível com esse daemon e não cria `dfROOTED`.
+
+Essa mudança ainda é hipótese: `vfork`, execução de binário dinâmico em armazenamento privado, SELinux e dynamic linker não foram validados no HZH4. O cancelamento nativo agora consulta `g_window_close` antes de patch/arm/disparo e durante os polls, mas ainda não termina um `sud` externo depois que ele nasce. Não há declaração de panic corrigido, root obtido, ocultação ou background validado.
 
 ## Validação física necessária
 
-1. Backup e recuperação disponíveis; instalar o APK V8. KernelSU Manager não é exigido; Shizuku é opcional.
+1. Backup e recuperação disponíveis; instalar somente o APK V9 cuja CI passou. KernelSU Manager não é exigido; Shizuku é opcional.
 2. Conferir o preflight HZH4, manter o app aberto e fazer uma única tentativa de root parcial.
-3. Preservar o log completo, incluindo seleção do KO, alvo vendor, `native_partial_trigger`, `dfm0`, probe/`dfROOTED` e `id`.
-4. Se houver Shizuku, preservar a saída e `dfws` do `start.sh`, depois verificar o estado no próprio app Shizuku sem inferir sucesso pelo comando.
-5. Registrar qualquer reinicialização sem repetir a cadeia no mesmo boot. Sem `dfm0`, investigar clone inicial/worker/server; com `dfm0` e sem `dfROOTED`, investigar socket/credenciais/SELinux.
-6. Após reboot, confirmar que o daemon saiu e verificar arquivos remanescentes. A V8 não implanta KernelSU em `/data/adb`; os logs privados permanecem intencionalmente.
+3. Preservar o log completo, incluindo seleção do KO, alvo vendor, tamanho do shellcode, `native_sud_exec_trigger`, `dfH`, `dfX0`, `dfE1`/`dfws`, `dfm0`, `dfBT`/`dfLI`, socket, `id` e `dfROOTED`.
+4. Se houver Shizuku, preservar a saída e o marcador de conclusão do `start.sh`; `dfws=none` é esperado no standalone e não representa status de shell. Verificar o serviço no próprio app Shizuku.
+5. Registrar qualquer reinicialização sem repetir a cadeia no mesmo boot. Sem `dfX0`, investigar clone/entrada do filho; com `dfE1`, usar o `errno`; com `dfX0` e sem `dfm0`, investigar exec/dynamic linker/SELinux; com `dfm0` e sem socket, usar `dfBT`/`dfLI` e investigar `bind`/`listen`/credenciais.
+6. Após reboot, confirmar que o daemon saiu e verificar arquivos remanescentes. A V9 não implanta KernelSU em `/data/adb`; os logs privados permanecem intencionalmente.
 
 Até essa evidência existir, o projeto não afirma que HZH4 foi rooteado, que o Shizuku foi iniciado nem que o port é seguro.

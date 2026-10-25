@@ -86,27 +86,22 @@ def main() -> None:
         if not local.is_file() or local.read_bytes() != source.read_bytes():
             fail(f"unreviewed native source drift in {relative}")
 
-    upstream_shell = (upstream_jni / "libcxx.S").read_text(encoding="utf-8")
-    expected_shell = upstream_shell.replace(
-        "    mov     x0, #SIGCHLD\n    mov     x1, xzr\n",
-        "    b       start_server        // HZH4 partial: uid=0 daemon without df_self\n"
-        "    mov     x1, xzr\n",
-        1,
-    ).replace(
-        "    // grandchild (ko via vendor insmod, PROVEN vehicle): attr-write to\n"
-        "    // vendor_modprobe (load-bearing domain!), argv [insmod, ko_target],\n"
-        "    // clone+wait, dfr0/dfr1 markers, then server below (ko-first!).\n",
-        "    // HZH4 V8 partial ablation: bypass the original grandchild/vendor\n"
-        "    // insmod path and enter the uid=0 server directly. Original code below\n"
-        "    // remains byte-for-byte intact but is unreachable through this branch.\n",
-        1,
-    ).replace(
-        "    // dispatch server: EMPTY command = zero-fork probe (worker\n",
-        "start_server:\n    // dispatch server: EMPTY command = zero-fork probe (worker\n",
-        1,
-    )
-    if expected_shell == upstream_shell or (local_jni / "libcxx.S").read_text(encoding="utf-8") != expected_shell:
-        fail("libcxx.S must contain only the reviewed size-preserving partial-daemon branch")
+    shell = (local_jni / "libcxx.S").read_text(encoding="utf-8")
+    for required in ("sud_path:\nko_target:", 'mk_exec:\n    .asciz "/dev/dfX0"',
+                     'mk_exec_fail:\n    .asciz "/dev/dfE1"',
+                     "CLONE_VM | CLONE_VFORK | SIGCHLD", ".org 1284, 0",
+                     ".if (libcxx_end - libcxx_data) != 1328",
+                     "libcxx_first_inst_copy:\n    stp     x29, x30, [sp, #-32]!\n    b       end\nend:",
+                     ".word libcxx_end - libcxx_data"):
+        if required not in shell:
+            fail(f"reviewed V9 vfork/exec shellcode invariant is missing: {required}")
+    if shell.count("SYS_clone") != 1 or shell.count("SYS_execve") != 1:
+        fail("V9 must contain exactly one vfork clone and one immediate sud execve")
+    for forbidden in ("CLONE_CHILD_SETTID", "CLONE_CHILD_CLEARTID", "start_server:",
+                      "grandchild:", "attr_exec", "/vendor/bin/insmod", "/data/user_de/0/",
+                      "SYS_socket", "SYS_bind", "SYS_listen"):
+        if forbidden in shell:
+            fail(f"obsolete/full-clone or inline-server path remains in V9 shellcode: {forbidden}")
 
     native = (local_jni / "exp.c").read_text(encoding="utf-8")
     if "dirtyfrag_ko_16_5_4_start" not in native or "{16, 5, 4, dirtyfrag_ko_16_5_4_start" not in native:
@@ -118,18 +113,31 @@ def main() -> None:
                      "prepare_hook", "arm_hook", "trampoline remains disarmed",
                      "@phase native_libcxx_prepared", "@phase native_settle_pages",
                      "@phase native_arm_hook", "@phase native_hook_armed",
-                     "native_hook_mutex", "native_hook_fired", '"/dev/dfm0"',
-                     'REPORTLN("@phase %s", markers[j].phase)', "***DAEMON MARKER***",
+                     "native_hook_mutex", "native_hook_fired", "native_sud_exec",
+                     "native_sud_exec_failed", "native_sud_started", '"/dev/dfm0"',
+                     'REPORTLN("@phase %s", markers[j].phase)', "***SUD PROCESS MARKER***",
                      "markers[j].phase_rank > durable_rank", "elapsed < 250 ? 1 : 10",
-                     "pre-arm markers:", "@phase native_partial_trigger", "@phase native_cleanup"):
+                     "pre-arm markers:", "@phase native_sud_exec_trigger", "@phase native_cleanup",
+                     "jstring sudPath", "access(sud_launcher, X_OK)", "window_abort_requested"):
         if required not in native:
             fail(f"native HZH4 vendor/readback guard is missing: {required}")
-    ordered = ("native_settle_pages", "native_arm_hook", "native_hook_armed", "native_partial_trigger")
+    ordered = ("native_settle_pages", "native_arm_hook", "native_hook_armed", "native_sud_exec_trigger")
     positions = [native.index(f'REPORTLN("@phase {phase}")') for phase in ordered]
     if positions != sorted(positions):
         fail("disarmed settle, hook arm and explicit trigger are out of order")
     if "usleep(" in native[positions[1]:positions[-1]]:
         fail("the live-hook window must not contain the old settling sleep")
+    if "window_abort_requested(reporter)" not in native[positions[0]:positions[1]]:
+        fail("foreground cancellation must be checked between settling and hook arming")
+    if "window_abort_requested(reporter)" not in native[positions[2]:positions[-1]]:
+        fail("foreground cancellation must be checked before the explicit trigger")
+    patch_call = native.index("if (patch_ko(reporter)) goto done;")
+    sud_copy = native.index("memcpy(libcxx_ko_target, sud_launcher, sizeof(sud_launcher));")
+    prepare_call = native.index('prepare_hook("/system/lib64/libc++.so"')
+    if not patch_call < sud_copy < prepare_call:
+        fail("the shared 64-byte buffer may become the sud path only after patch_ko")
+    if native.count("window_abort_requested(reporter)") < 5:
+        fail("native foreground cancellation guards are incomplete")
     poll_start = native.index("for (int elapsed = 0; elapsed < 30000;)")
     marker_loop = native.index("for (size_t j", poll_start)
     if "usleep(" in native[poll_start:marker_loop]:
@@ -153,10 +161,14 @@ def main() -> None:
     if ("nativeRunAll(gatedReporter" not in runner or "triggerGate.shouldStart" not in runner
             or runner.count("traffic.start()") != 1):
         fail("native checkpoint must be the only property-traffic gate")
-    if native.index('REPORTLN("* triggering uid=0 partial daemon (df_self skipped)...")') > native.index('REPORTLN("@phase native_partial_trigger")'):
+    if "sudBinary.getAbsolutePath()" not in runner or "sudShellExact" not in runner:
+        fail("staged sud path or exact identity-command transport is missing")
+    if "/data/user_de/0/br.org.galaxyrootexplore" in runner:
+        fail("the sud path must come from the actual package, not a hardcoded package path")
+    if native.index('REPORTLN("* triggering vfork + exec sud route (df_self skipped)...")') > native.index('REPORTLN("@phase native_sud_exec_trigger")'):
         fail("trigger log must be durable before the checkpoint releases property traffic")
     trigger_gate = (ROOT / "android/app/src/main/java/df/root/TriggerGate.java").read_text(encoding="utf-8")
-    if '"@phase native_partial_trigger"' not in trigger_gate or "consumed = true" not in trigger_gate:
+    if '"@phase native_sud_exec_trigger"' not in trigger_gate or "consumed = true" not in trigger_gate:
         fail("one-shot exact native trigger gate is missing")
     vendor_target = (ROOT / "android/app/src/main/java/df/root/VendorTarget.java").read_text(encoding="utf-8")
     for required in ("/vendor/lib64/libstagefright_flacdec.so", "106_120L", "10_448L"):
@@ -175,20 +187,25 @@ def main() -> None:
         fail("saved-log restoration or interrupted-phase status is missing")
     run_chain = plugin[plugin.index("private void runChain()"):plugin.index("private RootTarget.Evaluation")]
     for required in ('daemonReady = new File("/dev/dfm0").exists();',
-                     "ExploitRunner.probeSud(reporter);", "java_partial_complete",
-                     "startShizuku();", "Root parcial uid=0 confirmado"):
+                     'socketReady = new File("/dev/.sud").exists();',
+                     'new File("/dev/dfBT").exists()', 'new File("/dev/dfLI").exists()',
+                     "ExploitRunner.sudShellExact(reporter, ROOT_IDENTITY_COMMAND, 30)",
+                     "java_partial_root", "java_partial_complete", "startShizuku();",
+                     "Root parcial uid=0 confirmado por id"):
         if required not in run_chain:
-            fail(f"partial daemon controller route is missing: {required}")
-    if "loadKsu" in run_chain or 'new File("/dev/dfr0").exists()' in run_chain:
-        fail("the partial route must not wait for df_self or deploy KernelSU")
+            fail(f"V9 uid=0 controller route is missing: {required}")
+    if "loadKsu" in run_chain or "probeSud" in run_chain or 'new File("/dev/dfr0").exists()' in run_chain:
+        fail("V9 must not use the old probe, wait for df_self, or deploy KernelSU")
     start_method = plugin[plugin.index("public void start("):plugin.index("private void runChain()")]
     if "isCompatibleManagerInstalled()" in start_method or 'result.put("supported", evaluation.isTargetSupported());' not in plugin:
         fail("unused KernelSU Manager must not block the exact-target partial route")
-    partial_order = [run_chain.index("ExploitRunner.probeSud(reporter);"),
-                     run_chain.index('if (!new File("/dev/dfROOTED").exists())'),
+    partial_order = [run_chain.index('ExploitRunner.checkpoint(reporter, "java_root_identity")'),
+                     run_chain.index("ExploitRunner.sudShellExact(reporter, ROOT_IDENTITY_COMMAND, 30)"),
+                     run_chain.index('if (!identityCompleted || !new File("/dev/dfROOTED").exists())'),
+                     run_chain.index('ExploitRunner.checkpoint(reporter, "java_partial_root")'),
                      run_chain.index("startShizuku();")]
     if partial_order != sorted(partial_order):
-        fail("Shizuku may start only after the daemon uid=0 probe")
+        fail("Shizuku may start only after the id command creates dfROOTED")
     for required in ('result.put("partialRoot", partialRoot)',
                      'result.put("shizukuInstalled", isShizukuInstalled())',
                      'return new File("/dev/dfROOTED").exists() && new File("/dev/dfm0").exists();',
@@ -196,10 +213,14 @@ def main() -> None:
                      'sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh'):
         if required not in plugin:
             fail(f"partial/Shizuku status integration is missing: {required}")
+    identity_command = 'id >/dev/dfOUT 2>&1 && [ "$(id -u)" = 0 ] && echo R>/dev/dfROOTED;echo D>/dev/dfD'
+    java_identity = identity_command.replace('"', '\\"')
+    if java_identity not in plugin or len(identity_command.encode("utf-8")) > 95:
+        fail("V9 exact id/dfROOTED command is missing or exceeds the conservative 96-byte command budget")
     shizuku_command = "sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh"
     shell_suffix = " > /dev/dfOUT 2>&1;echo D>/dev/dfD"
     if len((shizuku_command + shell_suffix).encode("utf-8")) > 95:
-        fail("Shizuku start command no longer fits the 96-byte daemon buffer")
+        fail("Shizuku start command no longer fits the conservative 96-byte command budget")
     journal = (ROOT / "android/app/src/main/java/df/root/AttemptJournal.java").read_text(encoding="utf-8")
     for required in ("hzh4-attempt.log", "appendLog", "getFD().sync()",
                      "interruptedBy", "createDeviceProtectedStorageContext"):
@@ -229,7 +250,7 @@ def main() -> None:
             fail(f"background/autoboot capability is not allowed: {forbidden}")
 
     print(f"S21 FE HZH4 engine verified: upstream {commit[:12]}, reviewed vermagic-only derivation")
-    print("Native source/assets match upstream except declared Android 16, package and partial-daemon adaptations.")
+    print("Native source/assets match upstream except declared Android 16, package and V9 vfork/exec-daemon adaptations.")
     print("No autoboot receiver or hidden root entry point detected.")
 
 

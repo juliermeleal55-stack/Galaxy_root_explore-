@@ -15,7 +15,7 @@
 
 | Firmware | Kernel | Android | Estado no app | Evidência |
 | --- | --- | --- | --- | --- |
-| `G990EXXSOHZH4` | `5.4.242-32179049-abG990EXXSOHZH4` | 16 | **Tentativa experimental integrada** | V7 chegou a `native_hook_fired` e reiniciou; V8 tenta daemon parcial sem `df_self`/KernelSU, ainda sem root validado |
+| `G990EXXSOHZH4` | `5.4.242-32179049-abG990EXXSOHZH4` | 16 | **Tentativa experimental integrada** | V8 chegou a `native_hook_fired` e reiniciou sem `dfm0`; V9 testa vfork + exec do `sud`, sem root validado |
 | `G990EXXSIGYI3` | `5.4.242-30976065-abG990EXXSIGYI3` | 15 | **Bloqueado nesta versão** | Relato comunitário histórico, mas não é o alvo do binário HZH4 |
 | Outros | Outros | Outros | **Bloqueado** | Sem alvo exato |
 
@@ -25,8 +25,8 @@ HZH4 foi confirmado no aparelho do usuário em 24/10/2026. O app agora contém u
 
 | Rota | Estado |
 | --- | --- |
-| DFRoot for S21 / DirtyFrag | Rota parcial V8 somente para HZH4; desvio direto ao daemon, sem `df_self`/KernelSU; experimental e sem root validado |
-| Shizuku | Detecção opcional e `start.sh` oficial somente após probe uid=0; serviço ainda não validado |
+| DFRoot for S21 / DirtyFrag | Rota parcial V9 somente para HZH4; vfork + exec do `sud`, sem `df_self`/KernelSU; experimental e sem teste físico desta revisão |
+| Shizuku | Detecção opcional e `start.sh` oficial somente após `id` + `dfROOTED`; serviço ainda não validado |
 | Root My Galaxy / GhostLock | Sem alvo r9s no catálogo consultado; não usar perfis de outros modelos |
 | Magisk + bootloader | Rota manual separada; depende de desbloqueio oficial e firmware AP exato |
 
@@ -34,8 +34,8 @@ HZH4 foi confirmado no aparelho do usuário em 24/10/2026. O app agora contém u
 
 - [x] modelo, codinome, SoC e ABI informados;
 - [x] Android/SDK, patch, firmware e `uname -r` confirmados pela captura;
-- [x] logs contínuos recuperados até os reboots da 0.3.4, 0.3.5, 0.3.6 e 0.3.7;
-- [ ] probe uid=0/`dfROOTED`, resultado de `id` e estado do daemon na V8;
+- [x] logs contínuos recuperados até os reboots da 0.3.4–0.3.8;
+- [ ] `dfX0`/`dfE1`/`dfws`, socket, `id`/`dfROOTED` e estado do daemon na V9;
 - [ ] estado SELinux e resultado verificável do serviço Shizuku;
 - [ ] `/proc/modules`, mounts e serviços somente se uma rota KernelSU futura for ativada;
 - [ ] comportamento após reboot e arquivos de suporte remanescentes.

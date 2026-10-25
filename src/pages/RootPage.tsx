@@ -138,7 +138,7 @@ export function RootPage({ onOpenPayloads }: { onOpenPayloads: () => void }) {
 
   const exportLogs = () => {
     const body = [
-      'Galaxy Root Explore 0.3.8 — S21 FE HZH4',
+      'Galaxy Root Explore 0.3.9 — S21 FE HZH4',
       `Data: ${new Date().toISOString()}`,
       `Firmware: ${status?.firmware ?? 'unknown'}`,
       `Kernel: ${status?.kernelRelease ?? 'unknown'}`,

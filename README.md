@@ -2,7 +2,7 @@
 
 App Android de **um clique para tentar root temporário autorizado**, com uma única tela, dados do aparelho, log nativo e links dos projetos. Sem dock, Boot Lab, diagnóstico ou páginas internas na interface 0.3.
 
-> **Estado HZH4:** v0.3.8 contém um port **experimental derivado de root parcial**, ainda sem root físico validado. A V7 confirmou `native_hook_fired`, mas o aparelho reiniciou sem evidência de módulo ou daemon. A V8 desvia o worker diretamente para o servidor uid=0, sem executar `df_self` ou KernelSU; é uma tentativa real de correção/ablação, não uma garantia de que o reboot foi resolvido.
+> **Estado HZH4:** v0.3.9 contém um port **experimental de root parcial**, ainda sem root físico validado. Na V8, o aparelho chegou a `native_partial_trigger`/`native_hook_fired` e reiniciou sem `dfm0` ou `dfROOTED`. A V9 ataca o intervalo comum restante: substitui o clone completo e o servidor inline por `CLONE_VM|CLONE_VFORK` seguido imediatamente de `execve` do `sud` empacotado. É uma hipótese controlada de correção, não uma correção comprovada do reboot.
 
 ## Uso
 
@@ -26,7 +26,7 @@ A tela contém somente:
 | Kernel | `5.4.242-32179049-abG990EXXSOHZH4` |
 | Android | 16 / API 36 |
 | ABI | `arm64-v8a` |
-| Integrações | KernelSU não utilizado na V8; Shizuku opcional |
+| Integrações | KernelSU não utilizado na V9; Shizuku opcional |
 | Evidência | Derivação auditável e tentativa física com reboot; **nenhum root validado** |
 
 GYI3/Android 15, outros kernels, SM-G990B/r9q e demais modelos são bloqueados. Não há fallback aproximado nem opção para forçar o perfil.
@@ -41,10 +41,13 @@ O port reutiliza a cadeia `kurtulusakyuz/dfroot-s21` no commit `5770730529430497
 - o alvo FLAC de 106.120 bytes é conferido contra o inventário da imagem HZH4 exata e por leitura nativa via `crash_dump`;
 - hashes e reprodução da derivação são obrigatórios na CI;
 - o kernel HZH4 exato foi lido em modo somente pesquisa: 5/5 imports do bootstrap e 139/139 do KernelSU estão presentes no inventário recuperado;
-- na V8, `b start_server` substitui uma instrução de igual tamanho e evita o grandchild/`insmod` do `df_self`; o payload continua com 1328 bytes;
-- o controlador aceita somente `dfm0` + probe sem fork + `dfROOTED` como root parcial, tenta `id` separadamente e não chama `loadKsu`.
+- na V9, um único `clone(CLONE_VM|CLONE_VFORK|SIGCHLD)` suspende o pai de `init` somente até o filho executar `execve` ou `exit`; o filho não retorna sobre a pilha compartilhada;
+- o caminho real do `sud` vem do staging do pacote, é validado como executável e reutiliza o buffer de 64 bytes somente depois de `patch_ko`; não há pacote hardcoded no shellcode;
+- `dfX0` registra a chegada ao `execve`; em falha, `dfws` recebe o `errno` negativo antes de `dfE1`; o estágio continua com exatamente 1328 bytes por `.org` e asserção do assembler;
+- `dfm0` do `sud` ocorre antes do `bind`, portanto o controlador espera `/dev/.sud` e executa um comando exato com `id`; somente saída concluída, `id -u = 0` e `dfROOTED` permitem mostrar root parcial;
+- KernelSU e `loadKsu` continuam fora da rota ativa; o Shizuku é tentado somente depois dessa identidade.
 
-**Vermagic e presença de símbolos não comprovam ABI, layouts, CFI, DEFEX, RKP ou SELinux.** A rota parcial ainda pode falhar no clone inicial, no worker, no socket ou no shell; sem `df_self`, SELinux não é intencionalmente tornado permissivo. Consulte [docs/HZH4_RESEARCH.md](docs/HZH4_RESEARCH.md) e o [inventário textual](docs/HZH4_KERNEL_INVENTORY.md).
+**Vermagic e presença de símbolos não comprovam ABI, layouts, CFI, DEFEX, RKP ou SELinux.** A rota parcial ainda pode falhar no `clone`, no `execve`/dynamic linker, no socket ou no shell; sem `df_self`, SELinux não é intencionalmente tornado permissivo. Consulte [docs/HZH4_RESEARCH.md](docs/HZH4_RESEARCH.md) e o [inventário textual](docs/HZH4_KERNEL_INVENTORY.md).
 
 ## Riscos e recuperação
 
@@ -52,8 +55,9 @@ A cadeia executa DirtyFrag real e pode causar panic, reboot, encerramento de app
 
 - Não grava `boot`, `AP` ou `vbmeta` e não desbloqueia o bootloader.
 - O daemon e o root parcial devem sair no reboot; os logs privados permanecem por solicitação do usuário.
-- A V8 não executa `df_self` nem implanta KernelSU em `/data/adb`.
-- SELinux pode impedir o socket, `id` ou Shizuku mesmo depois de `dfm0`.
+- A V9 não executa `df_self` nem implanta KernelSU em `/data/adb`.
+- SELinux pode impedir o `execve`, o dynamic linker, o socket, `id` ou Shizuku; `dfX0` sem `dfm0` não é root.
+- O cancelamento nativo bloqueia novos limites perigosos, mas ainda não possui um cancelamento privilegiado do `sud` depois que o `execve` ocorreu; mantenha o app em foreground.
 - Uma tentativa consumida sem sessão ativa exige reboot antes de outra.
 
 ## Build e validação

@@ -25,6 +25,7 @@ const PHASE_LABELS: Record<string, string> = {
   native_df_self_probe: 'leitura do alvo vendor',
   native_patch_vendor_df_self: 'gravação do df_self no vendor',
   native_df_self_verified: 'verificação do df_self',
+  native_sud_launcher: 'caminho do sud validado; preparando libc++',
   native_patch_libcxx: 'patch do libc++',
   native_stray_check: 'verificação de blocos divergentes',
   native_settle_hook: 'estabilização do hook / disparo antecipado (V5)',
@@ -32,16 +33,23 @@ const PHASE_LABELS: Record<string, string> = {
   native_settle_pages: 'estabilização da page-cache; hook desarmado',
   native_arm_hook: 'ativação do trampolim libc++',
   native_hook_armed: 'hook ativo; preparando disparo',
-  native_partial_trigger: 'disparo do daemon parcial; df_self não executado',
+  native_sud_exec_trigger: 'disparo vfork + exec do sud',
+  native_sud_exec: 'filho chegou ao execve do sud',
+  native_sud_exec_failed: 'execve do sud falhou; consultar dfws',
+  native_sud_started: 'processo sud iniciado; socket e id pendentes',
+  native_window_aborted: 'aborto nativo por perda de foreground',
+  native_partial_trigger: 'disparo do daemon parcial (V8)',
   native_df_self_insmod: 'primeiro insmod / df_self (V6/V7)',
   native_hook_mutex: 'hook executado; mutex /dev/df criado',
   native_hook_fired: 'hook confirmado por /dev/dfH',
   native_df_self_writeback: 'df_self avançou até o writeback',
   native_df_self_failed: 'insmod do df_self falhou',
   native_df_self_loaded: 'df_self carregado; aguardando daemon',
-  native_daemon_ready: 'marcador dfm0 do daemon; aguardando probe uid=0',
+  native_daemon_ready: 'marcador dfm0 do daemon (V8)',
   java_root_probe: 'probe do daemon root',
-  java_root_identity: 'validação de id',
+  java_daemon_socket: 'aguardando o socket do sud',
+  java_root_identity: 'id real; dfROOTED somente com uid=0',
+  java_partial_root: 'uid=0 confirmado por id; root parcial',
   java_shizuku_start: 'tentativa de iniciar o Shizuku',
   java_partial_complete: 'root parcial concluído; sem KernelSU',
   java_kernelsu_deploy: 'implantação dos arquivos do KernelSU (rota anterior)',
@@ -174,7 +182,7 @@ export function OneClickRootPage() {
   const disabled = !isNative || anyRoot || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.8',
+    '* app version: 0.3.9',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
@@ -182,7 +190,7 @@ export function OneClickRootPage() {
     `* manager: ${managerDescription(status)}`,
     `* shizuku: ${status?.shizukuInstalled ? 'instalado; start somente após uid=0' : 'não detectado; integração opcional'}`,
     '* log: salvamento contínuo privado + restauração após reboot',
-    '* port: HZH4 V8 parcial experimental · sem df_self/KernelSU nesta rota',
+    '* port: HZH4 V9 vfork+exec sud · sem df_self/KernelSU',
   ];
 
   return (
@@ -203,7 +211,7 @@ export function OneClickRootPage() {
           {running ? <Loader2 size={22} className="spin" /> : anyRoot ? <ShieldCheck size={22} /> : <Zap size={22} />}
           <span>{buttonLabel}</span>
         </button>
-        <p className="minimal-consent">A V8 tenta somente o daemon uid=0 parcial, sem prometer KernelSU. Ao iniciar, você aceita os riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
+        <p className="minimal-consent">A V9 tenta root parcial via vfork + exec do sud, sem prometer KernelSU. Ao iniciar, você aceita os riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
       </section>
 
       <section className="minimal-console" aria-label="Informações e log do root" aria-live="polite">
