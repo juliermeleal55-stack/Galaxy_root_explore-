@@ -1,0 +1,106 @@
+name: inspect-hzh4-kernel
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/inspect-hzh4-kernel.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install read-only kernel readers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends abootimg binutils file python3-pip
+          python3 -m pip install --break-system-packages vmlinux-to-elf
+      - name: Inspect exact public HZH4 kernel package
+        run: |
+          set -uo pipefail
+          WORK=/tmp/hzh4-kernel
+          rm -rf "$WORK"
+          mkdir -p "$WORK/unpack"
+          URL='https://github.com/saadelasfur/proprietary_vendor_samsung_r9x/releases/download/G990EXXSOHZH4_ZTO/G990EXXSOHZH4_kernel.tar'
+          curl --fail --location --retry 3 --output "$WORK/kernel.tar" "$URL"
+          tar -tvf "$WORK/kernel.tar" > tar-members.txt
+          tar -xf "$WORK/kernel.tar" -C "$WORK/unpack"
+          find "$WORK/unpack" -maxdepth 2 -type f -printf '%s %f\n' | sort -n > extracted-files.txt
+          BOOT=$(find "$WORK/unpack" -maxdepth 2 -type f -name 'boot.img' -print -quit)
+          : > boot-header.txt
+          : > kernel-files.txt
+          : > selected-symbols.txt
+          : > module-imports.txt
+          : > reader-log.txt
+          if [ -n "$BOOT" ]; then
+            abootimg -i "$BOOT" > boot-header.txt 2>&1 || true
+            mkdir "$WORK/boot"
+            (cd "$WORK/boot" && abootimg -x "$BOOT") >> reader-log.txt 2>&1 || true
+            find "$WORK/boot" -maxdepth 1 -type f -print0 | xargs -0 -r file > kernel-files.txt
+            KERNEL=$(find "$WORK/boot" -maxdepth 1 -type f \( -name 'zImage' -o -name 'zImage-*' \) -print -quit)
+            if [ -n "$KERNEL" ]; then
+              vmlinux-to-elf "$KERNEL" "$WORK/vmlinux.elf" >> reader-log.txt 2>&1 || true
+            fi
+          fi
+          if [ -s "$WORK/vmlinux.elf" ]; then
+            nm -n "$WORK/vmlinux.elf" > "$WORK/symbols.txt"
+            grep -E ' (kallsyms_lookup_name|sprint_symbol|selinux_state|selinux_enforcing|filp_open|kernel_write|filp_close)$' "$WORK/symbols.txt" > selected-symbols.txt || true
+            strings "$WORK/vmlinux.elf" | grep -m2 -E '^Linux version |^5\.4\.242-32179049-abG990EXXSOHZH4' > kernel-release.txt || true
+            for MODULE in android/app/src/main/jni/ko/dirtyfrag-android16-5.4.ko android/app/src/main/assets/kko; do
+              echo "[$MODULE]" >> module-imports.txt
+              nm -u "$MODULE" | awk '{print $NF}' | sort -u > "$WORK/import-names.txt"
+              while IFS= read -r SYMBOL; do
+                if grep -Eq " [A-Za-z] ${SYMBOL}$" "$WORK/symbols.txt"; then
+                  printf 'present %s\n' "$SYMBOL" >> module-imports.txt
+                else
+                  printf 'MISSING %s\n' "$SYMBOL" >> module-imports.txt
+                fi
+              done < "$WORK/import-names.txt"
+            done
+          else
+            echo 'vmlinux-to-elf could not recover a symbolized ELF; see reader log.' >> reader-log.txt
+            : > kernel-release.txt
+          fi
+          cat tar-members.txt extracted-files.txt boot-header.txt kernel-files.txt kernel-release.txt selected-symbols.txt module-imports.txt reader-log.txt
+      - name: Publish text-only kernel inventory
+        run: |
+          set -euo pipefail
+          {
+            echo '# HZH4 kernel inventory'
+            echo
+            echo 'Read-only inspection of the public `G990EXXSOHZH4_kernel.tar` from:'
+            echo 'https://github.com/saadelasfur/proprietary_vendor_samsung_r9x/releases/tag/G990EXXSOHZH4_ZTO'
+            echo
+            echo 'No kernel, boot image, firmware, or other proprietary binary is included in this repository.'
+            echo 'Symbol presence in a recovered image is evidence for research, not proof of runtime ABI/CFI/DEFEX compatibility.'
+            for SECTION in tar-members extracted-files boot-header kernel-files kernel-release selected-symbols module-imports reader-log; do
+              echo
+              echo "## ${SECTION}"
+              echo
+              echo '```text'
+              cat "${SECTION}.txt"
+              echo '```'
+            done
+          } > docs/HZH4_KERNEL_INVENTORY.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/HZH4_KERNEL_INVENTORY.md
+          git commit -m 'research: record HZH4 kernel inventory [skip ci]'
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hzh4-kernel-text-inventory
+          path: |
+            tar-members.txt
+            extracted-files.txt
+            boot-header.txt
+            kernel-files.txt
+            kernel-release.txt
+            selected-symbols.txt
+            module-imports.txt
+            reader-log.txt
+          retention-days: 3
