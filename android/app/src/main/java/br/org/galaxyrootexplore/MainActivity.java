@@ -15,13 +15,13 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    protected void onResume() {
+    public void onResume() {
         super.onResume();
         RootSession.foreground = true;
     }
 
     @Override
-    protected void onPause() {
+    public void onPause() {
         RootSession.foreground = false;
         super.onPause();
     }
