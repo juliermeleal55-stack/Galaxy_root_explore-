@@ -51,19 +51,31 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
       - name: Use current npm
         run: npm install --global npm@12.2.1
       - run: npm ci
       - run: npm run build
       - run: npx cap sync android
       - run: python3 scripts/verify_s21_engine.py
-      - name: Install Android NDK and CMake
+      - name: Install Android SDK, NDK and CMake
         run: |
+          SDK_ROOT="$RUNNER_TEMP/android-sdk"
+          TOOLS_DIR="$RUNNER_TEMP/android-commandline-tools"
+          mkdir -p "$SDK_ROOT/cmdline-tools" "$TOOLS_DIR"
+          curl --fail --location --retry 3 \
+            --output "$RUNNER_TEMP/android-commandline-tools.zip" \
+            "https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip"
+          unzip -q "$RUNNER_TEMP/android-commandline-tools.zip" -d "$TOOLS_DIR"
+          mv "$TOOLS_DIR/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           set +o pipefail
-          yes | sdkmanager --licenses >/dev/null
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
           set -o pipefail
-          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
+            "platform-tools" "platforms;android-36" "build-tools;36.0.0" \
+            "ndk;27.2.12479018" "cmake;3.22.1"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
       - name: Test and assemble Android
         working-directory: android
         run: ./gradlew testDebugUnitTest assembleDebug
