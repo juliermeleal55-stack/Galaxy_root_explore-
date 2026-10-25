@@ -9,9 +9,9 @@ public class TriggerGateTest {
     @Test
     public void exactNativePhaseStartsTrafficOnce() {
         TriggerGate gate = new TriggerGate();
-        assertTrue(gate.shouldStart("@phase native_df_self_insmod\n"));
-        assertFalse(gate.shouldStart("@phase native_df_self_insmod\n"));
-        assertFalse(gate.shouldStart("@phase native_df_self_insmod"));
+        assertTrue(gate.shouldStart("@phase native_partial_trigger\n"));
+        assertFalse(gate.shouldStart("@phase native_partial_trigger\n"));
+        assertFalse(gate.shouldStart("@phase native_partial_trigger"));
     }
 
     @Test
@@ -33,7 +33,8 @@ public class TriggerGateTest {
         TriggerGate gate = new TriggerGate();
         assertFalse(gate.shouldStart(null));
         assertFalse(gate.shouldStart("ordinary output"));
-        assertFalse(gate.shouldStart("@phase native_df_self_insmod_evil\n"));
-        assertTrue(gate.shouldStart("@phase native_df_self_insmod"));
+        assertFalse(gate.shouldStart("@phase native_partial_trigger_evil\n"));
+        assertFalse(gate.shouldStart("@phase native_df_self_insmod\n"));
+        assertTrue(gate.shouldStart("@phase native_partial_trigger"));
     }
 }

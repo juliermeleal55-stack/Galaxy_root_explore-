@@ -3,6 +3,7 @@
 
     <queries>
         <package android:name="me.weishu.kernelsu" />
+        <package android:name="moe.shizuku.privileged.api" />
     </queries>
 
     <application

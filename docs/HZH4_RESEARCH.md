@@ -103,14 +103,21 @@ Na 0.3.6, a espera desarmada terminou com todos os marcadores em zero, o trampol
 
 A leitura anterior aguardava 10 ms antes da primeira consulta e incluía marcadores legados que o shellcode atual não emite. A 0.3.7 consulta imediatamente, usa 1 ms nos primeiros 250 ms e transforma os seis marcadores reais (`df`, `dfH`, `dfWB`, `dfr0`, `dfr1` e `dfm0`) em checkpoints com `fsync` e prioridade monotônica. `dfr1` aborta depois de registrar a rodada completa. Nenhum byte do shellcode, dos módulos ou dos offsets foi mudado nessa revisão; o objetivo é distinguir a região pós-mutex antes de alterar `clone` ou a inicialização do módulo.
 
-A próxima tentativa física continua obrigatória e não há declaração de panic corrigido.
+O teste físico da 0.3.7 confirmou verificação limpa, stray zero, trampolim `0/1 bad` e `native_hook_fired`. Não sobreviveram `dfWB`, `dfr0`, `dfr1` ou `dfm0`. A execução do hook está provada; writeback, `insmod`, daemon, KernelSU e root não estão. A prioridade monotônica também impede interpretar a ausência de um checkpoint `native_hook_mutex` posterior como prova de que `/dev/df` não existiu.
+
+A 0.3.8 é uma ablação funcional parcial, não mais apenas diagnóstico. No worker, `b start_server` substitui `mov x0, #SIGCHLD` e entra diretamente no servidor uid=0. As duas instruções ocupam quatro bytes, mantendo o payload em 1328 bytes e preservando os offsets internos. O grandchild e o `insmod` do `df_self` deixam de executar; o clone inicial e o worker continuam. O controlador passa a exigir `dfm0` + probe sem fork + `dfROOTED`, tenta `id` separadamente e não carrega KernelSU.
+
+Essa alteração testa a região pós-hook sem atribuir a causa ao `df_self` antecipadamente. Sem o módulo, SELinux pode continuar enforcing e impedir socket ou shell. Se o pacote Shizuku estiver instalado, o `start.sh` oficial é tentado somente após o probe uid=0; instalação ou retorno do script não comprova serviço ativo.
+
+A próxima tentativa física continua obrigatória e não há declaração de panic corrigido ou root obtido.
 
 ## Validação física necessária
 
-1. Backup e recuperação disponíveis; instalar o APK e KernelSU Manager 32601 compatível.
-2. Conferir o preflight HZH4, manter o app aberto e fazer uma única tentativa.
-3. Preservar o log completo, incluindo seleção do KO, alvo vendor, daemon, `id`, `/proc/modules`, mounts e serviços.
-4. Registrar qualquer falha de símbolo, módulo, CFI/DEFEX ou reinicialização sem repetir a cadeia no mesmo boot.
-5. Após reboot, confirmar que root/módulos saíram e verificar arquivos de suporte remanescentes em `/data/adb`.
+1. Backup e recuperação disponíveis; instalar o APK V8. KernelSU Manager não é exigido; Shizuku é opcional.
+2. Conferir o preflight HZH4, manter o app aberto e fazer uma única tentativa de root parcial.
+3. Preservar o log completo, incluindo seleção do KO, alvo vendor, `native_partial_trigger`, `dfm0`, probe/`dfROOTED` e `id`.
+4. Se houver Shizuku, preservar a saída e `dfws` do `start.sh`, depois verificar o estado no próprio app Shizuku sem inferir sucesso pelo comando.
+5. Registrar qualquer reinicialização sem repetir a cadeia no mesmo boot. Sem `dfm0`, investigar clone inicial/worker/server; com `dfm0` e sem `dfROOTED`, investigar socket/credenciais/SELinux.
+6. Após reboot, confirmar que o daemon saiu e verificar arquivos remanescentes. A V8 não implanta KernelSU em `/data/adb`; os logs privados permanecem intencionalmente.
 
-Até essa evidência existir, o projeto não afirma que HZH4 foi rooteado nem que o port é seguro.
+Até essa evidência existir, o projeto não afirma que HZH4 foi rooteado, que o Shizuku foi iniciado nem que o port é seguro.

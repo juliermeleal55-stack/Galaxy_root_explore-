@@ -2,7 +2,7 @@ import type { DeviceInfo, DeviceReport, DeviceSource } from '../types';
 import { evaluateDevice } from './compatibility';
 import { sanitizeDeviceInfo } from './device';
 
-export const APP_VERSION = '0.3.7';
+export const APP_VERSION = '0.3.8';
 
 export function createDeviceReport(device: DeviceInfo, source: DeviceSource, now = new Date()): DeviceReport {
   return {

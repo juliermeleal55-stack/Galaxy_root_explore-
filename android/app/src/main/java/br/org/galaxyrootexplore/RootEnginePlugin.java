@@ -33,6 +33,9 @@ import df.root.RootSession;
 @CapacitorPlugin(name = "RootEngine")
 public class RootEnginePlugin extends Plugin {
     private static final String MANAGER_PACKAGE = "me.weishu.kernelsu";
+    private static final String SHIZUKU_PACKAGE = "moe.shizuku.privileged.api";
+    private static final String SHIZUKU_START =
+            "sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh";
     private final ExecutorService rootExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService exploitExecutor = Executors.newSingleThreadExecutor();
     private volatile boolean running = false;
@@ -87,7 +90,7 @@ public class RootEnginePlugin extends Plugin {
             call.reject("Já existe uma cadeia em execução.");
             return;
         }
-        if (isRooted() && isKernelSuLoaded()) {
+        if (isRooted()) {
             JSObject result = status();
             result.put("alreadyActive", true);
             call.resolve(result);
@@ -96,10 +99,6 @@ public class RootEnginePlugin extends Plugin {
         RootTarget.Evaluation evaluation = evaluation();
         if (!evaluation.isTargetSupported()) {
             call.reject(String.join(" ", evaluation.getReasons()));
-            return;
-        }
-        if (!isCompatibleManagerInstalled()) {
-            call.reject("Instale o KernelSU Manager compatível, versionCode 32601, antes de iniciar.");
             return;
         }
         if (new File("/dev/df").exists()) {
@@ -134,38 +133,38 @@ public class RootEnginePlugin extends Plugin {
             long deadline = System.currentTimeMillis() + 180_000L;
             boolean daemonReady = false;
             while (System.currentTimeMillis() < deadline) {
-                daemonReady = new File("/dev/dfr0").exists() && new File("/dev/dfm0").exists();
+                // V8 partial ablation: the shellcode branches directly to its
+                // uid=0 server. df_self/dfr0 and KernelSU are not prerequisites.
+                daemonReady = new File("/dev/dfm0").exists();
                 if (daemonReady) break;
                 if (exploit.isDone()) {
                     int rc = exploit.get();
-                    throw new IllegalStateException("DirtyFrag terminou antes do daemon ficar pronto (rc=" + rc + ").");
+                    throw new IllegalStateException("DirtyFrag terminou antes do daemon parcial ficar pronto (rc=" + rc + ").");
                 }
                 if (!RootSession.foreground) {
-                    throw new IllegalStateException("App saiu do primeiro plano; a ativação do KernelSU foi bloqueada.");
+                    throw new IllegalStateException("App saiu do primeiro plano; a tentativa de root parcial foi bloqueada.");
                 }
                 Thread.sleep(250L);
             }
-            if (!daemonReady) throw new IllegalStateException("Tempo esgotado aguardando o daemon root.");
+            if (!daemonReady) throw new IllegalStateException("Tempo esgotado aguardando o daemon root parcial.");
 
             ExploitRunner.checkpoint(reporter, "java_root_probe");
             ExploitRunner.probeSud(reporter);
             if (!new File("/dev/dfROOTED").exists()) {
-                throw new IllegalStateException("O daemon respondeu, mas uid=0 não foi confirmado.");
+                throw new IllegalStateException("O daemon respondeu, mas uid=0 não foi confirmado pelo probe sem fork.");
             }
+            emitStage("root", "active", "Root parcial uid=0 confirmado pelo daemon; sem df_self/KernelSU.");
             ExploitRunner.checkpoint(reporter, "java_root_identity");
-            emitStage("root", "active", "Root temporário confirmado; validando identidade.");
             if (!ExploitRunner.sudShell(reporter, "id", 20)) {
-                throw new IllegalStateException("A consulta de identidade root não concluiu.");
+                reporter.report("id não concluiu; o probe sem fork continua sendo a evidência de root parcial.\n");
             }
 
             if (!RootSession.foreground) {
                 throw new IllegalStateException("Ativação interrompida: a janela precisa permanecer aberta.");
             }
-            emitStage("kernelsu", "active", "Carregando KernelSU e verificando módulos/montagens.");
-            ExploitRunner.loadKsu(context, reporter);
-            if (!isKernelSuLoaded()) throw new IllegalStateException("KernelSU não apareceu em /proc/modules.");
-
-            emitStage("complete", "active", "Root temporário + KernelSU ativos até o reboot.");
+            startShizuku();
+            ExploitRunner.checkpoint(reporter, "java_partial_complete");
+            emitStage("complete", "active", "Root parcial temporário ativo até o reboot; KernelSU não carregado.");
             chainCompleted = true;
         } catch (Throwable error) {
             reporter.report("\nFALHA: " + error.getMessage() + "\n");
@@ -188,7 +187,7 @@ public class RootEnginePlugin extends Plugin {
             }
             if (chainCompleted) {
                 AttemptJournal.finish(context, cleanupConfirmed ? "complete" : "failed",
-                        cleanupConfirmed ? "java_complete" : "native_cleanup");
+                        cleanupConfirmed ? "java_partial_complete" : "native_cleanup");
             }
             running = false;
             keepScreenOn(false);
@@ -207,7 +206,7 @@ public class RootEnginePlugin extends Plugin {
         RootTarget.Evaluation evaluation = evaluation();
         boolean manager = isCompatibleManagerInstalled();
         JSObject result = new JSObject();
-        result.put("supported", evaluation.isTargetSupported() && manager);
+        result.put("supported", evaluation.isTargetSupported());
         result.put("targetSupported", evaluation.isTargetSupported());
         result.put("model", Build.MODEL);
         result.put("codename", Build.DEVICE);
@@ -222,8 +221,12 @@ public class RootEnginePlugin extends Plugin {
         result.put("managerInstalled", manager);
         result.put("managerVersion", managerVersion());
         result.put("requiredManagerVersion", RootTarget.MANAGER_VERSION);
-        result.put("rooted", isRooted());
+        boolean partialRoot = isRooted();
+        result.put("rooted", partialRoot);
+        result.put("partialRoot", partialRoot);
+        result.put("rootLevel", partialRoot ? "partial" : "none");
         result.put("kernelSuLoaded", isKernelSuLoaded());
+        result.put("shizukuInstalled", isShizukuInstalled());
         result.put("selinux", selinuxState());
         result.put("running", running);
         result.put("attemptConsumed", new File("/dev/df").exists());
@@ -234,13 +237,34 @@ public class RootEnginePlugin extends Plugin {
         }
         JSArray reasons = new JSArray();
         for (String reason : evaluation.getReasons()) reasons.put(reason);
-        if (evaluation.isTargetSupported() && !manager) reasons.put("KernelSU Manager 32601 compatível não detectado.");
         result.put("reasons", reasons);
         return result;
     }
 
     private boolean isRooted() {
         return new File("/dev/dfROOTED").exists() && new File("/dev/dfm0").exists();
+    }
+
+    private boolean isShizukuInstalled() {
+        try {
+            getContext().getPackageManager().getPackageInfo(SHIZUKU_PACKAGE, 0);
+            return true;
+        } catch (Exception error) {
+            return false;
+        }
+    }
+
+    private void startShizuku() {
+        if (!isShizukuInstalled()) {
+            reporter.report("Shizuku não instalado; root parcial não depende dele.\n");
+            return;
+        }
+        ExploitRunner.checkpoint(reporter, "java_shizuku_start");
+        reporter.report("Shizuku detectado; executando o start.sh oficial como uid=0.\n");
+        boolean returned = ExploitRunner.sudShell(reporter, SHIZUKU_START, 30);
+        reporter.report(returned
+                ? "Shizuku start.sh retornou; serviço NÃO confirmado automaticamente. Verifique o app Shizuku.\n"
+                : "Shizuku start.sh não concluiu; serviço não confirmado. Root parcial permanece separado.\n");
     }
 
     private boolean isKernelSuLoaded() {

@@ -2,20 +2,21 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { ExternalLink, Github, Loader2, ShieldCheck, TerminalSquare, Zap } from 'lucide-react';
-import { ROOT_MANAGER_URL, RootEngine, type RootStatus } from '../plugins/rootEngine';
+import { ROOT_MANAGER_URL, RootEngine, SHIZUKU_URL, type RootStatus } from '../plugins/rootEngine';
 
 const PROJECTS = [
   { label: 'DFRoot', url: 'https://github.com/diabl0w/DFRoot' },
   { label: 'DFRoot S21', url: 'https://github.com/kurtulusakyuz/dfroot-s21' },
   { label: 'KernelSU 32601', url: ROOT_MANAGER_URL },
   { label: 'Root My Galaxy', url: 'https://github.com/BuSung-dev/Root-My-Galaxy' },
+  { label: 'Shizuku', url: SHIZUKU_URL },
 ];
 
 function managerDescription(status: RootStatus | null): string {
   if (!status) return 'aguardando Android';
-  if (status.managerInstalled) return 'KernelSU 32601 detectado';
-  if (status.managerDetected) return `KernelSU ${status.managerVersion} detectado · necessário 32601`;
-  return 'KernelSU não detectado · instale a versão 32601';
+  if (status.managerInstalled) return 'KernelSU 32601 detectado · não usado nesta rota';
+  if (status.managerDetected) return `KernelSU ${status.managerVersion} detectado · não usado nesta rota`;
+  return 'KernelSU não detectado · opcional na rota parcial';
 }
 
 const PHASE_LABELS: Record<string, string> = {
@@ -31,16 +32,19 @@ const PHASE_LABELS: Record<string, string> = {
   native_settle_pages: 'estabilização da page-cache; hook desarmado',
   native_arm_hook: 'ativação do trampolim libc++',
   native_hook_armed: 'hook ativo; preparando disparo',
-  native_df_self_insmod: 'primeiro insmod / df_self',
+  native_partial_trigger: 'disparo do daemon parcial; df_self não executado',
+  native_df_self_insmod: 'primeiro insmod / df_self (V6/V7)',
   native_hook_mutex: 'hook executado; mutex /dev/df criado',
   native_hook_fired: 'hook confirmado por /dev/dfH',
   native_df_self_writeback: 'df_self avançou até o writeback',
   native_df_self_failed: 'insmod do df_self falhou',
   native_df_self_loaded: 'df_self carregado; aguardando daemon',
-  native_daemon_ready: 'daemon root iniciado',
+  native_daemon_ready: 'marcador dfm0 do daemon; aguardando probe uid=0',
   java_root_probe: 'probe do daemon root',
   java_root_identity: 'validação de id',
-  java_kernelsu_deploy: 'implantação dos arquivos do KernelSU',
+  java_shizuku_start: 'tentativa de iniciar o Shizuku',
+  java_partial_complete: 'root parcial concluído; sem KernelSU',
+  java_kernelsu_deploy: 'implantação dos arquivos do KernelSU (rota anterior)',
   java_kernelsu_copy: 'cópia do módulo KernelSU',
   java_kernelsu_insmod: 'insmod do KernelSU',
   java_kernelsu_loaded: 'KernelSU carregado',
@@ -148,32 +152,37 @@ export function OneClickRootPage() {
 
   const running = starting || Boolean(status?.running);
   const active = Boolean(status?.rooted && status?.kernelSuLoaded);
+  const partial = Boolean(status?.partialRoot || (status?.rooted && !status?.kernelSuLoaded));
+  const anyRoot = active || partial;
   const blocked = Boolean(status && !status.supported);
-  const consumed = Boolean(status?.attemptConsumed && !active);
+  const consumed = Boolean(status?.attemptConsumed && !anyRoot);
   const buttonLabel = active
     ? 'ROOT TEMPORÁRIO ATIVO'
     : running
-      ? 'APLICANDO ROOT…'
-      : !isNative
-        ? 'USE O APK ANDROID'
-        : !status
-          ? error ? 'PLUGIN NATIVO INDISPONÍVEL' : 'VERIFICANDO APARELHO…'
-          : consumed
-            ? 'REINICIE PARA TENTAR NOVAMENTE'
-            : blocked
-              ? status.targetSupported ? 'INSTALE O KERNELSU 32601 COMPATÍVEL' : 'ROOT INDISPONÍVEL NESTE FIRMWARE'
-              : 'OBTER ROOT TEMPORÁRIO';
-  const disabled = !isNative || active || running || blocked || consumed || !status;
+      ? 'APLICANDO ROOT PARCIAL…'
+      : partial
+        ? 'ROOT PARCIAL ATIVO'
+        : !isNative
+          ? 'USE O APK ANDROID'
+          : !status
+            ? error ? 'PLUGIN NATIVO INDISPONÍVEL' : 'VERIFICANDO APARELHO…'
+            : consumed
+              ? 'REINICIE PARA TENTAR NOVAMENTE'
+              : blocked
+                ? 'ROOT INDISPONÍVEL NESTE FIRMWARE'
+                : 'OBTER ROOT PARCIAL';
+  const disabled = !isNative || anyRoot || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.7',
+    '* app version: 0.3.8',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
     `* kernel version: ${status?.kernelRelease || 'aguardando Android'}`,
     `* manager: ${managerDescription(status)}`,
+    `* shizuku: ${status?.shizukuInstalled ? 'instalado; start somente após uid=0' : 'não detectado; integração opcional'}`,
     '* log: salvamento contínuo privado + restauração após reboot',
-    '* port: HZH4 experimental derivado · sem root validado',
+    '* port: HZH4 V8 parcial experimental · sem df_self/KernelSU nesta rota',
   ];
 
   return (
@@ -181,20 +190,20 @@ export function OneClickRootPage() {
       <header className="minimal-header">
         <div>
           <h1>Galaxy Root</h1>
-          <p>S21 FE · root temporário autorizado</p>
+          <p>S21 FE · root parcial temporário autorizado</p>
         </div>
         <a href="https://github.com/juliermeleal55-stack/Galaxy_root_explore-" target="_blank" rel="noreferrer" aria-label="Abrir este projeto no GitHub">
           <Github size={27} />
         </a>
       </header>
 
-      <section className={`minimal-launch ${active ? 'is-active' : ''}`}>
-        <div className="minimal-emblem">{active ? <ShieldCheck size={40} /> : <Zap size={40} />}</div>
+      <section className={`minimal-launch ${anyRoot ? 'is-active' : ''}`}>
+        <div className="minimal-emblem">{anyRoot ? <ShieldCheck size={40} /> : <Zap size={40} />}</div>
         <button type="button" className="minimal-root-button" onClick={() => void launch()} disabled={disabled}>
-          {running ? <Loader2 size={22} className="spin" /> : active ? <ShieldCheck size={22} /> : <Zap size={22} />}
+          {running ? <Loader2 size={22} className="spin" /> : anyRoot ? <ShieldCheck size={22} /> : <Zap size={22} />}
           <span>{buttonLabel}</span>
         </button>
-        <p className="minimal-consent">O botão executa somente após preflight nativo. Ao iniciar, você aceita os riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
+        <p className="minimal-consent">A V8 tenta somente o daemon uid=0 parcial, sem prometer KernelSU. Ao iniciar, você aceita os riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
       </section>
 
       <section className="minimal-console" aria-label="Informações e log do root" aria-live="polite">
@@ -211,6 +220,7 @@ export function OneClickRootPage() {
         )}
         {restoredLog && <div>* log da tentativa anterior restaurado do armazenamento privado.</div>}
         {active && <div>*** ROOT + KERNELSU ATIVOS ATÉ O REBOOT ***</div>}
+        {partial && !active && <div>*** ROOT PARCIAL UID=0 ATIVO · SEM KERNELSU · ATÉ O REBOOT ***</div>}
         {error && <div className="minimal-error">ERRO: {error}</div>}
         {logs.map((line, index) => <div key={`${index}-${line.slice(0, 20)}`}>{line}</div>)}
         {!logs.length && !error && <div className="minimal-log-hint"><TerminalSquare size={16} /> O output nativo aparecerá aqui.</div>}
