@@ -162,15 +162,13 @@ public final class AttemptJournal {
             if (boot.isEmpty()) return;
             Snapshot snapshot = new Snapshot(boot, state, phase, System.currentTimeMillis());
             File destination = journalFile(context);
-            File temporary = new File(destination.getPath() + ".tmp");
-            output = new FileOutputStream(temporary, false);
+            // Keep one inode: rename() requires a directory fsync to survive
+            // a kernel panic and previously left an older phase visible.
+            output = new FileOutputStream(destination, false);
             output.write(snapshot.serialize().getBytes(StandardCharsets.UTF_8));
             output.getFD().sync();
             output.close();
             output = null;
-            if (!temporary.renameTo(destination)) {
-                temporary.delete();
-            }
         } catch (Exception ignored) {
             // Diagnostics must never change the outcome of the native chain.
         } finally {

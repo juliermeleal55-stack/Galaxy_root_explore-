@@ -47,6 +47,8 @@ A transformação é deliberadamente limitada:
 
 O bootstrap possui somente cinco imports indefinidos (`__stack_chk_fail`, `__stack_chk_guard`, `param_ops_charp`, `printk` e `sprint_symbol`) e procura `kallsyms_lookup_name` em runtime. Isso torna a tentativa tecnicamente plausível, não comprovada.
 
+A leitura do pacote público HZH4 exato recuperou um boot header v3, o `zImage` de 29.473.280 bytes e um ELF com 131.910 símbolos, no release `5.4.242-32179049-abG990EXXSOHZH4`. Os **5/5 imports do bootstrap e 139/139 imports do KernelSU** foram encontrados, sem `MISSING`. O inventário textual está em [HZH4_KERNEL_INVENTORY.md](HZH4_KERNEL_INVENTORY.md). Presença de símbolo não comprova assinatura/ABI, endereço em runtime ou comportamento de CFI/DEFEX/RKP.
+
 O seletor nativo exige **Android 16 + kernel 5.4** e não faz fallback para outra versão do Android. O Java mantém o alvo HZH4 completo e rejeita GYI3, outros kernels, r9q e demais modelos.
 
 ### Alvo vendor confirmado na imagem HZH4
@@ -59,22 +61,37 @@ Um tamanho não zero divergente é rejeitado no Java. Quando o `stat` do app é 
 
 ## Limites que continuam abertos
 
-Mudar `vermagic` **não prova compatibilidade**. A inspeção dos artefatos e a primeira tentativa física ainda não estabeleceram:
+Mudar `vermagic` **não prova compatibilidade**. A presença dos imports no kernel exato reduz a incerteza de resolução, mas a inspeção e a tentativa física ainda não estabeleceram:
 
-- disponibilidade e ABI de todos os símbolos importados, especialmente os numerosos imports do KernelSU;
+- ABI e layouts dos símbolos importados, apesar de todos estarem presentes no inventário;
 - layouts de estruturas, CFI/PAC, RKP, DEFEX e comportamento SELinux do HZH4;
 - confiabilidade do DirtyFrag e adequação integral do alvo vendor nesta build;
 - se o daemon uid=0, o carregamento do `kko`, mounts e serviços completarão sem panic/reboot.
 
 O app, portanto, identifica o resultado como **experimental derivado, com tentativa física e reboot, mas sem root validado**. Uma falha de `insmod`, símbolo ausente ou reboot é um resultado possível; nenhum sucesso é presumido.
 
-## Reboot físico e captura da fase
+## Evidência recuperada do reboot
 
-O teste físico da 0.3.3 avançou além da antiga falha de seleção vendor, mas o usuário relatou desligamento/reinício na parte final. Sem o log preservado não é possível distinguir o primeiro `insmod`/`df_self`, o `insmod` do KernelSU, mounts, serviços ou cleanup. Nenhuma dessas causas é presumida.
+A 0.3.3 avançou além da antiga falha de seleção vendor, mas terminou em reboot sem log persistente. A 0.3.4 adicionou `hzh4-attempt.log`, no armazenamento privado direct-boot do app, com anexação contínua, flush, sincronização periódica e `fsync` nos checkpoints. O diário tem limite de 2 MiB, não contém comandos de execução e não faz rede. A restauração após reboot funcionou no aparelho.
 
-A 0.3.4 mantém a mesma caixa de log e passa a anexar cada mensagem em `hzh4-attempt.log`, no armazenamento privado direct-boot do app, com flush contínuo, sincronização periódica e `fsync` nos checkpoints. Um snapshot separado guarda somente boot ID, estado, fase e timestamp. Na reabertura após outro boot, o app restaura o log e mostra a última fase. O diário tem limite de 2 MiB, não contém comandos de execução e não faz rede.
+O log físico recuperado mostrou:
 
-Essa instrumentação não altera os módulos nem comprova uma correção do panic. O próximo ajuste deve ser baseado no checkpoint e nas últimas linhas recuperadas.
+- patches do `df_self` no FLAC: **0/653 blocos ruins**;
+- shellcode `libc++`: **0/83 blocos ruins** e trampoline: **0/1 bloco ruim**;
+- último marcador do log completo: `native_stray_check`;
+- nenhum `stray meter`, `triggering`, marcador `/dev/df*`, daemon, `id`, KernelSU ou cleanup posterior.
+
+Portanto, a tentativa não chegou ao `insmod` do KernelSU. O snapshot de fase da 0.3.4 ficou atrás do log em `vendor_target_selected`, coerente com a substituição por `rename` sem durabilidade garantida no reboot; o log completo é a evidência mais recente.
+
+Havia também uma janela no controlador: o tráfego de propriedades começava antes de `nativeRunAll`. Depois que o hook do `libc++` é armado, esse tráfego pode acionar o carregamento antes do `insmod` explícito. Isso é uma possibilidade sustentada pelo código, não uma causa comprovada. Instabilidade de page-cache/stray write ou outra falha nativa dentro da espera continuam possíveis.
+
+A 0.3.5 faz três alterações delimitadas:
+
+1. `TriggerGate` aceita somente o checkpoint exato `native_df_self_insmod` e libera o tráfego uma única vez; fases parecidas são rejeitadas por testes JVM.
+2. O nativo grava a contagem stray antes da espera, emite `native_settle_hook` e consulta seis marcadores a cada 10 ms durante os 500 ms, para distinguir carregamento antecipado de ausência de módulo.
+3. O snapshot de fase é regravado no mesmo inode com `fsync`, sem trocar o mecanismo já validado do log completo.
+
+Nenhum offset, import, layout, módulo ou guarda de firmware foi alterado por suposição. Essas mudanças não comprovam que o panic foi eliminado; a próxima tentativa física continua obrigatória.
 
 ## Validação física necessária
 

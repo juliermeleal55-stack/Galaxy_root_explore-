@@ -1,4 +1,4 @@
-# Arquitetura — v0.3.4
+# Arquitetura — v0.3.5
 
 ## Objetivo
 
@@ -32,6 +32,7 @@ O app web não executa diagnóstico nem root: o botão é informativo e desabili
 | `RootEnginePlugin.java` | lifecycle, controller, foreground e ponte Capacitor |
 | `RootTarget.java` | modelo/kernel/Android/ABI/gerenciador nativos |
 | `ExploitRunner.java` | cadeia S21 adaptada, polls, checkpoints e janela de patches |
+| `TriggerGate.java` | liberação única do tráfego somente no checkpoint nativo exato |
 | `AttemptJournal.java` | log contínuo e última fase em armazenamento privado, sem telemetria |
 | `RootSession.java` | estado compartilhado de foreground com `MainActivity` |
 | `third_party/dfroot-s21` | fonte e artefatos upstream em commit fixado |
@@ -72,9 +73,9 @@ O executor não baixa payloads. A única rede normal da web é o serviço de des
 
 ## Validação e limites
 
-- CI: engine verifier, 29 testes TypeScript, 6 Python, 15 JVM, build web e APK debug.
+- CI: engine verifier, 29 testes TypeScript, 6 Python, 18 JVM, build web e APK debug.
 - Assinatura: debug enquanto não houver identidade release protegida.
-- Evidência física atual: a 0.3.3 avançou na cadeia, mas o aparelho reiniciou e a fase exata se perdeu; a 0.3.4 passa a preservá-la.
-- Ainda não validado: root HZH4 completo, causa do reboot ou recuperação segura em todas as fases.
+- Evidência física atual: a 0.3.4 recuperou o log até `native_stray_check`; não houve daemon nem KernelSU. A 0.3.5 controla o disparo e mantém o snapshot no mesmo inode.
+- Ainda não validado: root HZH4 completo, eliminação do reboot ou recuperação segura em todas as fases.
 
 “Compila” e “o vermagic corresponde” não equivalem a “root validado no aparelho”.

@@ -2,7 +2,7 @@
 
 ## Escopo
 
-A versão 0.3.4 contém um executor de root experimental para um alvo exato e diário persistente de falhas. Problemas prioritários incluem:
+A versão 0.3.5 contém um executor de root experimental para um alvo exato, diário persistente de falhas e disparo nativo controlado por checkpoint. Problemas prioritários incluem:
 
 - correspondência incorreta entre aparelhos, kernels ou firmwares;
 - bypass do preflight nativo, consentimento ou guard de foreground;

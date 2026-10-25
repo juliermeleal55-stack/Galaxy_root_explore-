@@ -2,7 +2,7 @@
 
 App Android de **um clique para tentar root temporário autorizado**, com uma única tela, dados do aparelho, log nativo e links dos projetos. Sem dock, Boot Lab, diagnóstico ou páginas internas na interface 0.3.
 
-> **Estado HZH4:** v0.3 contém um port **experimental derivado**, ainda sem root físico validado. Ele permite uma tentativa real no alvo exato; não é uma promessa de root nem de segurança. A 0.3.3 corrigiu a seleção do alvo vendor, mas o aparelho reiniciou na etapa final em teste físico. A 0.3.4 preserva o log completo e a última fase após o reboot para identificar a causa; não declara que o reinício foi corrigido.
+> **Estado HZH4:** v0.3 contém um port **experimental derivado**, ainda sem root físico validado. Ele permite uma tentativa real no alvo exato; não é uma promessa de root nem de segurança. O log recuperado da 0.3.4 terminou em `native_stray_check`, antes do daemon e do KernelSU. A 0.3.5 controla o tráfego que pode disparar o hook antecipadamente e registra o carregamento durante a espera; ainda não declara que o reinício foi corrigido.
 
 ## Uso
 
@@ -38,9 +38,10 @@ O port reutiliza a cadeia `kurtulusakyuz/dfroot-s21` no commit `5770730529430497
 - o bootstrap mantém a resolução de símbolos em runtime;
 - o seletor nativo exige Android 16/5.4 e rejeita fallback de outra versão do Android;
 - o alvo FLAC de 106.120 bytes é conferido contra o inventário da imagem HZH4 exata e por leitura nativa via `crash_dump`;
-- hashes e reprodução da derivação são obrigatórios na CI.
+- hashes e reprodução da derivação são obrigatórios na CI;
+- o kernel HZH4 exato foi lido em modo somente pesquisa: 5/5 imports do bootstrap e 139/139 do KernelSU estão presentes no inventário recuperado.
 
-**Vermagic não comprova ABI, layouts, CFI, DEFEX, RKP ou SELinux.** O KernelSU tem muitos imports adicionais e pode falhar mesmo se o bootstrap carregar. Consulte [docs/HZH4_RESEARCH.md](docs/HZH4_RESEARCH.md).
+**Vermagic e presença de símbolos não comprovam ABI, layouts, CFI, DEFEX, RKP ou SELinux.** O módulo ainda pode falhar ou causar panic mesmo sem imports ausentes. Consulte [docs/HZH4_RESEARCH.md](docs/HZH4_RESEARCH.md) e o [inventário textual](docs/HZH4_KERNEL_INVENTORY.md).
 
 ## Riscos e recuperação
 

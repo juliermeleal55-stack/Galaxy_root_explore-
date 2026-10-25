@@ -95,9 +95,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: v0.3.4-alpha.1
-      RELEASE_TITLE: 'Galaxy Root Explore v0.3.4 Alpha 1 — HZH4 Persistent Crash Log'
-      APK_NAME: Galaxy-Root-Explore-0.3.4-alpha.1-debug.apk
+      RELEASE_TAG: v0.3.5-alpha.1
+      RELEASE_TITLE: 'Galaxy Root Explore v0.3.5 Alpha 1 — HZH4 Controlled Trigger'
+      APK_NAME: Galaxy-Root-Explore-0.3.5-alpha.1-debug.apk
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -128,11 +128,14 @@ jobs:
           - `arm64-v8a`;
           - KernelSU Manager `me.weishu.kernelsu`, versionCode `32601`, disponível em https://github.com/kurtulusakyuz/dfroot-s21/releases/tag/o1s-HZC2-v3 .
 
-          **HZH4 é um experimento derivado, sem root físico validado.** A 0.3.3 terminou em reboot em teste no aparelho; esta versão captura a fase, não declara corrigir o panic. GYI3, outros kernels e outros modelos são bloqueados. Não force o perfil nem use este APK no Snapdragon/r9q.
+          **HZH4 é um experimento derivado, sem root físico validado.** O log recuperado da 0.3.4 terminou em `native_stray_check`, antes do daemon e do KernelSU. Esta versão controla uma possível ativação antecipada do hook e melhora a evidência dessa janela; não declara que o panic foi corrigido. GYI3, outros kernels e outros modelos são bloqueados. Não force o perfil nem use este APK no Snapdragon/r9q.
 
           ### Novidades
 
-          - caixa de log com gravação contínua em armazenamento privado e restauração automática depois do reboot;
+          - tráfego de propriedades bloqueado até o checkpoint nativo exato `native_df_self_insmod`, com liberação única e testes contra fases parecidas;
+          - contagem stray registrada antes da espera e poll de seis marcadores `/dev/df*` durante a janela de 500 ms;
+          - snapshot da última fase regravado no mesmo inode com `fsync`, evitando o atraso observado na 0.3.4;
+          - caixa de log com gravação contínua e restauração automática depois do reboot, validada fisicamente na 0.3.4;
           - checkpoints persistentes para `crash_dump`, `df_self`, primeiro `insmod`, daemon, `insmod` do KernelSU, mounts, serviços e cleanup;
           - aviso com a última fase interrompida, sem IMEI, serial, telemetria ou execução em background;
           - correção do alvo vendor da 0.3.3 mantida: `libstagefright_flacdec.so`, 106.120 bytes, com probe e readback obrigatório;
@@ -141,16 +144,17 @@ jobs:
           - correção do registro dos plugins antes de `super.onCreate`, mantida da 0.3.1;
           - port HZH4 derivado do DFRoot S21, com daemon root e KernelSU;
           - derivação reproduzível vermagic-only, hashes fixos e `__versions` vazio verificado;
+          - inventário do kernel HZH4 exato: 5/5 imports do bootstrap e 139/139 do KernelSU presentes, sem declarar compatibilidade de ABI;
           - seleção nativa Android 16/5.4 sem fallback e alvo vendor validado por inventário/readback;
           - consentimento pelo clique, execução somente em foreground e uma tentativa por boot;
           - preflight fail-closed no plugin nativo;
           - confirmação por daemon, `id`, `/proc/modules`, montagens e serviços;
           - uma única tela, sem dock ou páginas internas, com botão de root e log real;
-          - 29 testes TypeScript, 6 testes Python, 15 testes JVM e verificação de hashes/engine.
+          - 29 testes TypeScript, 6 testes Python, 18 testes JVM e verificação de hashes/engine.
 
           ### Evidência e limites
 
-          O port HZH4 muda somente o `vermagic` dos módulos e reutiliza o resolver em runtime. Isso **não comprova** imports, ABI, layouts, CFI, DEFEX, RKP ou SELinux. Nenhum root HZH4 foi validado fisicamente; panic, reboot ou falha de módulo são resultados possíveis.
+          O port HZH4 muda somente o `vermagic` dos módulos e reutiliza o resolver em runtime. Todos os imports listados estão presentes no kernel exato, mas isso **não comprova** ABI, layouts, CFI, DEFEX, RKP ou SELinux. Nenhum root HZH4 foi validado fisicamente; panic, reboot ou falha de módulo são resultados possíveis.
 
           Não grava `boot`, `AP` ou `vbmeta` e não desbloqueia o bootloader. O root é temporário e sai no reboot, mas arquivos de suporte em `/data/adb` podem permanecer; portanto, não é uma cadeia somente em RAM. SELinux pode ficar permissivo até o reboot.
 

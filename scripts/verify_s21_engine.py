@@ -93,6 +93,7 @@ def main() -> None:
         fail("native same-kernel Android fallback guard is missing")
     for required in ("kHzH4KoTargetBytes = 106120", "read_vendor_content(kHzH4KoTargetBytes - 16",
                      "patch #2 verification failed", "verified = 1",
+                     "@phase native_settle_hook", "early marker: hook fired",
                      "@phase native_df_self_insmod", "@phase native_cleanup"):
         if required not in native:
             fail(f"native HZH4 vendor/readback guard is missing: {required}")
@@ -106,6 +107,14 @@ def main() -> None:
         fail("inventory-backed vendor target selection is missing")
     if '"java_kernelsu_insmod"' not in runner or '"java_kernelsu_mounts"' not in runner:
         fail("KernelSU persistent phase checkpoints are missing")
+    if ("nativeRunAll(gatedReporter" not in runner or "triggerGate.shouldStart" not in runner
+            or runner.count("traffic.start()") != 1):
+        fail("native checkpoint must be the only property-traffic gate")
+    if native.index('REPORTLN("* triggering...")') > native.index('REPORTLN("@phase native_df_self_insmod")'):
+        fail("trigger log must be durable before the checkpoint releases property traffic")
+    trigger_gate = (ROOT / "android/app/src/main/java/df/root/TriggerGate.java").read_text(encoding="utf-8")
+    if '"@phase native_df_self_insmod"' not in trigger_gate or "consumed = true" not in trigger_gate:
+        fail("one-shot exact native trigger gate is missing")
     vendor_target = (ROOT / "android/app/src/main/java/df/root/VendorTarget.java").read_text(encoding="utf-8")
     for required in ("/vendor/lib64/libstagefright_flacdec.so", "106_120L", "10_448L"):
         if required not in vendor_target:

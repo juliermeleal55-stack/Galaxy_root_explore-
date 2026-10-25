@@ -11,11 +11,11 @@
 
 **Não equivalentes:** SM-G990B/SM-G990B2 (`r9q`, Snapdragon), SM-G990U/U1/W, SM-G991B/o1s e qualquer outro Galaxy. Mesma versão base de kernel não autoriza reutilização de perfil.
 
-## Matriz em 24/10/2026
+## Matriz em 25/10/2026
 
 | Firmware | Kernel | Android | Estado no app | Evidência |
 | --- | --- | --- | --- | --- |
-| `G990EXXSOHZH4` | `5.4.242-32179049-abG990EXXSOHZH4` | 16 | **Tentativa experimental integrada** | Tentativa 0.3.3 terminou em reboot; causa sob investigação |
+| `G990EXXSOHZH4` | `5.4.242-32179049-abG990EXXSOHZH4` | 16 | **Tentativa experimental integrada** | Log 0.3.4 terminou em `native_stray_check`; 0.3.5 controla o disparo, ainda sem root validado |
 | `G990EXXSIGYI3` | `5.4.242-30976065-abG990EXXSIGYI3` | 15 | **Bloqueado nesta versão** | Relato comunitário histórico, mas não é o alvo do binário HZH4 |
 | Outros | Outros | Outros | **Bloqueado** | Sem alvo exato |
 
@@ -33,7 +33,7 @@ HZH4 foi confirmado no aparelho do usuário em 24/10/2026. O app agora contém u
 
 - [x] modelo, codinome, SoC e ABI informados;
 - [x] Android/SDK, patch, firmware e `uname -r` confirmados pela captura;
-- [ ] log completo de uma tentativa HZH4;
+- [x] log contínuo recuperado até o reboot da 0.3.4;
 - [ ] resultado de `id`, daemon e `/proc/modules`;
 - [ ] estado SELinux, mounts e serviços;
 - [ ] comportamento após reboot e arquivos de suporte remanescentes.

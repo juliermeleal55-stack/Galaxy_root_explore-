@@ -26,6 +26,7 @@ const PHASE_LABELS: Record<string, string> = {
   native_df_self_verified: 'verificação do df_self',
   native_patch_libcxx: 'patch do libc++',
   native_stray_check: 'verificação de blocos divergentes',
+  native_settle_hook: 'estabilização do hook / disparo antecipado',
   native_df_self_insmod: 'primeiro insmod / df_self',
   native_df_self_loaded: 'df_self carregado; aguardando daemon',
   native_daemon_ready: 'daemon root iniciado',
@@ -157,7 +158,7 @@ export function OneClickRootPage() {
   const disabled = !isNative || active || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.4',
+    '* app version: 0.3.5',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
