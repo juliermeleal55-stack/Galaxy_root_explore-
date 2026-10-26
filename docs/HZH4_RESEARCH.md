@@ -117,13 +117,19 @@ Falha de `execve` grava o retorno negativo em `dfws` antes de `dfE1`. Como o `su
 
 Essa mudança ainda é hipótese: `vfork`, execução de binário dinâmico em armazenamento privado, SELinux e dynamic linker não foram validados no HZH4. O cancelamento nativo agora consulta `g_window_close` antes de patch/arm/disparo e durante os polls, mas ainda não termina um `sud` externo depois que ele nasce. Não há declaração de panic corrigido, root obtido, ocultação ou background validado.
 
+A captura física fornecida para a 0.3.9 termina em `native_sud_exec_trigger`, sem `native_hook_fired`, `dfP0` (ainda inexistente nessa versão), `dfX0`, `dfE1` ou `dfm0`. Não há root demonstrado. A imagem sozinha não informa se houve reboot nem diferencia hook não executado de marcador não capturado; portanto não prova que `vfork` tenha sido alcançado ou seja o culpado.
+
+A 0.3.10 volta deliberadamente ao full clone da 0.3.8, que havia alcançado `dfH`, e mantém somente a saída por `execve` do `sud`. Assim, a V10 não repete a mudança dupla clone+servidor da V9. O payload ganha `dfP0` antes do gate uid/tid/mutex e `dfC1` quando todas as tentativas de clone falham. O frame de `ctid` é restaurado nesse erro. Nenhum offset, módulo ou guarda de firmware é alterado.
+
+Shizuku e KernelSU deixam a rota ativa por decisão do usuário; o foco passa a ser somente a identidade uid=0. A conclusão ainda exige `/dev/.sud`, o comando `id`, `id -u = 0` e `dfROOTED`. Não há afirmação de que o fallback elimine reboot ou produza root.
+
 ## Validação física necessária
 
-1. Backup e recuperação disponíveis; instalar somente o APK V9 cuja CI passou. KernelSU Manager não é exigido; Shizuku é opcional.
+1. Backup e recuperação disponíveis; instalar somente o APK V10 cuja CI passou. Shizuku e KernelSU Manager não são necessários.
 2. Conferir o preflight HZH4, manter o app aberto e fazer uma única tentativa de root parcial.
-3. Preservar o log completo, incluindo seleção do KO, alvo vendor, tamanho do shellcode, `native_sud_exec_trigger`, `dfH`, `dfX0`, `dfE1`/`dfws`, `dfm0`, `dfBT`/`dfLI`, socket, `id` e `dfROOTED`.
-4. Se houver Shizuku, preservar a saída e o marcador de conclusão do `start.sh`; `dfws=none` é esperado no standalone e não representa status de shell. Verificar o serviço no próprio app Shizuku.
-5. Registrar qualquer reinicialização sem repetir a cadeia no mesmo boot. Sem `dfX0`, investigar clone/entrada do filho; com `dfE1`, usar o `errno`; com `dfX0` e sem `dfm0`, investigar exec/dynamic linker/SELinux; com `dfm0` e sem socket, usar `dfBT`/`dfLI` e investigar `bind`/`listen`/credenciais.
-6. Após reboot, confirmar que o daemon saiu e verificar arquivos remanescentes. A V9 não implanta KernelSU em `/data/adb`; os logs privados permanecem intencionalmente.
+3. Preservar o log completo, incluindo `native_fullclone_exec_trigger`, `dfP0`, `dfH`, `dfC1`, `dfX0`, `dfE1`/`dfws`, `dfm0`, `dfBT`/`dfLI`, socket, `id` e `dfROOTED`.
+4. Registrar o resultado físico exato: reboot, app fechado/travado, tentativa parada ou erro sem reboot. Se reiniciar, reabrir somente para capturar o log, sem nova tentativa.
+5. Sem `dfP0`, investigar entrada/trampolim ou perda do marcador; com `dfP0` e sem `dfH`, investigar gate uid/tid/mutex; com `dfC1`, investigar o clone; com `dfE1`, usar o `errno`; com `dfX0` e sem `dfm0`, investigar exec/dynamic linker/SELinux.
+6. Após reboot, confirmar que o daemon saiu e verificar arquivos remanescentes. A V10 não executa Shizuku nem implanta KernelSU em `/data/adb`; os logs privados permanecem intencionalmente.
 
-Até essa evidência existir, o projeto não afirma que HZH4 foi rooteado, que o Shizuku foi iniciado nem que o port é seguro.
+Até essa evidência existir, o projeto não afirma que HZH4 foi rooteado, que qualquer integração foi iniciada nem que o port é seguro.

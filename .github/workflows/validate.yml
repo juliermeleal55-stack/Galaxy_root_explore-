@@ -111,9 +111,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: v0.3.9-alpha.1
-      RELEASE_TITLE: 'Galaxy Root Explore v0.3.9 Alpha 1 — HZH4 vfork/exec sud + Shizuku'
-      APK_NAME: Galaxy-Root-Explore-0.3.9-alpha.1-debug.apk
+      RELEASE_TAG: v0.3.10-alpha.1
+      RELEASE_TITLE: 'Galaxy Root Explore v0.3.10 Alpha 1 — HZH4 Root-Only Full Clone + Exec'
+      APK_NAME: Galaxy-Root-Explore-0.3.10-alpha.1-debug.apk
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -130,9 +130,9 @@ jobs:
         run: |
           set -euo pipefail
           cat > notes.md <<'EOF'
-          ## S21 FE Partial Root — pré-lançamento experimental V9
+          ## S21 FE Partial Root — pré-lançamento experimental V10
 
-          Tentativa de **root parcial temporário uid=0** para o **Samsung Galaxy S21 FE 5G Exynos**, com uma ação explícita, log contínuo e integração opcional com Shizuku. Esta rota não carrega KernelSU.
+          Tentativa de **root parcial temporário uid=0**, agora **sem Shizuku e sem KernelSU**, para o **Samsung Galaxy S21 FE 5G Exynos**. Uma ação explícita, log contínuo e nenhuma etapa de integração depois do root.
 
           > **Risco:** este APK executa uma cadeia real de exploração de kernel. Pode causar panic, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita.
 
@@ -143,44 +143,38 @@ jobs:
           - kernel **`5.4.242-32179049-abG990EXXSOHZH4`**;
           - `arm64-v8a`.
 
-          KernelSU Manager não é exigido. Shizuku (`moe.shizuku.privileged.api`) é opcional e não acompanha o APK; projeto oficial: https://github.com/RikkaApps/Shizuku .
+          **HZH4 continua sem root físico validado.** A V8 chegou a `native_hook_fired` e reiniciou sem `dfm0`. A captura fornecida da V9 termina em `native_sud_exec_trigger`, sem `dfH`, `dfX0`, `dfE1` ou `dfm0`; ela não demonstra root e não informa, sozinha, o resultado físico posterior. Não se afirma que `vfork` foi alcançado ou causou a falha. GYI3, outros kernels e outros modelos permanecem bloqueados.
 
-          **HZH4 continua sem root físico validado.** A V8 chegou a `native_partial_trigger`/`native_hook_fired` e o aparelho reiniciou sem `dfm0` ou `dfROOTED`. Portanto, remover o grandchild/`df_self` não corrigiu a falha. A V9 é uma nova hipótese controlada para o intervalo comum entre hook, clone, worker e servidor; ainda não foi testada no aparelho. GYI3, outros kernels e outros modelos são bloqueados.
+          ### Novidades da V10
 
-          ### Novidades da V9
-
-          - um único `clone(CLONE_VM|CLONE_VFORK|SIGCHLD)` substitui o clone completo; o pai de `init` retorna quando o filho faz `execve`/`exit`;
-          - o filho cria `dfX0` e executa imediatamente o `sud` standalone já empacotado; o servidor inline, grandchild, `insmod` do `df_self` e KernelSU ficam fora da rota;
-          - o Java fornece o caminho absoluto real do `sud` staged; o nativo valida tamanho/`X_OK` e reutiliza o buffer de 64 bytes somente depois de `patch_ko`;
-          - o estágio permanece com exatamente **1328 bytes**, imposto por `.org 1284`/`.org 1328`, que fazem o assembler falhar se o código exceder esses limites; a instrução restaurada e o salto final permanecem adjacentes;
-          - se `execve` retornar, o `errno` negativo é gravado em `dfws` antes do marcador `dfE1`;
-          - `dfm0` vem do `sud` antes do `bind`: o Java espera `/dev/.sud` e não trata esse marcador como root;
-          - o probe vazio da V8 foi substituído por um comando exato de 81 bytes que preserva a saída de `id`, testa `id -u = 0`, cria `dfROOTED` somente com uid=0 e marca `dfD` ao concluir;
-          - **ROOT PARCIAL ATIVO** exige socket, comando concluído e `dfROOTED`; fases, `dfX0` ou `dfm0` isolados não bastam;
-          - detecção real do pacote Shizuku no Android 16 e tentativa do `start.sh` oficial somente após a identidade; instalação ou retorno do script não comprovam serviço ativo;
-          - `g_window_close` agora aborta o nativo antes de patch/arm/disparo e durante os polls, em vez de permitir que o Java aborte enquanto o nativo continua;
-          - interface mínima, ação única, links, `By:Julier`, log privado contínuo e fase restaurável após reboot permanecem;
-          - guards anteriores mantidos: alvo vendor FLAC de 106.120 bytes, readback, hook desarmado durante a espera, stray/pre-arm checks e cleanup;
-          - verificador rejeita clone completo, servidor inline, caminho hardcoded, uso do probe antigo na rota ativa e espera por `dfr0`; suites web/Python/JVM e build Android são executados na CI.
+          - fallback controlado para o **full clone** da V8 com `CLONE_CHILD_SETTID|CLONE_CHILD_CLEARTID|SIGCHLD`, mantendo a saída por `execve` do `sud` em vez do servidor inline;
+          - nenhuma alteração de offsets, módulos, `df_self` ou guards do firmware; grandchild, Shizuku e KernelSU ficam fora da rota ativa;
+          - novo `dfP0` na entrada do payload, **antes** do gate uid/tid e do mutex, para separar entrada de `dfH`;
+          - novo `dfC1` quando todas as tentativas de clone falham; o frame temporário de `ctid` é restaurado antes do retorno;
+          - `dfX0` antes do `execve`; em erro, `dfws` recebe o retorno negativo antes de `dfE1`;
+          - caminho real do `sud` staged e buffer de 64 bytes somente depois de `patch_ko`; `.org 1284`/`.org 1328` mantêm o estágio em **1328 bytes**;
+          - `dfm0` continua sendo apenas marcador de processo antes do `bind`; o Java espera `/dev/.sud` e reconhece `dfBT`/`dfLI`;
+          - **ROOT PARCIAL ATIVO** somente depois do comando `id` concluído, `id -u = 0` e `dfROOTED`;
+          - nenhuma chamada a `start.sh`, `loadKsu`, KernelSU Manager ou serviço depois da identidade;
+          - interface mínima root-only, ação única, links centrais, `By:Julier`, log privado contínuo e fase restaurável;
+          - verificador exige full clone + exec e `dfP0`/`dfC1`, rejeita vfork, servidor inline, Shizuku na cadeia e espera por `dfr0`.
 
           ### Evidência e limites
 
-          `vfork` + `execve` e a execução de um binário dinâmico em armazenamento privado sob o contexto resultante/SELinux são hipóteses não validadas em HZH4. `dfX0` sem `dfm0` pode indicar falha no dynamic linker ou morte do processo; `dfE1` deve vir acompanhado do `errno` em `dfws`. Nenhum desses resultados deve ser interpretado como root.
+          A V10 não pressupõe que full clone, vfork ou o servidor tenham causado as falhas anteriores. Execução de binário dinâmico em armazenamento privado, SELinux e dynamic linker continuam não validados. Nenhum marcador isolado é root. Depois que o `sud` externo nasce, `nativeCloseWindow` ainda não o encerra com privilégio; foreground continua obrigatório e background não é suporte validado.
 
-          Depois que o `sud` externo nasce, `nativeCloseWindow` ainda não o encerra com privilégio. Sair do app não é workaround, cancelamento completo nem suporte a background validado. Não há promessa de ocultação, Knox, Play Integrity ou recuperação automática.
-
-          Não grava `boot`, `AP` ou `vbmeta` e não desbloqueia o bootloader. O root parcial deve sair no reboot. A V9 não implanta KernelSU em `/data/adb`; os logs privados permanecem intencionalmente para diagnóstico.
+          Não grava `boot`, `AP` ou `vbmeta`, não desbloqueia o bootloader e não promete ocultação, Knox, Play Integrity ou recuperação automática. O root parcial deve sair no reboot; logs privados permanecem para diagnóstico.
 
           ### Instalação e uso
 
           1. Confira o SHA-256 em `SHA256SUMS.txt` e instale o APK debug. Pode ser necessário desinstalar uma alpha com outra assinatura.
-          2. Opcional: instale o Shizuku pelo projeto oficial. KernelSU Manager não é necessário para esta tentativa.
-          3. Abra o app, confira o preflight e toque em **Obter root parcial**. O clique registra consentimento e mantém uma única tentativa por boot.
-          4. Mantenha o app em primeiro plano até o resultado. Não repita a cadeia no mesmo boot.
-          5. Se o aparelho reiniciar, apenas abra o app: não toque no botão novamente. Fotografe/copie a caixa restaurada e a linha `REBOOT NA ÚLTIMA TENTATIVA`.
-          6. Preserve `dfX0`, `dfE1`/`dfws`, `dfm0`, `dfBT`/`dfLI`, socket, `id` e `dfROOTED`, conforme o ponto alcançado. Se aplicável, verifique o Shizuku no próprio app, não apenas pelo retorno do script.
+          2. Abra o app, confira o preflight e toque uma única vez em **Obter root parcial**. Shizuku e KernelSU Manager não são necessários.
+          3. Mantenha o app em primeiro plano até o resultado. Não repita a cadeia no mesmo boot.
+          4. Registre o resultado exato: **reboot, app fechado/travado, tentativa parada ou erro sem reboot**.
+          5. Se reiniciar, apenas abra o app e fotografe/copie o log restaurado e `REBOOT NA ÚLTIMA TENTATIVA`; não toque no botão novamente.
+          6. Preserve `dfP0`, `dfH`, `dfC1`, `dfX0`, `dfE1`/`dfws`, `dfm0`, `dfBT`/`dfLI`, `id` e `dfROOTED`, conforme o ponto alcançado.
 
-          Documentação: `README.md`, `docs/ROOT_ENGINE.md` e `docs/devices/SM-G990E.md` no código desta tag. Build produzido pelo GitHub Actions a partir do commit desta release; CI não equivale a validação física.
+          Documentação: `README.md`, `docs/ROOT_ENGINE.md` e `docs/devices/SM-G990E.md`. Build produzido pelo GitHub Actions; CI não equivale a validação física.
           EOF
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" \

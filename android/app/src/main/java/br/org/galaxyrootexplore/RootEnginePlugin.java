@@ -103,7 +103,7 @@ public class RootEnginePlugin extends Plugin {
             call.reject(String.join(" ", evaluation.getReasons()));
             return;
         }
-        if (new File("/dev/df").exists()) {
+        if (isAttemptConsumed()) {
             call.reject("A tentativa deste boot já foi consumida sem uma sessão ativa. Reinicie para limpar o estado antes de tentar novamente.");
             return;
         }
@@ -135,7 +135,7 @@ public class RootEnginePlugin extends Plugin {
             long deadline = System.currentTimeMillis() + 180_000L;
             boolean daemonReady = false;
             while (System.currentTimeMillis() < deadline) {
-                // V9: dfm0 is emitted by the packaged sud before bind. It is
+                // V10: dfm0 is emitted by the packaged sud before bind. It is
                 // only a process marker, never sufficient to declare root.
                 daemonReady = new File("/dev/dfm0").exists();
                 if (daemonReady) break;
@@ -184,9 +184,8 @@ public class RootEnginePlugin extends Plugin {
             if (!RootSession.foreground) {
                 throw new IllegalStateException("Ativação interrompida: a janela precisa permanecer aberta.");
             }
-            startShizuku();
             ExploitRunner.checkpoint(reporter, "java_partial_complete");
-            emitStage("complete", "active", "Root parcial temporário ativo até o reboot; KernelSU não carregado.");
+            emitStage("complete", "active", "Root parcial temporário até o reboot; sem Shizuku ou KernelSU.");
             chainCompleted = true;
         } catch (Throwable error) {
             reporter.report("\nFALHA: " + error.getMessage() + "\n");
@@ -251,7 +250,7 @@ public class RootEnginePlugin extends Plugin {
         result.put("shizukuInstalled", isShizukuInstalled());
         result.put("selinux", selinuxState());
         result.put("running", running);
-        result.put("attemptConsumed", new File("/dev/df").exists());
+        result.put("attemptConsumed", isAttemptConsumed());
         AttemptJournal.Snapshot interrupted = AttemptJournal.interruptedAttempt(getContext());
         if (interrupted != null) {
             result.put("interruptedPhase", interrupted.phase);
@@ -265,6 +264,15 @@ public class RootEnginePlugin extends Plugin {
 
     private boolean isRooted() {
         return new File("/dev/dfROOTED").exists() && new File("/dev/dfm0").exists();
+    }
+
+    private boolean isAttemptConsumed() {
+        String[] markers = {"/dev/dfP0", "/dev/df", "/dev/dfH", "/dev/dfC1",
+                "/dev/dfX0", "/dev/dfE1", "/dev/dfm0", "/dev/dfROOTED"};
+        for (String marker : markers) {
+            if (new File(marker).exists()) return true;
+        }
+        return false;
     }
 
     private boolean isShizukuInstalled() {

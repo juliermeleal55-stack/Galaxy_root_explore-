@@ -1,6 +1,6 @@
 {
   "name": "galaxy-root-explore",
-  "version": "0.3.9",
+  "version": "0.3.10",
   "private": true,
   "type": "module",
   "description": "Tentativa experimental de root temporário autorizado para o Galaxy S21 FE HZH4, com preflight nativo e log real.",

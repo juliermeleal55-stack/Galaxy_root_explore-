@@ -2,19 +2,19 @@
 
 App Android de **um clique para tentar root temporário autorizado**, com uma única tela, dados do aparelho, log nativo e links dos projetos. Sem dock, Boot Lab, diagnóstico ou páginas internas na interface 0.3.
 
-> **Estado HZH4:** v0.3.9 contém um port **experimental de root parcial**, ainda sem root físico validado. Na V8, o aparelho chegou a `native_partial_trigger`/`native_hook_fired` e reiniciou sem `dfm0` ou `dfROOTED`. A V9 ataca o intervalo comum restante: substitui o clone completo e o servidor inline por `CLONE_VM|CLONE_VFORK` seguido imediatamente de `execve` do `sud` empacotado. É uma hipótese controlada de correção, não uma correção comprovada do reboot.
+> **Estado HZH4:** v0.3.10 contém um port **experimental de root parcial**, ainda sem root físico validado. A captura da V9 fornecida pelo usuário termina em `native_sud_exec_trigger`, sem `dfH`, `dfX0`, `dfE1` ou `dfm0`; ela não demonstra root e, isoladamente, não comprova o ponto exato da falha. A V10 recupera o clone completo da V8 e mantém o `execve` do `sud`, além de adicionar marcadores de entrada e de falha do clone. É um fallback controlado, não uma correção comprovada.
 
 ## Uso
 
-No firmware exato, instale o APK, mantenha o app aberto e toque em **Obter root parcial**. O clique confirma a autorização e os riscos exibidos. KernelSU Manager não é exigido nesta rota. Se o Shizuku já estiver instalado, o app tenta seu `start.sh` oficial somente após confirmar uid=0; isso não comprova que o serviço Shizuku iniciou. Não há autoboot nem execução oculta.
+No firmware exato, instale o APK, mantenha o app aberto e toque em **Obter root parcial**. O clique confirma a autorização e os riscos exibidos. A V10 não executa Shizuku nem KernelSU: a cadeia termina somente depois de uma identidade uid=0 real. Não há autoboot nem execução oculta.
 
 A tela contém somente:
 
 - botão principal de root parcial e estado de privilégio explícito;
-- modelo, Android, firmware, kernel, KernelSU e Shizuku detectados;
+- modelo, Android, firmware e kernel;
 - identificação do port HZH4 experimental;
 - output real da cadeia, com restauração após reboot;
-- links externos para DFRoot, DFRoot S21, KernelSU, Root My Galaxy e Shizuku;
+- links externos para DFRoot, DFRoot S21 e Root My Galaxy;
 - marca `By:Julier` ao final.
 
 ## Compatibilidade do executor
@@ -26,7 +26,7 @@ A tela contém somente:
 | Kernel | `5.4.242-32179049-abG990EXXSOHZH4` |
 | Android | 16 / API 36 |
 | ABI | `arm64-v8a` |
-| Integrações | KernelSU não utilizado na V9; Shizuku opcional |
+| Integrações | Somente root; Shizuku e KernelSU inativos na V10 |
 | Evidência | Derivação auditável e tentativa física com reboot; **nenhum root validado** |
 
 GYI3/Android 15, outros kernels, SM-G990B/r9q e demais modelos são bloqueados. Não há fallback aproximado nem opção para forçar o perfil.
@@ -41,11 +41,12 @@ O port reutiliza a cadeia `kurtulusakyuz/dfroot-s21` no commit `5770730529430497
 - o alvo FLAC de 106.120 bytes é conferido contra o inventário da imagem HZH4 exata e por leitura nativa via `crash_dump`;
 - hashes e reprodução da derivação são obrigatórios na CI;
 - o kernel HZH4 exato foi lido em modo somente pesquisa: 5/5 imports do bootstrap e 139/139 do KernelSU estão presentes no inventário recuperado;
-- na V9, um único `clone(CLONE_VM|CLONE_VFORK|SIGCHLD)` suspende o pai de `init` somente até o filho executar `execve` ou `exit`; o filho não retorna sobre a pilha compartilhada;
-- o caminho real do `sud` vem do staging do pacote, é validado como executável e reutiliza o buffer de 64 bytes somente depois de `patch_ko`; não há pacote hardcoded no shellcode;
-- `dfX0` registra a chegada ao `execve`; em falha, `dfws` recebe o `errno` negativo antes de `dfE1`; o estágio continua com exatamente 1328 bytes por `.org 1284`/`.org 1328`, com erro do assembler se o código ultrapassar os limites;
-- `dfm0` do `sud` ocorre antes do `bind`, portanto o controlador espera `/dev/.sud` e executa um comando exato com `id`; somente saída concluída, `id -u = 0` e `dfROOTED` permitem mostrar root parcial;
-- KernelSU e `loadKsu` continuam fora da rota ativa; o Shizuku é tentado somente depois dessa identidade.
+- na V10, o clone completo com `CLONE_CHILD_SETTID|CLONE_CHILD_CLEARTID|SIGCHLD` volta a separar a memória do filho; o servidor inline continua removido e o filho executa o `sud` imediatamente;
+- `dfP0` é criado na entrada do payload, antes do gate uid/tid e do mutex; `dfC1` distingue esgotamento das tentativas de `clone`, com restauração do frame de `ctid` antes do retorno;
+- `dfX0` registra a chegada ao `execve`; em falha, `dfws` recebe o `errno` negativo antes de `dfE1`; `.org 1284`/`.org 1328` continuam impondo 1328 bytes;
+- o caminho real do `sud` vem do staging e reutiliza o buffer de 64 bytes somente depois de `patch_ko`;
+- `dfm0` não prova root: o controlador espera `/dev/.sud` e exige o comando `id`, `id -u = 0` e `dfROOTED`;
+- Shizuku e `loadKsu` não são chamados pela rota ativa.
 
 **Vermagic e presença de símbolos não comprovam ABI, layouts, CFI, DEFEX, RKP ou SELinux.** A rota parcial ainda pode falhar no `clone`, no `execve`/dynamic linker, no socket ou no shell; sem `df_self`, SELinux não é intencionalmente tornado permissivo. Consulte [docs/HZH4_RESEARCH.md](docs/HZH4_RESEARCH.md) e o [inventário textual](docs/HZH4_KERNEL_INVENTORY.md).
 
@@ -55,8 +56,8 @@ A cadeia executa DirtyFrag real e pode causar panic, reboot, encerramento de app
 
 - Não grava `boot`, `AP` ou `vbmeta` e não desbloqueia o bootloader.
 - O daemon e o root parcial devem sair no reboot; os logs privados permanecem por solicitação do usuário.
-- A V9 não executa `df_self` nem implanta KernelSU em `/data/adb`.
-- SELinux pode impedir o `execve`, o dynamic linker, o socket, `id` ou Shizuku; `dfX0` sem `dfm0` não é root.
+- A V10 não executa `df_self`, Shizuku nem implanta KernelSU em `/data/adb`.
+- SELinux pode impedir o `execve`, o dynamic linker, o socket ou `id`; `dfP0`, `dfH` ou `dfX0` sem `dfm0` não são root.
 - O cancelamento nativo bloqueia novos limites perigosos, mas ainda não possui um cancelamento privilegiado do `sud` depois que o `execve` ocorreu; mantenha o app em foreground.
 - Uma tentativa consumida sem sessão ativa exige reboot antes de outra.
 

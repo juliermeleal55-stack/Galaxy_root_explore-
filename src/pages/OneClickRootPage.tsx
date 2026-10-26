@@ -2,22 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { ExternalLink, Github, Loader2, ShieldCheck, TerminalSquare, Zap } from 'lucide-react';
-import { ROOT_MANAGER_URL, RootEngine, SHIZUKU_URL, type RootStatus } from '../plugins/rootEngine';
+import { RootEngine, type RootStatus } from '../plugins/rootEngine';
 
 const PROJECTS = [
   { label: 'DFRoot', url: 'https://github.com/diabl0w/DFRoot' },
   { label: 'DFRoot S21', url: 'https://github.com/kurtulusakyuz/dfroot-s21' },
-  { label: 'KernelSU 32601', url: ROOT_MANAGER_URL },
   { label: 'Root My Galaxy', url: 'https://github.com/BuSung-dev/Root-My-Galaxy' },
-  { label: 'Shizuku', url: SHIZUKU_URL },
 ];
-
-function managerDescription(status: RootStatus | null): string {
-  if (!status) return 'aguardando Android';
-  if (status.managerInstalled) return 'KernelSU 32601 detectado · não usado nesta rota';
-  if (status.managerDetected) return `KernelSU ${status.managerVersion} detectado · não usado nesta rota`;
-  return 'KernelSU não detectado · opcional na rota parcial';
-}
 
 const PHASE_LABELS: Record<string, string> = {
   java_preflight: 'preflight',
@@ -33,7 +24,10 @@ const PHASE_LABELS: Record<string, string> = {
   native_settle_pages: 'estabilização da page-cache; hook desarmado',
   native_arm_hook: 'ativação do trampolim libc++',
   native_hook_armed: 'hook ativo; preparando disparo',
-  native_sud_exec_trigger: 'disparo vfork + exec do sud',
+  native_fullclone_exec_trigger: 'disparo full clone + exec do sud',
+  native_payload_entered: 'payload alcançado antes do gate uid/tid',
+  native_clone_failed: 'clone completo falhou após as tentativas',
+  native_sud_exec_trigger: 'disparo vfork + exec do sud (V9)',
   native_sud_exec: 'filho chegou ao execve do sud',
   native_sud_exec_failed: 'execve do sud falhou; consultar dfws',
   native_sud_started: 'processo sud iniciado; socket e id pendentes',
@@ -182,15 +176,13 @@ export function OneClickRootPage() {
   const disabled = !isNative || anyRoot || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.9',
+    '* app version: 0.3.10',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
     `* kernel version: ${status?.kernelRelease || 'aguardando Android'}`,
-    `* manager: ${managerDescription(status)}`,
-    `* shizuku: ${status?.shizukuInstalled ? 'instalado; start somente após uid=0' : 'não detectado; integração opcional'}`,
     '* log: salvamento contínuo privado + restauração após reboot',
-    '* port: HZH4 V9 vfork+exec sud · sem df_self/KernelSU',
+    '* port: HZH4 V10 full-clone+exec sud · somente root',
   ];
 
   return (
@@ -211,7 +203,7 @@ export function OneClickRootPage() {
           {running ? <Loader2 size={22} className="spin" /> : anyRoot ? <ShieldCheck size={22} /> : <Zap size={22} />}
           <span>{buttonLabel}</span>
         </button>
-        <p className="minimal-consent">A V9 tenta root parcial via vfork + exec do sud, sem prometer KernelSU. Ao iniciar, você aceita os riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
+        <p className="minimal-consent">A V10 tenta somente root parcial via full clone + exec do sud, sem Shizuku ou KernelSU. Ao iniciar, você aceita os riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
       </section>
 
       <section className="minimal-console" aria-label="Informações e log do root" aria-live="polite">
