@@ -119,17 +119,27 @@ Essa mudança ainda é hipótese: `vfork`, execução de binário dinâmico em a
 
 A captura física fornecida para a 0.3.9 termina em `native_sud_exec_trigger`, sem `native_hook_fired`, `dfP0` (ainda inexistente nessa versão), `dfX0`, `dfE1` ou `dfm0`. Não há root demonstrado. A imagem sozinha não informa se houve reboot nem diferencia hook não executado de marcador não capturado; portanto não prova que `vfork` tenha sido alcançado ou seja o culpado.
 
-A 0.3.10 volta deliberadamente ao full clone da 0.3.8, que havia alcançado `dfH`, e mantém somente a saída por `execve` do `sud`. Assim, a V10 não repete a mudança dupla clone+servidor da V9. O payload ganha `dfP0` antes do gate uid/tid/mutex e `dfC1` quando todas as tentativas de clone falham. O frame de `ctid` é restaurado nesse erro. Nenhum offset, módulo ou guarda de firmware é alterado.
+A 0.3.10 volta deliberadamente ao full clone da 0.3.8, que havia alcançado `dfH`, e mantém somente a saída por `execve` do `sud`. Assim, a V10 não repete a mudança dupla clone+servidor da V9. O payload ganha `dfP0` antes do gate uid/tid/mutex e `dfC1` quando todas as tentativas de clone falham. O frame de `ctid` é restaurado nesse erro. Nenhum offset, módulo ou guarda de firmware é alterado. A V10 não recebeu validação física.
 
-Shizuku e KernelSU deixam a rota ativa por decisão do usuário; o foco passa a ser somente a identidade uid=0. A conclusão ainda exige `/dev/.sud`, o comando `id`, `id -u = 0` e `dfROOTED`. Não há afirmação de que o fallback elimine reboot ou produza root.
+### Revisão arquitetural para a 0.3.11
+
+A revisão do upstream e da [issue IonStack #3](https://github.com/kurtulusakyuz/IonStack_S21/issues/3) mostrou um resultado importante: o sucesso comunitário no SM-G990E/GYI3 utilizou `dfWB`, retorno do `df_self` e o servidor inline. Esse log não valida o HZH4 e não valida o `sud` standalone. O `libcxx.S` upstream atual mantém full clone, grandchild com `/vendor/bin/insmod`, transição `vendor_modprobe` e servidor no próprio worker. O `df_self` é um segundo estágio pequeno de SELinux/zram, não KernelSU.
+
+Também foi considerado um loader novo por `finit_module` direto no worker. Ele não foi implementado como tentativa física porque elimina a transição `vendor_modprobe` que o upstream marca como necessária. A política AOSP genérica dá `sys_module`/`module_load` a domínios de carregamento, mas não comprova essa permissão para `init` no HZH4. Sem a política Samsung exata, essa rota trocaria o possível bloqueio DEFEX de `exec` por um possível bloqueio SELinux de módulo, sem vantagem demonstrada.
+
+A 0.3.11 adota uma arquitetura diferente da V9/V10: nenhum `sud`, `ksud` ou `kko` privado é staged pela cadeia root-only. O grandchild executa apenas o `/vendor/bin/insmod` Samsung sobre o `df_self` verificado; após `dfr0`, o próprio worker faz `socket`/`bind`/`listen` e atende `/dev/.sud`. O shell Samsung só é usado para comandos depois dessa etapa. Não há segundo `execve` para iniciar daemon, nem KernelSU/Shizuku.
+
+Isso não é apresentado como exploit novo nem como repetição cega da V7. A V11 conserva as correções posteriores de gate, espera com trampolim desarmado, readback e diário, e acrescenta limites que a V7 não possuía: `dfC2` para o clone do grandchild, `dfG0` antes da transição, `dfX0` antes do `execve`, `dfE1` com `errno`, e `dfSK`/`dfBT`/`dfLI` para o serviço. `dfm0` só aparece depois de `listen`. Probes vazios não criam mais `dfROOTED`; a identidade continua exigindo `id`, `id -u = 0` e conclusão do comando.
+
+Nenhum offset, endereço de símbolo, byte do `df_self`, comportamento de zram/DEFEX ou guarda de firmware é alterado por suposição. A V11 ainda pode reiniciar na mesma região da V7 e não há afirmação de correção, root ou operação em background.
 
 ## Validação física necessária
 
-1. Backup e recuperação disponíveis; instalar somente o APK V10 cuja CI passou. Shizuku e KernelSU Manager não são necessários.
+1. Backup e recuperação disponíveis; instalar somente o APK V11 cuja CI passou. Shizuku e KernelSU Manager não são necessários.
 2. Conferir o preflight HZH4, manter o app aberto e fazer uma única tentativa de root parcial.
-3. Preservar o log completo, incluindo `native_fullclone_exec_trigger`, `dfP0`, `dfH`, `dfC1`, `dfX0`, `dfE1`/`dfws`, `dfm0`, `dfBT`/`dfLI`, socket, `id` e `dfROOTED`.
+3. Preservar o log completo, incluindo `native_dfself_broker_trigger`, `dfP0`, `dfH`, `dfC1`, `dfC2`, `dfG0`, `dfX0`, `dfE1`/`dfws`, `dfWB`, `dfr0`/`dfr1`, `dfSK`/`dfBT`/`dfLI`, `dfm0`, socket, `id` e `dfROOTED`.
 4. Registrar o resultado físico exato: reboot, app fechado/travado, tentativa parada ou erro sem reboot. Se reiniciar, reabrir somente para capturar o log, sem nova tentativa.
-5. Sem `dfP0`, investigar entrada/trampolim ou perda do marcador; com `dfP0` e sem `dfH`, investigar gate uid/tid/mutex; com `dfC1`, investigar o clone; com `dfE1`, usar o `errno`; com `dfX0` e sem `dfm0`, investigar exec/dynamic linker/SELinux.
-6. Após reboot, confirmar que o daemon saiu e verificar arquivos remanescentes. A V10 não executa Shizuku nem implanta KernelSU em `/data/adb`; os logs privados permanecem intencionalmente.
+5. Sem `dfP0`, investigar entrada/trampolim; com `dfC1`/`dfC2`, separar os clones; com `dfE1`, usar o `errno`; com `dfX0` e sem `dfr0`, investigar loader/módulo sem alterar offsets por impulso; com `dfr0` e sem `dfm0`, usar os marcadores de socket.
+6. Após reboot, confirmar que o worker saiu e verificar arquivos remanescentes. A V11 não executa Shizuku nem implanta KernelSU em `/data/adb`; os logs privados permanecem intencionalmente.
 
-Até essa evidência existir, o projeto não afirma que HZH4 foi rooteado, que qualquer integração foi iniciada nem que o port é seguro.
+Até essa evidência existir, o projeto não afirma que HZH4 foi rooteado, que qualquer integração foi iniciada, que o root é oculto nem que o port é seguro.

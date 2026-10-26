@@ -111,9 +111,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: v0.3.10-alpha.1
-      RELEASE_TITLE: 'Galaxy Root Explore v0.3.10 Alpha 1 — HZH4 Root-Only Full Clone + Exec'
-      APK_NAME: Galaxy-Root-Explore-0.3.10-alpha.1-debug.apk
+      RELEASE_TAG: v0.3.11-alpha.1
+      RELEASE_TITLE: 'Galaxy Root Explore v0.3.11 Alpha 1 — HZH4 Trusted Loader + Inline Root'
+      APK_NAME: Galaxy-Root-Explore-0.3.11-alpha.1-debug.apk
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -130,11 +130,11 @@ jobs:
         run: |
           set -euo pipefail
           cat > notes.md <<'EOF'
-          ## S21 FE Partial Root — pré-lançamento experimental V10
+          ## S21 FE Partial Root — pré-lançamento experimental V11
 
-          Tentativa de **root parcial temporário uid=0**, agora **sem Shizuku e sem KernelSU**, para o **Samsung Galaxy S21 FE 5G Exynos**. Uma ação explícita, log contínuo e nenhuma etapa de integração depois do root.
+          Tentativa de **root parcial temporário uid=0** para o **Samsung Galaxy S21 FE 5G Exynos**, agora com **loader Samsung + `df_self` + serviço root inline**, sem executar `sud`, Shizuku ou KernelSU. Uma ação explícita, log contínuo e nenhuma integração depois da identidade.
 
-          > **Risco:** este APK executa uma cadeia real de exploração de kernel. Pode causar panic, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita.
+          > **Risco:** este APK executa uma cadeia real de exploração de kernel e carrega um pequeno módulo experimental. Pode causar panic, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita.
 
           ### Alvo obrigatório
 
@@ -143,25 +143,27 @@ jobs:
           - kernel **`5.4.242-32179049-abG990EXXSOHZH4`**;
           - `arm64-v8a`.
 
-          **HZH4 continua sem root físico validado.** A V8 chegou a `native_hook_fired` e reiniciou sem `dfm0`. A captura fornecida da V9 termina em `native_sud_exec_trigger`, sem `dfH`, `dfX0`, `dfE1` ou `dfm0`; ela não demonstra root e não informa, sozinha, o resultado físico posterior. Não se afirma que `vfork` foi alcançado ou causou a falha. GYI3, outros kernels e outros modelos permanecem bloqueados.
+          **HZH4 continua sem root físico validado.** A V7 não alcançou `dfWB`/`dfr0`; a V8 reiniciou depois de `native_hook_fired`; a captura da V9 não demonstra root nem o resultado físico posterior; a V10 não foi validada no aparelho. GYI3, outros kernels e outros modelos permanecem bloqueados.
 
-          ### Novidades da V10
+          ### Novidades da V11
 
-          - fallback controlado para o **full clone** da V8 com `CLONE_CHILD_SETTID|CLONE_CHILD_CLEARTID|SIGCHLD`, mantendo a saída por `execve` do `sud` em vez do servidor inline;
-          - nenhuma alteração de offsets, módulos, `df_self` ou guards do firmware; grandchild, Shizuku e KernelSU ficam fora da rota ativa;
-          - novo `dfP0` na entrada do payload, **antes** do gate uid/tid e do mutex, para separar entrada de `dfH`;
-          - novo `dfC1` quando todas as tentativas de clone falham; o frame temporário de `ctid` é restaurado antes do retorno;
-          - `dfX0` antes do `execve`; em erro, `dfws` recebe o retorno negativo antes de `dfE1`;
-          - caminho real do `sud` staged e buffer de 64 bytes somente depois de `patch_ko`; `.org 1284`/`.org 1328` mantêm o estágio em **1328 bytes**;
-          - `dfm0` continua sendo apenas marcador de processo antes do `bind`; o Java espera `/dev/.sud` e reconhece `dfBT`/`dfLI`;
+          - remove o `sud` privado da cadeia ativa: nenhum `sud`, `ksud` ou `kko` é staged para a tentativa root-only;
+          - conserva o full clone com memória separada e usa um grandchild com `/proc/self/attr/exec` → `vendor_modprobe` + `/vendor/bin/insmod` da Samsung;
+          - mantém o caminho vendor verificado para o pequeno `df_self`, que **não é KernelSU**; ele tenta SELinux permissivo e mitigação de zram;
+          - após `dfr0`, o próprio worker faz `socket`/`bind`/`listen` e atende `/dev/.sud`, sem um segundo `execve` para iniciar daemon;
+          - novos limites `dfC2`, `dfG0`, `dfX0`, `dfE1`/`dfws`, `dfSK`, `dfBT` e `dfLI`, além de `dfP0`, `dfC1`, `dfWB` e `dfr0`/`dfr1`;
+          - `dfm0` aparece somente depois de `listen`; probes vazios não criam `dfROOTED`;
           - **ROOT PARCIAL ATIVO** somente depois do comando `id` concluído, `id -u = 0` e `dfROOTED`;
-          - nenhuma chamada a `start.sh`, `loadKsu`, KernelSU Manager ou serviço depois da identidade;
           - interface mínima root-only, ação única, links centrais, `By:Julier`, log privado contínuo e fase restaurável;
-          - verificador exige full clone + exec e `dfP0`/`dfC1`, rejeita vfork, servidor inline, Shizuku na cadeia e espera por `dfr0`.
+          - `.org 1284`/`.org 1328` mantêm o estágio em **1328 bytes**; o verificador rejeita `finit_module`, `sud_path`, root por probe vazio e hardcode de pacote.
+
+          ### Por que não `finit_module` direto
+
+          A alternativa foi estudada, mas não adotada: ela removeria a transição `vendor_modprobe` considerada necessária pelo upstream. A política AOSP genérica não comprova que o `init` HZH4 possa carregar esse módulo diretamente. Não se troca um possível bloqueio DEFEX de `exec` por um possível bloqueio SELinux de `module_load` sem evidência.
 
           ### Evidência e limites
 
-          A V10 não pressupõe que full clone, vfork ou o servidor tenham causado as falhas anteriores. Execução de binário dinâmico em armazenamento privado, SELinux e dynamic linker continuam não validados. Nenhum marcador isolado é root. Depois que o `sud` externo nasce, `nativeCloseWindow` ainda não o encerra com privilégio; foreground continua obrigatório e background não é suporte validado.
+          A V11 não pressupõe que `insmod`, clone, `df_self`, SELinux ou zram tenham causado as falhas anteriores. Carregamento do módulo, writeback, socket e shell continuam não validados no HZH4. Nenhum marcador isolado é root. Depois que o worker inline nasce, `nativeCloseWindow` restaura o hook mas não o encerra com privilégio; foreground continua obrigatório durante a ativação e background não é suporte validado.
 
           Não grava `boot`, `AP` ou `vbmeta`, não desbloqueia o bootloader e não promete ocultação, Knox, Play Integrity ou recuperação automática. O root parcial deve sair no reboot; logs privados permanecem para diagnóstico.
 
@@ -172,7 +174,7 @@ jobs:
           3. Mantenha o app em primeiro plano até o resultado. Não repita a cadeia no mesmo boot.
           4. Registre o resultado exato: **reboot, app fechado/travado, tentativa parada ou erro sem reboot**.
           5. Se reiniciar, apenas abra o app e fotografe/copie o log restaurado e `REBOOT NA ÚLTIMA TENTATIVA`; não toque no botão novamente.
-          6. Preserve `dfP0`, `dfH`, `dfC1`, `dfX0`, `dfE1`/`dfws`, `dfm0`, `dfBT`/`dfLI`, `id` e `dfROOTED`, conforme o ponto alcançado.
+          6. Preserve `dfP0`, `dfH`, `dfC1`/`dfC2`, `dfG0`, `dfX0`, `dfE1`/`dfws`, `dfWB`, `dfr0`/`dfr1`, `dfSK`/`dfBT`/`dfLI`, `dfm0`, `id` e `dfROOTED`, conforme o ponto alcançado.
 
           Documentação: `README.md`, `docs/ROOT_ENGINE.md` e `docs/devices/SM-G990E.md`. Build produzido pelo GitHub Actions; CI não equivale a validação física.
           EOF

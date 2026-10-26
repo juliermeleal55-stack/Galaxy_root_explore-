@@ -63,12 +63,6 @@ ko_target_end:
     .global libcxx_ko_target_off
 libcxx_ko_target_off:
     .int ko_target - libcxx_data
-    .global libcxx_soft_reboot_off
-libcxx_soft_reboot_off:
-    .int soft_reboot_flag - libcxx_data
-soft_reboot_flag:
-    .byte 0
-
     .align 4
 
 libcxx_start:
@@ -140,7 +134,6 @@ hk_retry:
     svc     0
     b       return
 hk_ok:
-    str     w0, [sp, 8]
     add     sp, sp, 16
     cbnz    w0, return          // init parent; worker continues independently
 
@@ -163,8 +156,6 @@ hk_ok:
     cmp     w0, #0
     blt     g_waitfail
     ldr     w1, [sp, 20]
-    lsr     w1, w1, #8
-    and     w1, w1, #0xff
     cbnz    w1, g_rcnz
     adr     x1, mk_r0
     b       g_mkrc
@@ -173,16 +164,7 @@ g_rcnz:
 g_mkrc:
     bl      mark
     ldr     w1, [sp, 20]
-    cbnz    w1, worker_cleanup
-    b       start_server
-g_clonefail:
-    adr     x1, mk_grandclone_fail
-    bl      mark
-    b       worker_cleanup
-g_waitfail:
-    adr     x1, mk_r1
-    bl      mark
-    b       worker_cleanup
+    cbnz    w1, myexit
 
 start_server:
     // df_self has returned successfully. Serve root in this worker instead
@@ -264,16 +246,7 @@ sv_fork:
 sv_clonefail:
     str     w0, [sp, 20]
 sv_wstat:
-    mov     x0, -100
-    adr     x1, mk_ws
-    movl    x2, (O_WRONLY|O_CREAT|O_CLOEXEC)
-    mov     x3, #0444
-    mov     x8, #SYS_openat
-    svc     0
-    add     x1, sp, #20
-    mov     x2, #4
-    mov     x8, #SYS_write
-    svc     0
+    bl      write_ws
     b       sv_accept
 sv_close:
     ldr     x0, [sp, 24]
@@ -296,21 +269,39 @@ sv_child:
     mov     x0, #127
     mov     x8, #SYS_exit
     svc     0
+g_clonefail:
+    adr     x1, mk_grandclone_fail
+    bl      mark
+    b       myexit
+g_waitfail:
+    adr     x1, mk_r1
+    bl      mark
+    b       myexit
 sv_sockfail:
     adr     x1, mk_socket_fail
     bl      mark
-    b       worker_cleanup
+    b       myexit
 sv_bindfail:
     adr     x1, mk_bind_fail
     bl      mark
-    b       worker_cleanup
+    b       myexit
 sv_listenfail:
     adr     x1, mk_listen_fail
     bl      mark
-    b       worker_cleanup
-worker_cleanup:
-    // Do not unlink the one-shot mutex: same-boot rearming can loop init.
     b       myexit
+// Write the four-byte status at sp+20 to the world-readable dfws file.
+write_ws:
+    mov     x0, -100
+    adr     x1, mk_ws
+    movl    x2, (O_WRONLY|O_CREAT|O_CLOEXEC)
+    mov     x3, #0444
+    mov     x8, #SYS_openat
+    svc     0
+    add     x1, sp, #20
+    mov     x2, #4
+    mov     x8, #SYS_write
+    svc     0
+    ret
 
 // Create one diagnostic marker. x1 is the path; clobbers x0/x2/x3/x8/x30.
 mark:
@@ -348,16 +339,7 @@ grandchild:
 
     // Preserve the negative execve errno before publishing dfE1.
     str     w0, [sp, 20]
-    mov     x0, -100
-    adr     x1, mk_ws
-    movl    x2, (O_WRONLY|O_CREAT|O_CLOEXEC)
-    mov     x3, #0444
-    mov     x8, #SYS_openat
-    svc     0
-    add     x1, sp, #20
-    mov     x2, #4
-    mov     x8, #SYS_write
-    svc     0
+    bl      write_ws
     adr     x1, mk_exec_fail
     bl      mark
     mov     x0, #127

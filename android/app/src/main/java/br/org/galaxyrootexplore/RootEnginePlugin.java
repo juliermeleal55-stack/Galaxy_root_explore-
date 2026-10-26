@@ -129,7 +129,7 @@ public class RootEnginePlugin extends Plugin {
         try {
             emitStage("preflight", "active", "Alvo HZH4 confirmado; iniciando com a tela aberta.");
             emitStage("exploit", "active", "Executando DirtyFrag e verificando o daemon.");
-            exploit = exploitExecutor.submit(() -> ExploitRunner.run(context, reporter, false, false));
+            exploit = exploitExecutor.submit(() -> ExploitRunner.run(context, reporter, false));
             nativeStarted = true;
 
             long deadline = System.currentTimeMillis() + 180_000L;

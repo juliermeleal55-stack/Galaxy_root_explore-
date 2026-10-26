@@ -15,7 +15,7 @@
 
 | Firmware | Kernel | Android | Estado no app | Evidência |
 | --- | --- | --- | --- | --- |
-| `G990EXXSOHZH4` | `5.4.242-32179049-abG990EXXSOHZH4` | 16 | **Tentativa experimental integrada** | V9 terminou a captura em `native_sud_exec_trigger`, sem root; V10 testa full clone + exec, ainda sem validação |
+| `G990EXXSOHZH4` | `5.4.242-32179049-abG990EXXSOHZH4` | 16 | **Tentativa experimental integrada** | V11 usa loader Samsung + `df_self` + serviço inline; ainda sem validação física ou root |
 | `G990EXXSIGYI3` | `5.4.242-30976065-abG990EXXSIGYI3` | 15 | **Bloqueado nesta versão** | Relato comunitário histórico, mas não é o alvo do binário HZH4 |
 | Outros | Outros | Outros | **Bloqueado** | Sem alvo exato |
 
@@ -25,8 +25,8 @@ HZH4 foi confirmado no aparelho do usuário em 24/10/2026. O app agora contém u
 
 | Rota | Estado |
 | --- | --- |
-| DFRoot for S21 / DirtyFrag | Rota parcial V10 somente para HZH4; full clone + exec do `sud`, sem Shizuku/`df_self`/KernelSU; experimental |
-| Shizuku / KernelSU | Fora da rota ativa V10; não são requisitos nem etapas pós-root |
+| DFRoot for S21 / DirtyFrag | Rota parcial V11 somente para HZH4; `/vendor/bin/insmod` + `df_self` + serviço inline, sem `sud`/Shizuku/KernelSU; experimental |
+| Shizuku / KernelSU | Fora da rota ativa V11; não são requisitos nem etapas pós-root |
 | Root My Galaxy / GhostLock | Sem alvo r9s no catálogo consultado; não usar perfis de outros modelos |
 | Magisk + bootloader | Rota manual separada; depende de desbloqueio oficial e firmware AP exato |
 
@@ -35,7 +35,7 @@ HZH4 foi confirmado no aparelho do usuário em 24/10/2026. O app agora contém u
 - [x] modelo, codinome, SoC e ABI informados;
 - [x] Android/SDK, patch, firmware e `uname -r` confirmados pela captura;
 - [x] logs contínuos recuperados até os reboots da 0.3.4–0.3.8;
-- [ ] `dfP0`/`dfC1`/`dfX0`/`dfE1`/`dfws`, socket, `id`/`dfROOTED` e estado do daemon na V10;
+- [ ] `dfP0`/`dfC1`/`dfC2`/`dfG0`/`dfX0`/`dfE1`/`dfws`, `dfWB`/`dfr0`, socket, `id`/`dfROOTED` e estado do worker na V11;
 - [ ] estado SELinux e resultado verificável do shell uid=0;
 - [ ] `/proc/modules`, mounts e serviços somente se uma rota KernelSU futura for ativada;
 - [ ] comportamento após reboot e arquivos de suporte remanescentes.
