@@ -135,20 +135,20 @@ public class RootEnginePlugin extends Plugin {
             long deadline = System.currentTimeMillis() + 180_000L;
             boolean daemonReady = false;
             while (System.currentTimeMillis() < deadline) {
-                // V10: dfm0 is emitted by the packaged sud before bind. It is
-                // only a process marker, never sufficient to declare root.
+                // V11: dfm0 is emitted by the inline worker only after
+                // bind + listen. It still never proves uid=0 by itself.
                 daemonReady = new File("/dev/dfm0").exists();
                 if (daemonReady) break;
                 if (exploit.isDone()) {
                     int rc = exploit.get();
-                    throw new IllegalStateException("DirtyFrag terminou antes do processo sud ficar pronto (rc=" + rc + ").");
+                    throw new IllegalStateException("DirtyFrag terminou antes do serviço root inline ficar pronto (rc=" + rc + ").");
                 }
                 if (!RootSession.foreground) {
                     throw new IllegalStateException("App saiu do primeiro plano; a tentativa de root parcial foi bloqueada.");
                 }
                 Thread.sleep(250L);
             }
-            if (!daemonReady) throw new IllegalStateException("Tempo esgotado aguardando o processo sud.");
+            if (!daemonReady) throw new IllegalStateException("Tempo esgotado aguardando o serviço root inline.");
 
             ExploitRunner.checkpoint(reporter, "java_daemon_socket");
             deadline = System.currentTimeMillis() + 60_000L;
@@ -156,22 +156,25 @@ public class RootEnginePlugin extends Plugin {
             while (System.currentTimeMillis() < deadline) {
                 socketReady = new File("/dev/.sud").exists();
                 if (socketReady) break;
+                if (new File("/dev/dfSK").exists()) {
+                    throw new IllegalStateException("O worker não conseguiu criar o socket root (dfSK).");
+                }
                 if (new File("/dev/dfBT").exists()) {
-                    throw new IllegalStateException("O sud esgotou as tentativas de bind em /dev/.sud (dfBT).");
+                    throw new IllegalStateException("O worker não conseguiu fazer bind em /dev/.sud (dfBT).");
                 }
                 if (new File("/dev/dfLI").exists()) {
-                    throw new IllegalStateException("O sud não conseguiu escutar em /dev/.sud (dfLI).");
+                    throw new IllegalStateException("O worker não conseguiu escutar em /dev/.sud (dfLI).");
                 }
                 if (exploit.isDone()) {
                     int rc = exploit.get();
-                    throw new IllegalStateException("A janela nativa fechou antes do socket sud (rc=" + rc + ").");
+                    throw new IllegalStateException("A janela nativa fechou antes do socket root inline (rc=" + rc + ").");
                 }
                 if (!RootSession.foreground) {
-                    throw new IllegalStateException("App saiu do primeiro plano enquanto o socket sud era aguardado.");
+                    throw new IllegalStateException("App saiu do primeiro plano enquanto o socket root inline era aguardado.");
                 }
                 Thread.sleep(100L);
             }
-            if (!socketReady) throw new IllegalStateException("O processo sud iniciou, mas /dev/.sud não apareceu.");
+            if (!socketReady) throw new IllegalStateException("O serviço inline iniciou, mas /dev/.sud não apareceu.");
 
             ExploitRunner.checkpoint(reporter, "java_root_identity");
             boolean identityCompleted = ExploitRunner.sudShellExact(reporter, ROOT_IDENTITY_COMMAND, 30);
@@ -179,13 +182,13 @@ public class RootEnginePlugin extends Plugin {
                 throw new IllegalStateException("O shell respondeu sem confirmar uid=0 e dfROOTED; root parcial não será declarado.");
             }
             ExploitRunner.checkpoint(reporter, "java_partial_root");
-            emitStage("root", "active", "Root parcial uid=0 confirmado por id; sem df_self/KernelSU.");
+            emitStage("root", "active", "Root parcial uid=0 confirmado por id; serviço inline, sem KernelSU.");
 
             if (!RootSession.foreground) {
                 throw new IllegalStateException("Ativação interrompida: a janela precisa permanecer aberta.");
             }
             ExploitRunner.checkpoint(reporter, "java_partial_complete");
-            emitStage("complete", "active", "Root parcial temporário até o reboot; sem Shizuku ou KernelSU.");
+            emitStage("complete", "active", "Root parcial temporário até o reboot; serviço inline, sem Shizuku ou KernelSU.");
             chainCompleted = true;
         } catch (Throwable error) {
             reporter.report("\nFALHA: " + error.getMessage() + "\n");
@@ -268,7 +271,9 @@ public class RootEnginePlugin extends Plugin {
 
     private boolean isAttemptConsumed() {
         String[] markers = {"/dev/dfP0", "/dev/df", "/dev/dfH", "/dev/dfC1",
-                "/dev/dfX0", "/dev/dfE1", "/dev/dfm0", "/dev/dfROOTED"};
+                "/dev/dfC2", "/dev/dfG0", "/dev/dfX0", "/dev/dfE1",
+                "/dev/dfr0", "/dev/dfr1", "/dev/dfWB", "/dev/dfSK",
+                "/dev/dfBT", "/dev/dfLI", "/dev/dfm0", "/dev/dfROOTED"};
         for (String marker : markers) {
             if (new File(marker).exists()) return true;
         }

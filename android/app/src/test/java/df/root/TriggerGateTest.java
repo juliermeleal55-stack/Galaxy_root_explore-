@@ -9,9 +9,9 @@ public class TriggerGateTest {
     @Test
     public void exactNativePhaseStartsTrafficOnce() {
         TriggerGate gate = new TriggerGate();
-        assertTrue(gate.shouldStart("@phase native_fullclone_exec_trigger\n"));
-        assertFalse(gate.shouldStart("@phase native_fullclone_exec_trigger\n"));
-        assertFalse(gate.shouldStart("@phase native_fullclone_exec_trigger"));
+        assertTrue(gate.shouldStart("@phase native_dfself_broker_trigger\n"));
+        assertFalse(gate.shouldStart("@phase native_dfself_broker_trigger\n"));
+        assertFalse(gate.shouldStart("@phase native_dfself_broker_trigger"));
     }
 
     @Test
@@ -33,10 +33,11 @@ public class TriggerGateTest {
         TriggerGate gate = new TriggerGate();
         assertFalse(gate.shouldStart(null));
         assertFalse(gate.shouldStart("ordinary output"));
-        assertFalse(gate.shouldStart("@phase native_fullclone_exec_trigger_evil\n"));
+        assertFalse(gate.shouldStart("@phase native_dfself_broker_trigger_evil\n"));
         assertFalse(gate.shouldStart("@phase native_df_self_insmod\n"));
         assertFalse(gate.shouldStart("@phase native_partial_trigger\n"));
         assertFalse(gate.shouldStart("@phase native_sud_exec_trigger\n"));
-        assertTrue(gate.shouldStart("@phase native_fullclone_exec_trigger"));
+        assertFalse(gate.shouldStart("@phase native_fullclone_exec_trigger\n"));
+        assertTrue(gate.shouldStart("@phase native_dfself_broker_trigger"));
     }
 }

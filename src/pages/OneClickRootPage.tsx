@@ -16,7 +16,8 @@ const PHASE_LABELS: Record<string, string> = {
   native_df_self_probe: 'leitura do alvo vendor',
   native_patch_vendor_df_self: 'gravação do df_self no vendor',
   native_df_self_verified: 'verificação do df_self',
-  native_sud_launcher: 'caminho do sud validado; preparando libc++',
+  native_sud_launcher: 'caminho do sud validado (V9/V10)',
+  native_dfself_loader: 'loader Samsung + df_self; preparando libc++',
   native_patch_libcxx: 'patch do libc++',
   native_stray_check: 'verificação de blocos divergentes',
   native_settle_hook: 'estabilização do hook / disparo antecipado (V5)',
@@ -24,7 +25,8 @@ const PHASE_LABELS: Record<string, string> = {
   native_settle_pages: 'estabilização da page-cache; hook desarmado',
   native_arm_hook: 'ativação do trampolim libc++',
   native_hook_armed: 'hook ativo; preparando disparo',
-  native_fullclone_exec_trigger: 'disparo full clone + exec do sud',
+  native_fullclone_exec_trigger: 'disparo full clone + exec do sud (V10)',
+  native_dfself_broker_trigger: 'disparo df_self + serviço root inline',
   native_payload_entered: 'payload alcançado antes do gate uid/tid',
   native_clone_failed: 'clone completo falhou após as tentativas',
   native_sud_exec_trigger: 'disparo vfork + exec do sud (V9)',
@@ -36,10 +38,17 @@ const PHASE_LABELS: Record<string, string> = {
   native_df_self_insmod: 'primeiro insmod / df_self (V6/V7)',
   native_hook_mutex: 'hook executado; mutex /dev/df criado',
   native_hook_fired: 'hook confirmado por /dev/dfH',
+  native_grandclone_failed: 'clone do grandchild df_self falhou',
+  native_df_self_grandchild: 'grandchild df_self alcançado',
+  native_df_self_exec: 'execve do insmod Samsung alcançado',
+  native_df_self_exec_failed: 'execve do insmod Samsung falhou',
   native_df_self_writeback: 'df_self avançou até o writeback',
   native_df_self_failed: 'insmod do df_self falhou',
-  native_df_self_loaded: 'df_self carregado; aguardando daemon',
-  native_daemon_ready: 'marcador dfm0 do daemon (V8)',
+  native_df_self_loaded: 'df_self carregado; aguardando serviço inline',
+  native_socket_failed: 'criação do socket root falhou',
+  native_bind_failed: 'bind do socket root falhou',
+  native_listen_failed: 'listen do socket root falhou',
+  native_daemon_ready: 'serviço root inline escutando; id pendente',
   java_root_probe: 'probe do daemon root',
   java_daemon_socket: 'aguardando o socket do sud',
   java_root_identity: 'id real; dfROOTED somente com uid=0',
@@ -176,13 +185,13 @@ export function OneClickRootPage() {
   const disabled = !isNative || anyRoot || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.10',
+    '* app version: 0.3.11',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
     `* kernel version: ${status?.kernelRelease || 'aguardando Android'}`,
     '* log: salvamento contínuo privado + restauração após reboot',
-    '* port: HZH4 V10 full-clone+exec sud · somente root',
+    '* port: HZH4 V11 df_self + serviço inline · somente root',
   ];
 
   return (
@@ -203,7 +212,7 @@ export function OneClickRootPage() {
           {running ? <Loader2 size={22} className="spin" /> : anyRoot ? <ShieldCheck size={22} /> : <Zap size={22} />}
           <span>{buttonLabel}</span>
         </button>
-        <p className="minimal-consent">A V10 tenta somente root parcial via full clone + exec do sud, sem Shizuku ou KernelSU. Ao iniciar, você aceita os riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
+        <p className="minimal-consent">A V11 tenta root parcial com o loader Samsung, df_self e serviço inline, sem executar sud e sem Shizuku ou KernelSU. Ao iniciar, você aceita os riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
       </section>
 
       <section className="minimal-console" aria-label="Informações e log do root" aria-live="polite">

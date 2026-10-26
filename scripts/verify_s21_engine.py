@@ -87,29 +87,39 @@ def main() -> None:
             fail(f"unreviewed native source drift in {relative}")
 
     shell = (local_jni / "libcxx.S").read_text(encoding="utf-8")
-    for required in ("sud_path:\nko_target:", 'mk_entry:\n    .asciz "/dev/dfP0"',
+    for required in ('mk_entry:\n    .asciz "/dev/dfP0"',
                      'mk_clone_fail:\n    .asciz "/dev/dfC1"',
+                     'mk_grandclone_fail:\n    .asciz "/dev/dfC2"',
+                     'mk_grandchild:\n    .asciz "/dev/dfG0"',
                      'mk_exec:\n    .asciz "/dev/dfX0"', 'mk_exec_fail:\n    .asciz "/dev/dfE1"',
+                     'mk_socket_fail:\n    .asciz "/dev/dfSK"',
+                     'mk_bind_fail:\n    .asciz "/dev/dfBT"',
+                     'mk_listen_fail:\n    .asciz "/dev/dfLI"',
+                     "/vendor/bin/insmod", "u:r:vendor_modprobe:s0", "attr_exec:",
                      "CLONE_CHILD_SETTID | CLONE_CHILD_CLEARTID | SIGCHLD",
+                     "start_server:", "grandchild:", "SYS_socket", "SYS_bind", "SYS_listen",
                      ".org 1284, 0", ".org 1328, 0",
                      "libcxx_first_inst_copy:\n    stp     x29, x30, [sp, #-32]!\n    b       end\nend:",
                      ".word libcxx_end - libcxx_data"):
         if required not in shell:
-            fail(f"reviewed V10 full-clone/exec shellcode invariant is missing: {required}")
-    if shell.count("SYS_clone") != 1 or shell.count("SYS_execve") != 1:
-        fail("V10 must contain exactly one full clone and one immediate sud execve")
-    for forbidden in ("CLONE_VM", "CLONE_VFORK", "start_server:", "grandchild:",
-                      "attr_exec", "/vendor/bin/insmod", "/data/user_de/0/",
-                      "SYS_socket", "SYS_bind", "SYS_listen"):
+            fail(f"reviewed V11 trusted-loader/inline shellcode invariant is missing: {required}")
+    if shell.count("SYS_clone") != 3 or shell.count("SYS_execve") != 2:
+        fail("V11 must contain full clone, loader clone, shell vfork and two reviewed execve sites")
+    for forbidden in ("sud_path", "SYS_finit_module", "SYS_init_module",
+                      "/data/user_de/0/", "mk_rooted", "mk_probe"):
         if forbidden in shell:
-            fail(f"vfork/obsolete or inline-server path remains in V10 shellcode: {forbidden}")
+            fail(f"unreviewed loader, hardcoded app path, or no-exec root probe remains in V11: {forbidden}")
     entry = shell.index("adr     x1, mk_entry")
     uid_gate = shell.index("mov     x8, SYS_getuid")
     mutex = shell.index("adr     x1, mutex_file")
     if not entry < uid_gate < mutex:
         fail("dfP0 must be emitted before the uid/tid gate and mutex")
-    if "add     sp, sp, 16\n    mov     x0, -100\n    adr     x1, mk_clone_fail" not in shell:
+    if "add     sp, sp, 16\n    adr     x1, mk_clone_fail" not in shell:
         fail("clone failure must restore the ctid stack frame before publishing dfC1")
+    if "blt     sv_close" not in shell or "cmp     w0, #1" not in shell:
+        fail("empty inline probe must close without creating dfROOTED")
+    if shell.index("adr     x1, mk_m0") < shell.index("mov     x8, #SYS_listen"):
+        fail("dfm0 must be emitted only after the inline listen syscall")
 
     native = (local_jni / "exp.c").read_text(encoding="utf-8")
     if "dirtyfrag_ko_16_5_4_start" not in native or "{16, 5, 4, dirtyfrag_ko_16_5_4_start" not in native:
@@ -122,15 +132,20 @@ def main() -> None:
                      "@phase native_libcxx_prepared", "@phase native_settle_pages",
                      "@phase native_arm_hook", "@phase native_hook_armed",
                      "native_payload_entered", "native_hook_mutex", "native_hook_fired",
-                     "native_clone_failed", "native_sud_exec", '"/dev/dfP0"', '"/dev/dfC1"',
-                     "native_sud_exec_failed", "native_sud_started", '"/dev/dfm0"',
-                     'REPORTLN("@phase %s", markers[j].phase)', "***SUD PROCESS MARKER***",
+                     "native_clone_failed", "native_grandclone_failed", "native_df_self_grandchild",
+                     "native_df_self_exec", "native_df_self_exec_failed", "native_df_self_loaded",
+                     "native_df_self_writeback", "native_socket_failed", "native_bind_failed",
+                     "native_listen_failed", "native_daemon_ready", '"/dev/dfP0"', '"/dev/dfC1"',
+                     '"/dev/dfC2"', '"/dev/dfG0"', '"/dev/dfX0"', '"/dev/dfE1"',
+                     '"/dev/dfr0"', '"/dev/dfr1"', '"/dev/dfWB"', '"/dev/dfSK"',
+                     '"/dev/dfBT"', '"/dev/dfLI"', '"/dev/dfm0"',
+                     'REPORTLN("@phase %s", markers[j].phase)', "***INLINE ROOT SERVICE***",
                      "markers[j].phase_rank > durable_rank", "elapsed < 250 ? 1 : 10",
-                     "pre-arm markers:", "@phase native_fullclone_exec_trigger", "@phase native_cleanup",
-                     "jstring sudPath", "access(sud_launcher, X_OK)", "window_abort_requested"):
+                     "pre-arm markers:", "@phase native_dfself_broker_trigger", "@phase native_cleanup",
+                     "/vendor/bin/insmod -> vendor_modprobe", "window_abort_requested"):
         if required not in native:
             fail(f"native HZH4 vendor/readback guard is missing: {required}")
-    ordered = ("native_settle_pages", "native_arm_hook", "native_hook_armed", "native_fullclone_exec_trigger")
+    ordered = ("native_settle_pages", "native_arm_hook", "native_hook_armed", "native_dfself_broker_trigger")
     positions = [native.index(f'REPORTLN("@phase {phase}")') for phase in ordered]
     if positions != sorted(positions):
         fail("disarmed settle, hook arm and explicit trigger are out of order")
@@ -141,10 +156,14 @@ def main() -> None:
     if "window_abort_requested(reporter)" not in native[positions[2]:positions[-1]]:
         fail("foreground cancellation must be checked before the explicit trigger")
     patch_call = native.index("if (patch_ko(reporter)) goto done;")
-    sud_copy = native.index("memcpy(libcxx_ko_target, sud_launcher, sizeof(sud_launcher));")
+    loader_log = native.index('REPORTLN("@phase native_dfself_loader")')
     prepare_call = native.index('prepare_hook("/system/lib64/libc++.so"')
-    if not patch_call < sud_copy < prepare_call:
-        fail("the shared 64-byte buffer may become the sud path only after patch_ko")
+    if not patch_call < loader_log < prepare_call:
+        fail("the verified vendor path must remain in place for the trusted df_self loader")
+    for forbidden in ("jstring sudPath", "sud_launcher", "native_fullclone_exec_trigger",
+                      "native_sud_started", "native_sud_exec_failed"):
+        if forbidden in native:
+            fail(f"obsolete app-private sud route remains in V11 native code: {forbidden}")
     if native.count("window_abort_requested(reporter)") < 5:
         fail("native foreground cancellation guards are incomplete")
     poll_start = native.index("for (int elapsed = 0; elapsed < 30000;)")
@@ -170,14 +189,17 @@ def main() -> None:
     if ("nativeRunAll(gatedReporter" not in runner or "triggerGate.shouldStart" not in runner
             or runner.count("traffic.start()") != 1):
         fail("native checkpoint must be the only property-traffic gate")
-    if "sudBinary.getAbsolutePath()" not in runner or "sudShellExact" not in runner:
-        fail("staged sud path or exact identity-command transport is missing")
+    if "nativeRunAll(gatedReporter, koTarget, encapPort" not in runner or "sudShellExact" not in runner:
+        fail("trusted-loader native signature or exact identity-command transport is missing")
+    run_method = runner[runner.index("public static int run("):runner.index("public static void checkpoint(")]
+    if "stageAsset(" in run_method or "sudBinary" in run_method:
+        fail("V11 root chain must not stage or execute an app-private sud/KernelSU payload")
     if "/data/user_de/0/br.org.galaxyrootexplore" in runner:
-        fail("the sud path must come from the actual package, not a hardcoded package path")
-    if native.index('REPORTLN("* triggering full clone + exec sud route (df_self skipped)...")') > native.index('REPORTLN("@phase native_fullclone_exec_trigger")'):
+        fail("hardcoded package paths are not allowed")
+    if native.index('REPORTLN("* triggering trusted df_self + inline root service; no sud exec...")') > native.index('REPORTLN("@phase native_dfself_broker_trigger")'):
         fail("trigger log must be durable before the checkpoint releases property traffic")
     trigger_gate = (ROOT / "android/app/src/main/java/df/root/TriggerGate.java").read_text(encoding="utf-8")
-    if '"@phase native_fullclone_exec_trigger"' not in trigger_gate or "consumed = true" not in trigger_gate:
+    if '"@phase native_dfself_broker_trigger"' not in trigger_gate or "consumed = true" not in trigger_gate:
         fail("one-shot exact native trigger gate is missing")
     vendor_target = (ROOT / "android/app/src/main/java/df/root/VendorTarget.java").read_text(encoding="utf-8")
     for required in ("/vendor/lib64/libstagefright_flacdec.so", "106_120L", "10_448L"):
@@ -197,15 +219,16 @@ def main() -> None:
     run_chain = plugin[plugin.index("private void runChain()"):plugin.index("private RootTarget.Evaluation")]
     for required in ('daemonReady = new File("/dev/dfm0").exists();',
                      'socketReady = new File("/dev/.sud").exists();',
-                     'new File("/dev/dfBT").exists()', 'new File("/dev/dfLI").exists()',
+                     'new File("/dev/dfSK").exists()', 'new File("/dev/dfBT").exists()',
+                     'new File("/dev/dfLI").exists()',
                      "ExploitRunner.sudShellExact(reporter, ROOT_IDENTITY_COMMAND, 30)",
                      "java_partial_root", "java_partial_complete",
                      "Root parcial uid=0 confirmado por id"):
         if required not in run_chain:
-            fail(f"V10 uid=0 controller route is missing: {required}")
+            fail(f"V11 uid=0 controller route is missing: {required}")
     if ("loadKsu" in run_chain or "probeSud" in run_chain or "startShizuku" in run_chain
             or 'new File("/dev/dfr0").exists()' in run_chain):
-        fail("V10 root-only route must not use old probe, Shizuku, df_self, or KernelSU")
+        fail("V11 root-only route must not use old probe, Shizuku, KernelSU, or a separate df_self wait")
     start_method = plugin[plugin.index("public void start("):plugin.index("private void runChain()")]
     if "isCompatibleManagerInstalled()" in start_method or 'result.put("supported", evaluation.isTargetSupported());' not in plugin:
         fail("unused KernelSU Manager must not block the exact-target partial route")
@@ -225,13 +248,15 @@ def main() -> None:
             fail(f"partial/Shizuku status integration is missing: {required}")
     if plugin.count("isAttemptConsumed()") < 3:
         fail("start and status must share the persistent one-attempt marker guard")
-    for marker in ("/dev/dfP0", "/dev/dfH", "/dev/dfC1", "/dev/dfX0", "/dev/dfE1"):
+    for marker in ("/dev/dfP0", "/dev/dfH", "/dev/dfC1", "/dev/dfC2",
+                   "/dev/dfG0", "/dev/dfX0", "/dev/dfE1", "/dev/dfr0",
+                   "/dev/dfr1", "/dev/dfWB", "/dev/dfSK", "/dev/dfBT", "/dev/dfLI"):
         if marker not in plugin[plugin.index("private boolean isAttemptConsumed()"):plugin.index("private boolean isShizukuInstalled()")]:
             fail(f"one-attempt guard does not include {marker}")
     identity_command = 'id >/dev/dfOUT 2>&1 && [ "$(id -u)" = 0 ] && echo R>/dev/dfROOTED;echo D>/dev/dfD'
     java_identity = identity_command.replace('"', '\\"')
     if java_identity not in plugin or len(identity_command.encode("utf-8")) > 95:
-        fail("V10 exact id/dfROOTED command is missing or exceeds the conservative 96-byte command budget")
+        fail("V11 exact id/dfROOTED command is missing or exceeds the conservative 96-byte command budget")
     shizuku_command = "sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh"
     shell_suffix = " > /dev/dfOUT 2>&1;echo D>/dev/dfD"
     if len((shizuku_command + shell_suffix).encode("utf-8")) > 95:
@@ -265,7 +290,7 @@ def main() -> None:
             fail(f"background/autoboot capability is not allowed: {forbidden}")
 
     print(f"S21 FE HZH4 engine verified: upstream {commit[:12]}, reviewed vermagic-only derivation")
-    print("Native source/assets match upstream except declared Android 16, package and V10 full-clone/exec-daemon adaptations.")
+    print("Native source/assets match upstream except declared Android 16, package and V11 trusted-loader/inline-service adaptations.")
     print("No autoboot receiver or hidden root entry point detected.")
 
 
