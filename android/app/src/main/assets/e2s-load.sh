@@ -1,6 +1,6 @@
 #!/system/bin/sh
-# Synchronous KernelSU load through the root sud socket. Unlike late-load,
-# these commands do not daemonize before reporting their actual result.
+# Synchronous KernelSU load through the root sud socket.
+# These commands do not daemonize before reporting their actual result.
 K=/data/adb/ksud
 M=/dev/k.ko
 RC_FILE=/dev/dfKsuRc
