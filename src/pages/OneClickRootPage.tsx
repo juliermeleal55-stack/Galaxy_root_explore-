@@ -137,7 +137,7 @@ export function OneClickRootPage() {
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
     `* kernel version: ${status?.kernelRelease || 'aguardando Android'}`,
     `* manager: ${managerDescription(status)}`,
-    '* port: E2S/EZIF experimental separado · sem validação física',
+    '* port: E2S/EZIF experimental · teste físico falhou no DirtyFrag patch #1; sem root',
     '* log: salvo continuamente no armazenamento privado',
   ];
 

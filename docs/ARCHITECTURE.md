@@ -1,6 +1,6 @@
 # Arquitetura ativa — S24+ EZIF
 
-Tentativa de root temporário autorizado para um único **SM-S926B/e2s/S926BXXUHEZIF**, em uma tela mínima baseada na 0.3.3. O port é experimental e sem validação física; compatibilidade aproximada e sucesso simulado são falhas de segurança.
+Tentativa de root temporário autorizado para um único **SM-S926B/e2s/S926BXXUHEZIF**, em uma tela mínima baseada na 0.3.3. O port é experimental; o teste físico de 25/10/2026 falhou no patch #1 do DirtyFrag, antes do root e do KernelSU. Compatibilidade aproximada e sucesso simulado são falhas de segurança.
 
 ## Interface e controller
 
@@ -47,9 +47,10 @@ O módulo HZH4, o `insmod` da plataforma e os scripts `mrun` não participam. O 
 
 O repositório permanece privado e o APK é distribuído por GitHub Releases. Nenhum CI afirma root em hardware.
 
-## Não validado
+## Resultado físico e itens ainda não validados
 
-- root, carregamento de módulo ou recuperação em SM-S926B/EZIF físico;
+- **Falha confirmada:** `79/82 bad (round 4)`, `patch #1 failed: -1`, DirtyFrag `rc=3` em 25/10/2026;
+- root, carregamento de módulo, KernelSU e recuperação em SM-S926B/EZIF físico — não alcançados;
 - kernel EZIF e `Module.symvers` completos;
 - imports, layouts, CFI/PAC, RKP, DEFEX e SELinux do alvo;
 - inventário vendor completo;

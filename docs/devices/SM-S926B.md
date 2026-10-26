@@ -17,7 +17,16 @@
 
 ## Estado de validação
 
-**Não validado fisicamente.** Nenhum resultado de root, carregamento de módulo ou ausência de panic foi registrado para este build no aparelho alvo.
+**Teste físico realizado em 25/10/2026: FALHOU antes do root.** O resultado observado no aparelho alvo foi:
+
+```text
+patched 1312 bytes to .../crash_dump64
+79/82 bad (round 4)
+patch #1 failed: -1
+DirtyFrag rc=3
+```
+
+O readback não confirmou a primitiva de escrita no page cache. A cadeia não chegou ao patch #2, `df_self`, `libc++`, deploy, `ksud`, `kko` ou KernelSU; não houve `id -u = 0` nem root parcial. Este é um resultado negativo da rota DirtyFrag atual, não uma prova de que todo método possível seja impossível no aparelho.
 
 Também não foram obtidos/verificados localmente:
 
@@ -34,6 +43,8 @@ A lista pública de arquivos proprietários EZIF não é tratada como inventári
 - Documentação E2S para `S926BXXUEDZDR` refere-se a Android 16 e kernel 6.1.157; não é evidência de compatibilidade EZIF.
 - O `ksud`/módulo `android14-6.1` vem da linha Samsung 32687/UAPI 5, mas a origem compatível com outro kernel não prova imports ou segurança neste kernel.
 - O `df_self` original usa `6.1.166-dirty`; somente sua metadata `vermagic` é adaptada em memória para o release real do aparelho. Nenhuma instrução ou offset de exploit é alterado aleatoriamente.
+- Relatórios upstream de S24 Ultra com o mesmo KMI também terminam na verificação do patch #1: [issue #44](https://github.com/mitschud/DirtyFrag/issues/44) e [issue #85](https://github.com/mitschud/DirtyFrag/issues/85). O upstream removeu `android14-6.1` de uma release por mitigação acidental; isso é contexto, não uma autorização para generalizar outros modelos.
+- Há também um registro de S24+ `e2s` com `CBC primitive NO-OP` em 6.1.157; é outra variante/firmware e não foi usado para ampliar o alvo deste build.
 
 ## Procedimento de teste controlado
 
@@ -43,6 +54,8 @@ A lista pública de arquivos proprietários EZIF não é tratada como inventári
 4. Toque uma única vez em **Obter root temporário** e aguarde. Não repita no mesmo boot.
 5. Considere sucesso somente se o log contiver `E2S KernelSU 32687/UAPI 5 synchronous load confirmed`, `version: 32687`, `uapi_version: 5`, `lkm: true`, `rc=0` e as duas verificações `id -u = 0`, além do estágio final. Uma mensagem parcial ou o root do DF isolado não bastam.
 6. Se houver falha ou reboot, reabra o app e preserve o log restaurado. Um reboot sem os markers finais não é root e não identifica sozinho a causa.
+
+No teste registrado acima, a falha ocorreu no patch #1; não prossiga interpretando-a como problema de KernelSU. Uma nova tentativa só deve ser apresentada como correção se houver uma abordagem diferente e evidência física nova.
 
 ## Recuperação
 

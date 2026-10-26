@@ -2,7 +2,7 @@
 
 App Android de **um clique para tentar root temporário autorizado**, com uma única tela, dados do aparelho, log nativo recuperável e links dos projetos. Esta é uma linha separada baseada na **0.3.3** (`26a0500`), sem a interface nova ou a rota de root do V11.
 
-> **Estado experimental:** `0.3.3-s24.1` ainda **não foi validada fisicamente** no firmware EZIF. Compilação, hashes e testes não comprovam compatibilidade, root ou segurança. O trabalho HZH4 anterior permanece separado e não é apresentado como corrigido por este build.
+> **Estado experimental — teste físico reprovado:** `0.3.3-s24.1` foi testada no SM-S926B/EZIF e **falhou no patch #1 do DirtyFrag**, antes do root e do KernelSU. Compilação, hashes e testes não comprovam compatibilidade, root ou segurança; esta revisão não contém uma correção validada. O trabalho HZH4 anterior permanece separado e não é apresentado como corrigido por este build.
 
 ## Uso
 
@@ -27,9 +27,17 @@ A tela contém somente:
 | Android | 17 / API 37 |
 | ABI | `arm64-v8a` |
 | Gerenciador | `me.weishu.kernelsu`, Samsung versionCode `32687` |
-| Evidência | Derivação e cadeia auditáveis; **nenhum teste físico EZIF concluído** |
+| Evidência | Teste físico em 25/10/2026: **falha no patch #1; nenhum root** |
 
 SM-S921B, SM-S926U, outros S24, HZH4 e demais firmwares são bloqueados. Não há fallback aproximado nem opção para forçar o perfil.
+
+### Resultado físico desta revisão
+
+Em 25/10/2026, o teste no aparelho alvo chegou a `patched 1312 bytes` para `crash_dump64`, mas o readback não confirmou a escrita: `79/82 bad (round 4)`, seguido de `patch #1 failed: -1` e DirtyFrag `rc=3`.
+
+A execução parou **antes** do patch #2, do `df_self`, do `libc++`, do deploy e de qualquer comando `ksud`/módulo KernelSU. Não houve `id -u = 0`, root parcial ou evidência de KernelSU ativo. Portanto, trocar Manager, `kko`, `vermagic` ou etapas posteriores não corrige esta falha.
+
+Reinicie o aparelho antes de qualquer nova tentativa e preserve o log. Não apresente outra compilação da mesma cadeia como correção sem uma primitiva/abordagem realmente diferente e validada.
 
 ## Cadeia adaptada
 

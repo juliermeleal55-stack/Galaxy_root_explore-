@@ -130,7 +130,7 @@ jobs:
           - `arm64-v8a`;
           - KernelSU Manager Samsung `me.weishu.kernelsu`, versionCode **32687**, disponível em https://github.com/diabl0w/KernelSU/releases/tag/samsung-v2.2 .
 
-          **Não houve validação física de compatibilidade ou root em EZIF.** SM-S921B, SM-S926U, outros S24, HZH4 e qualquer outro firmware são bloqueados. Não force o perfil.
+          **Resultado físico em 25/10/2026: FALHOU no patch #1 do DirtyFrag (`79/82 bad`, `rc=3`), antes do root e do KernelSU.** Este APK não é uma correção validada; não repita a mesma cadeia como se o problema fosse do Manager ou do módulo. SM-S921B, SM-S926U, outros S24, HZH4 e qualquer outro firmware são bloqueados. Não force o perfil.
 
           ### Implementação deste teste
 

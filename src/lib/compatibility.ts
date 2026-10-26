@@ -135,9 +135,9 @@ function evaluateMethod(method: RootMethod, device: DeviceInfo): MethodEvaluatio
     return {
       methodId: method.id,
       status: 'ready',
-      title: derived ? 'Port derivado não validado' : communityOnly ? 'Executor experimental disponível' : 'Perfil verificado',
+      title: derived ? 'Port derivado — teste físico falhou' : communityOnly ? 'Executor experimental disponível' : 'Perfil verificado',
       reason: derived
-        ? 'Firmware e KMI correspondem ao teste EZIF derivado. Não houve validação física; o clique executa uma tentativa real com risco de panic/reboot.'
+        ? 'Firmware e KMI correspondem ao teste EZIF derivado. A tentativa física falhou no patch #1 do DirtyFrag; o clique executa uma tentativa real com risco de panic/reboot.'
         : communityOnly
           ? 'Firmware e kernel correspondem ao alvo com evidência comunitária. Execute somente com preflight nativo.'
           : 'Há correspondência exata e validação em aparelho. Execute somente com preflight nativo.',

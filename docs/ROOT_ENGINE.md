@@ -2,7 +2,7 @@
 
 ## Escopo
 
-Este documento descreve somente o build separado para **SM-S926B / e2s / S926BXXUHEZIF**. A implementação parte da 0.3.3 e não reutiliza a rota V11/HZH4. Não há evidência física de root ou compatibilidade EZIF nesta revisão.
+Este documento descreve somente o build separado para **SM-S926B / e2s / S926BXXUHEZIF**. A implementação parte da 0.3.3 e não reutiliza a rota V11/HZH4. O teste físico de 25/10/2026 falhou no patch #1 do DirtyFrag (`79/82 bad`, `rc=3`); não há evidência de root ou compatibilidade EZIF.
 
 ## Gates antes da exploração
 
@@ -58,4 +58,4 @@ O Manager Samsung pode ocultar `/proc/modules` depois do carregamento. Por isso 
 
 ## Verificação
 
-`scripts/verify_e2s_engine.py` exige hashes do par oficial, assets legados removidos, preflight, adaptador ELF, wrapper síncrono com `debug info`, duas provas `id -u`, log privado e ausência de autoboot. A CI baixa `ksud` e `kko` com tamanho/hash fixos antes dessa verificação. Nenhum desses testes substitui um teste físico controlado no SM-S926B EZIF.
+`scripts/verify_e2s_engine.py` exige hashes do par oficial, assets legados removidos, preflight, adaptador ELF, wrapper síncrono com `debug info`, duas provas `id -u`, log privado e ausência de autoboot. A CI baixa `ksud` e `kko` com tamanho/hash fixos antes dessa verificação. Nenhum desses testes substitui um teste físico controlado no SM-S926B EZIF; o teste real desta revisão parou no patch #1, portanto os estágios posteriores continuam sem validação física.

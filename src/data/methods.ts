@@ -11,9 +11,9 @@ export const ROOT_METHODS: RootMethod[] = [
     vulnerability: 'CVE-2026-43284',
     kind: 'temporary-exploit',
     maturity: 'research',
-    summary: 'Teste experimental separado somente para SM-S926B/EZIF.',
+    summary: 'Teste experimental separado para SM-S926B/EZIF; a tentativa física falhou no DirtyFrag.',
     description:
-      'A cadeia 0.3.3 usa DirtyFrag, daemon uid=0 e KernelSU 32687. O df_self android14-6.1 preserva seu binário original e adapta somente .modinfo em memória para o release completo lido no aparelho. O KernelSU usa o par oficial ksud/kko: ksud insmod síncrono, debug info e install/estágios; não usa o insmod da plataforma. Não houve validação física EZIF; outros modelos e firmwares permanecem bloqueados.',
+      'A cadeia 0.3.3 usa DirtyFrag, daemon uid=0 e KernelSU 32687. O df_self android14-6.1 preserva seu binário original e adapta somente .modinfo em memória para o release completo lido no aparelho. O KernelSU usa o par oficial ksud/kko: ksud insmod síncrono, debug info e install/estágios; não usa o insmod da plataforma. O teste físico EZIF falhou no patch #1 do DirtyFrag, antes do root e do KernelSU; outros modelos e firmwares permanecem bloqueados.',
     sourceUrl: 'https://github.com/kurtulusakyuz/dfroot-s21',
     sourceLabel: 'DFRoot S21 + diabl0w/KernelSU samsung-v2.2',
     supportedModels: ['SM-S926B'],
