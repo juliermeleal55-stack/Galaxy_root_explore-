@@ -1,81 +1,61 @@
-# Root Engine — S21 FE HZH4 experimental
+# Engine E2S/EZIF — 0.3.3-s24.1
 
-## Estado
+## Escopo
 
-A versão 0.3.3 integra uma tentativa **experimental e fisicamente não validada** para SM-G990E/HZH4, derivada de `kurtulusakyuz/dfroot-s21`, commit `5770730529430497d964dba91591df279e994c81`. A derivação dos módulos e seus limites estão documentados em [HZH4_RESEARCH.md](HZH4_RESEARCH.md).
+Este documento descreve somente o build separado para **SM-S926B / e2s / S926BXXUHEZIF**. A implementação parte da 0.3.3 e não reutiliza a rota V11/HZH4. Não há evidência física de root ou compatibilidade EZIF nesta revisão.
 
-O Root My Galaxy/GhostLock não é o executor desta versão. Nenhum payload de outro aparelho é reutilizado.
+## Gates antes da exploração
 
-## Alvo imutável
+O plugin Java e `patch_ko` no nativo devem concordar com:
 
-O plugin nativo aceita somente:
+- modelo `SM-S926B` e dispositivo `e2s`;
+- incremental `S926BXXUHEZIF`;
+- Android `17`, SDK `37`, ABI `arm64-v8a`;
+- release igual a `6.1.162-android14-11` ou com sufixo iniciado por `-`;
+- KernelSU Manager `me.weishu.kernelsu` versionCode `32687`;
+- consentimento pelo clique, app em foreground e nenhuma tentativa anterior consumida no boot.
 
-```text
-Build.MODEL                  SM-G990E
-Build.DEVICE                 r9s
-Build.VERSION.INCREMENTAL    G990EXXSOHZH4
-uname -r                     5.4.242-32179049-abG990EXXSOHZH4
-Build.VERSION.RELEASE        16
-SDK                          36
-ABI principal                arm64-v8a
-KernelSU manager             me.weishu.kernelsu / versionCode 32601
-```
+Outros modelos S24 e o perfil HZH4 não são equivalentes. O nativo repete as propriedades antes de modificar `crash_dump64`.
 
-Qualquer campo divergente impede `RootEngine.start`. O JavaScript não pode substituir esses valores. O release é lido sem root por `os.version`, com fallback para `/proc/sys/kernel/osrelease` e `/system/bin/uname -r`; vazio continua bloqueado. GYI3/Android 15, outros kernels e outros modelos permanecem bloqueados.
+## DirtyFrag e df_self
 
-## Sequência
+O seletor usa o KMI `android14-6.1`, mesmo com o sistema em Android 17. O arquivo `dirtyfrag-android14-6.1.ko` é o mesmo do upstream e possui `__versions` vazio.
 
-1. Clique do usuário, que também registra o consentimento, e app em primeiro plano.
-2. Nova avaliação nativa do alvo e do gerenciador.
-3. Verificação de tentativa anterior no mesmo boot.
-4. Seleção nativa exata de Android 16/5.4, sem fallback de Android.
-5. DirtyFrag/page-cache e patches temporários, com alvo FLAC confirmado pelo inventário HZH4 e probe nativo do último bloco antes da escrita.
-6. Espera dos marcadores de módulo e daemon; exit code isolado não basta.
-7. Probe do daemon e confirmação do marcador `uid=0`.
-8. Comando `id` registrado no log.
-9. Novo guard de foreground e carregamento do KernelSU.
-10. Verificação de `kernelsu` em `/proc/modules`, montagens e serviços; encerramento da janela e restauração nativa.
+`module_vermagic.c` cria uma cópia privada do ELF e substitui somente a entrada `vermagic` de `.modinfo` pelo release completo de `uname`. A nova `.modinfo` é anexada e seu cabeçalho de seção é atualizado. O adaptador falha se o módulo não for AArch64 ELF64, tiver CRCs, tiver `.modinfo` malformada ou não contiver exatamente uma entrada `vermagic`.
 
-A UI só apresenta “Root ativo” quando daemon/root e KernelSU estão presentes. Não há execução simulada na versão web.
+Os testes no host verificam determinismo e preservação do cabeçalho ELF, `.text`, símbolos, relocamentos e todas as demais seções. Isso valida a transformação, **não** a ABI do kernel EZIF.
 
-## Guards locais
+O destino vendor é fixo em `/vendor/lib64/libstagefright_flacdec.so`. Como não há inventário EZIF completo, `10448` bytes é apenas uma capacidade mínima conservadora, não o tamanho declarado da biblioteca. O nativo lê o último bloco necessário via `crash_dump`, grava o `df_self` e exige readback limpo antes do trigger.
 
-- preflight duplicado em TypeScript e Java;
-- consentimento obrigatório também verificado no plugin;
-- nenhum receiver de boot, serviço oculto ou início automático;
-- uma cadeia por vez e uma tentativa consumida por boot;
-- tela mantida ativa durante a operação;
-- nenhum download de payload em runtime;
-- hashes, transformação vermagic-only e commit upstream verificados na CI;
-- seleção nativa sem fallback aproximado de Android;
-- alvos vendor ausentes, menores ou divergentes do inventário HZH4 são rejeitados antes do patch;
-- readback incompleto do KO após cinco rodadas impede o carregamento do módulo;
-- comandos longos não são truncados pelo socket de 96 bytes quando não há poll autoritativo;
-- sem terminal root arbitrário exposto na UI.
+## Evidência de root e KernelSU
 
-## Efeitos e riscos
+1. O app aguarda os marcadores do daemon e faz o probe no socket `/dev/.sud`.
+2. `id -u` é executado pelo daemon e sua saída precisa ser exatamente `0`; fases ou marcadores isolados não bastam.
+3. `deploy.sh` instala o `ksud` oficial 32687 como arquivo real em `/data/adb/ksud`, o módulo oficial `android14-6.1` em `/dev/k.ko` e o wrapper E2S. O link antigo em `/data/adb/ksu/bin/ksud` é removido antes da cópia.
+4. `e2s-load.sh` executa sincronamente:
 
-- a tentativa HZH4 pode falhar por símbolos, ABI, CFI, RKP, DEFEX ou SELinux;
-- patches em page-cache e módulos podem provocar panic/reboot e perda de dados;
-- o engine pode encerrar processos em background para reduzir pressão de memória;
-- SELinux pode permanecer permissivo até o reboot;
-- configurações de zram/writeback podem ser alteradas pela cadeia upstream;
-- KernelSU, daemon e root devem deixar de existir no reboot;
-- arquivos de suporte em `/data/adb/ksu` e configurações do gerenciador podem permanecer;
-- não há garantia de Knox, Play Integrity, Zygisk ou recuperação automática.
+   ```sh
+   /data/adb/ksud insmod /dev/k.ko allow_shell=1
+   /data/adb/ksud debug info
+   /data/adb/ksud install
+   /data/adb/ksud post-fs-data
+   /data/adb/ksud services
+   /data/adb/ksud boot-completed
+   ```
 
-## Proveniência
+   O `debug info` precisa conter exatamente `version: 32687`, `uapi_version: 5` e `lkm: true`; a verificação é repetida ao final. O loader usa o `ksuinit` correspondente para relocar kallsyms, não o `insmod` da plataforma.
+5. O wrapper grava o código de saída real em `/dev/dfKsuRc`; o Java exige `0`. Um erro de `insmod`, identidade/UAPI, instalação ou estágio é uma falha, sem o retorno antecipado do `late-load`.
+6. Uma segunda chamada `id -u` precisa retornar exatamente `0`. Só então `RootSession.kernelSuConfirmed` é definido e o estágio final é emitido. O DF root isolado não é apresentado como sucesso do KernelSU.
 
-- `third_party/dfroot-s21`: fonte upstream fixado por submodule;
-- `android/app/src/main/jni`: árvore JNI local, com seleção Android 16 exata;
-- `android/app/src/main/java/df/root`: integração Java adaptada;
-- `android/app/src/main/assets`: artefatos upstream e `kko` HZH4 derivado;
-- `scripts/build_hzh4_port.py`: derivação reproduzível e verificação estrutural;
-- `scripts/verify_s21_engine.py`: commit, SHA-256, integridade e política de autoboot;
-- `NOTICE` e `LICENSE`: créditos e GPL-2.0.
+O Manager Samsung pode ocultar `/proc/modules` depois do carregamento. Por isso a visibilidade desse arquivo não é usada para anular uma conclusão já validada por `debug info`, `ksud rc=0` e root real. Em um processo novo, a flag process-local não sobrevive.
 
-O `deploy.sh` deriva o diretório privado de `$0`, evitando o pacote `df.root` hardcoded. O runner usa o pacote real do app e `RootSession.foreground`.
+## Artefatos e persistência
 
-## Outros firmwares
+- Nenhum flash de boot, AP ou vbmeta e nenhum desbloqueio de bootloader.
+- O módulo/root é temporário até o reboot; arquivos em `/data/adb` podem persistir.
+- O log é anexado a `s24-ezif-root.log` no armazenamento privado, limitado a aproximadamente 2 MB, e pode ser restaurado após falha/reboot.
+- Não há receiver de boot, Shizuku ou promessa de execução em segundo plano.
 
-Não basta alterar strings do preflight ou `vermagic`. Cada novo alvo exige revisão dos artefatos, imports, ABI, DEFEX/RKP/CFI e validação física. O caso HZH4 continua classificado como experimento até essa evidência existir.
+## Verificação
+
+`scripts/verify_e2s_engine.py` exige hashes do par oficial, assets legados removidos, preflight, adaptador ELF, wrapper síncrono com `debug info`, duas provas `id -u`, log privado e ausência de autoboot. A CI baixa `ksud` e `kko` com tamanho/hash fixos antes dessa verificação. Nenhum desses testes substitui um teste físico controlado no SM-S926B EZIF.

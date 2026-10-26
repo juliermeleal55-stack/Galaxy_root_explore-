@@ -1,78 +1,58 @@
-# Arquitetura — v0.3.3
+# Arquitetura ativa — S24+ EZIF
 
-## Objetivo
+Tentativa de root temporário autorizado para um único **SM-S926B/e2s/S926BXXUHEZIF**, em uma tela mínima baseada na 0.3.3. O port é experimental e sem validação física; compatibilidade aproximada e sucesso simulado são falhas de segurança.
 
-Tentativa de root temporário autorizado para um único SM-G990E/HZH4, em uma tela mínima. O port é experimental e sem validação física; compatibilidade aproximada e sucesso simulado são falhas de segurança.
+## Interface e controller
 
-## Fluxo principal
+`App.tsx` renderiza somente `OneClickRootPage`. O botão chama `RootEngine.start({acceptedRisk:true})`; não há páginas internas, autoboot ou Shizuku. `RootEnginePlugin` mantém executor próprio, guarda de foreground, uma tentativa por boot, status do aparelho/Manager e eventos de log/progresso.
 
-```text
-Aparelho real
-  -> OneClickRootPage: status e clique autorizado + app visível
-  -> RootEnginePlugin.start
-  -> RootTarget: validação nativa independente
-  -> ExploitRunner / df_self / df_sh
-  -> daemon root + id
-  -> KernelSU + montagens + serviços
-  -> statusRoot por poll
-```
+`RootLogStore` grava o log no armazenamento privado. A UI o restaura ao abrir sem transformar o conteúdo em evidência de root.
 
-O app web não executa diagnóstico nem root: o botão é informativo e desabilitado sem Capacitor.
+## Preflight em duas camadas
 
-## Camadas
+- `RootTarget`: modelo, codinome, firmware, KMI, Android 17/API 37 e ABI;
+- `native_ezif_preflight`: propriedades Android e `uname` antes do primeiro patch;
+- Manager Samsung 32687 exigido pelo controller;
+- `KernelInfo`: `os.version`, `/proc/sys/kernel/osrelease` e `uname -r`.
 
-| Camada | Responsabilidade |
+## Native engine
+
+| Componente | Função |
 | --- | --- |
-| `src/App.tsx` | renderiza somente a experiência de um clique |
-| `src/pages/OneClickRootPage.tsx` | botão, preflight, eventos de progresso, status e log |
-| `src/plugins/rootEngine.ts` | contrato tipado do plugin e eventos |
-| `src/data/methods.ts` | evidência pública, alvo exato e limites das rotas |
-| `src/lib/compatibility.ts` | gates web fail-closed |
-| `src/lib/boot/` | parsing local e análise estática de boot v0–v4 |
-| `RootEnginePlugin.java` | lifecycle, controller, foreground e ponte Capacitor |
-| `RootTarget.java` | modelo/kernel/Android/ABI/gerenciador nativos |
-| `ExploitRunner.java` | cadeia S21 adaptada, polls e janela de patches |
-| `RootSession.java` | estado compartilhado de foreground com `MainActivity` |
-| `third_party/dfroot-s21` | fonte e artefatos upstream em commit fixado |
-| `android/app/src/main/jni` | engine local com seleção exata Android 16/5.4 |
-| `scripts/build_hzh4_port.py` | derivação vermagic-only reproduzível |
-| `scripts/verify_s21_engine.py` | proveniência, hashes e política de autoboot |
+| `exp.c` | DirtyFrag, patches, gates, probes, readback e trigger |
+| `libcxx.S` | shellcode da cadeia 0.3.3/dfroot-s21 |
+| `splicehelper.c` | acesso vendor via domínio `crash_dump` |
+| `module_vermagic.c` | cópia do ELF e substituição controlada somente de `.modinfo` |
+| `dirtyfrag-android14-6.1.ko` | df_self original, hash fixo e `__versions` vazio |
+| `VendorTarget` | caminho fixo e capacidade mínima, sem inventário inventado |
 
-## Contrato nativo
+O destino `/vendor/lib64/libstagefright_flacdec.so` é sondado via `crash_dump`; nenhum bloco parcial pode ser aceito. O sufixo do release é lido no aparelho, não derivado de outro firmware.
 
-- `preflightRoot`: devolve alvo, `ready`, razões e gerenciador;
-- `startRoot`: exige consentimento e devolve apenas que a cadeia foi iniciada;
-- `statusRoot`: expõe `running`, `rooted`, `kernelSuLoaded`, `attemptConsumed` e `foreground`;
-- `cancelRoot`: impede que uma cadeia ainda não iniciada execute;
-- `rootProgress`: evento unidirecional com estágio e log sanitizado.
+## KernelSU e evidência
 
-`startRoot` não representa sucesso. A UI depende de `statusRoot` e de marcadores reais de daemon/root/módulo.
+Depois do daemon, `id -u` precisa imprimir exatamente `0`. `deploy.sh` instala o `ksud` oficial 32687 como arquivo real em `/data/adb/ksud`, o módulo oficial em `/dev/k.ko` e `e2s-load.sh`; ele remove o link legado antes da cópia para evitar um ciclo de symlinks.
 
-## Boundaries de segurança
+O wrapper executa `ksud insmod /dev/k.ko allow_shell=1` de forma síncrona. Em seguida exige `debug info` com `version: 32687`, `uapi_version: 5` e `lkm: true`, e roda `install`, `post-fs-data`, `services` e `boot-completed`. O rc gravado em `/dev/dfKsuRc` só é zero depois de todas essas etapas. O Java exige rc zero e repete `id -u` antes do estágio final.
 
-1. Sem autoexecução, receiver de boot ou download de payload.
-2. Consentimento do clique verificado no plugin, não apenas na interface.
-3. Executor fail-closed no Java, mesmo se a web for modificada.
-4. Uma cadeia por vez e uma tentativa consumida por boot.
-5. Foreground exigido antes do exploit e antes do LKM.
-6. Exit code isolado não prova root; são necessários marcadores de conteúdo.
-7. Buffer de comando limitado: comandos longos sem poll autoritativo são rejeitados.
-8. Root ativo só com daemon/root e KernelSU confirmados.
-9. Log visível ao usuário; sem endpoint de telemetria.
-10. Assets com hash e código correspondente versionado.
+O módulo HZH4, o `insmod` da plataforma e os scripts `mrun` não participam. O Manager não é aberto pela cadeia; o log privado permanece disponível para auditoria.
 
-## Build
+## Proveniência e CI
 
-Web e workers são empacotados pelo Vite. O Android usa Capacitor 8.5.3, Gradle/AGP 9.2.1, JDK 21, NDK 27.2 e CMake 3.22.1. O executor S21 produz `libexp.so`; `libkpatch.so`/`libpatch.so`/`kpatch` são copiados do snapshot upstream e cobertos por verificação de integridade/procedência. O APK é arm64-only para não sugerir cobertura de outras arquiteturas.
+| Arquivo | Função |
+| --- | --- |
+| `scripts/fetch_e2s_ksu.py` | baixa o par oficial Samsung 32687 (`ksud` + `kko`) com tamanho/hash fixos |
+| `scripts/module_vermagic_test.py` | compila/testa o adaptador C no host |
+| `scripts/verify_e2s_engine.py` | proveniência, hashes, cadeia e política de autoboot |
+| `.github/workflows/validate.yml` | testes web/Python/JVM, NDK, APK e prerelease `[release]` |
 
-## Dados e rede
+O repositório permanece privado e o APK é distribuído por GitHub Releases. Nenhum CI afirma root em hardware.
 
-O executor não baixa payloads. A única rede normal da web é o serviço de desenvolvimento do Vite; Capacitor usa um servidor local de assets. Boot Lab e relatórios permanecem locais. Não há endpoint de produção, analytics ou ADB iniciado pelo Android.
+## Não validado
 
-## Validação e limites
+- root, carregamento de módulo ou recuperação em SM-S926B/EZIF físico;
+- kernel EZIF e `Module.symvers` completos;
+- imports, layouts, CFI/PAC, RKP, DEFEX e SELinux do alvo;
+- inventário vendor completo;
+- causa de qualquer reboot sem log final.
 
-- CI: engine verifier, 29 testes TypeScript, 6 Python, 11 JVM, build web e APK debug.
-- Assinatura: debug enquanto não houver identidade release protegida.
-- Não executado pelo projeto: root HZH4 em hardware físico e recuperação após falha real.
-
-“Compila” e “o vermagic corresponde” não equivalem a “root validado no aparelho”.
+Documentos HZH4 restantes são históricos e não descrevem o executor ativo desta linha.

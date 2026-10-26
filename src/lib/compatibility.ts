@@ -24,11 +24,18 @@ const MAGISK_FIELDS: DeviceField[] = ['model', 'firmware', 'buildFingerprint', '
 function targetMatches(target: FirmwareTarget, device: DeviceInfo): boolean {
   const model = normalizeModel(device.model);
   const codename = normalizeCodename(device.codename);
+  const kernel = device.kernelRelease.trim();
+  const kernelMatches = target.kernelReleasePrefix
+    ? kernel === target.kernelRelease || kernel.startsWith(`${target.kernelRelease}-`)
+    : kernel === target.kernelRelease;
   return (
     target.models.map(normalizeModel).includes(model) &&
     target.codenames.map(normalizeCodename).includes(codename) &&
     target.firmware === device.firmware.trim() &&
-    target.kernelRelease === device.kernelRelease.trim() &&
+    kernelMatches &&
+    (!target.androidRelease || target.androidRelease === device.androidRelease.trim()) &&
+    (!target.sdk || target.sdk === device.sdk.trim()) &&
+    (!target.abi || target.abi === device.abi.trim()) &&
     (!target.buildFingerprint || target.buildFingerprint === device.buildFingerprint.trim())
   );
 }
@@ -48,12 +55,12 @@ function evaluateGhostlock(device: DeviceInfo): MethodEvaluation {
     };
   }
 
-  if (model === 'SM-G990E' || normalizeCodename(device.codename) === 'r9s') {
+  if (model === 'SM-S926B' || normalizeCodename(device.codename) === 'e2s') {
     return {
       methodId: 'ghostlock',
       status: 'unsupported',
-      title: 'Sem alvo para Exynos',
-      reason: 'O catálogo upstream desta fotografia não contém SM-G990E/r9s. Perfis r9q são proibidos neste alvo.',
+      title: 'Sem alvo EZIF integrado',
+      reason: 'Documentação E2S de outra build não comprova compatibilidade com S926BXXUHEZIF; nenhum payload DZDR será reutilizado.',
       missingFields,
       canExecute: false,
     };
@@ -93,7 +100,7 @@ function evaluateMethod(method: RootMethod, device: DeviceInfo): MethodEvaluatio
       methodId: method.id,
       status: 'unsupported',
       title: 'Fora do escopo inicial',
-      reason: `Este incremento avalia somente SM-G990E; ${model} não será tratado como equivalente.`,
+      reason: `Este teste avalia somente SM-S926B; ${model} não será tratado como equivalente.`,
       missingFields,
       canExecute: false,
     };
@@ -104,7 +111,7 @@ function evaluateMethod(method: RootMethod, device: DeviceInfo): MethodEvaluatio
       methodId: method.id,
       status: 'needs-data',
       title: 'Confirme o codinome',
-      reason: 'O modelo sugere S21 FE Exynos, mas r9s precisa ser confirmado pelo diagnóstico.',
+      reason: 'O modelo sugere Galaxy S24+, mas e2s precisa ser confirmado pelo diagnóstico.',
       missingFields,
       canExecute: false,
     };
@@ -115,7 +122,7 @@ function evaluateMethod(method: RootMethod, device: DeviceInfo): MethodEvaluatio
       methodId: method.id,
       status: 'unsupported',
       title: 'Variante incompatível',
-      reason: `${model}/${codename} não corresponde ao alvo SM-G990E/r9s desta fase.`,
+      reason: `${model}/${codename} não corresponde ao alvo SM-S926B/e2s deste teste.`,
       missingFields,
       canExecute: false,
     };
@@ -130,7 +137,7 @@ function evaluateMethod(method: RootMethod, device: DeviceInfo): MethodEvaluatio
       status: 'ready',
       title: derived ? 'Port derivado não validado' : communityOnly ? 'Executor experimental disponível' : 'Perfil verificado',
       reason: derived
-        ? 'Firmware e kernel correspondem ao port HZH4 derivado. Não houve teste físico; o clique executa uma tentativa real com risco de panic/reboot.'
+        ? 'Firmware e KMI correspondem ao teste EZIF derivado. Não houve validação física; o clique executa uma tentativa real com risco de panic/reboot.'
         : communityOnly
           ? 'Firmware e kernel correspondem ao alvo com evidência comunitária. Execute somente com preflight nativo.'
           : 'Há correspondência exata e validação em aparelho. Execute somente com preflight nativo.',

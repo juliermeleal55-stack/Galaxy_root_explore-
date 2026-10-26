@@ -7,15 +7,15 @@ import { ROOT_MANAGER_URL, RootEngine, type RootStatus } from '../plugins/rootEn
 const PROJECTS = [
   { label: 'DFRoot', url: 'https://github.com/diabl0w/DFRoot' },
   { label: 'DFRoot S21', url: 'https://github.com/kurtulusakyuz/dfroot-s21' },
-  { label: 'KernelSU 32601', url: ROOT_MANAGER_URL },
+  { label: 'KernelSU 32687', url: ROOT_MANAGER_URL },
   { label: 'Root My Galaxy', url: 'https://github.com/BuSung-dev/Root-My-Galaxy' },
 ];
 
 function managerDescription(status: RootStatus | null): string {
   if (!status) return 'aguardando Android';
-  if (status.managerInstalled) return 'KernelSU 32601 detectado';
-  if (status.managerDetected) return `KernelSU ${status.managerVersion} detectado · necessário 32601`;
-  return 'KernelSU não detectado · instale a versão 32601';
+  if (status.managerInstalled) return 'KernelSU Samsung 32687 detectado';
+  if (status.managerDetected) return `KernelSU ${status.managerVersion} detectado · necessário 32687`;
+  return 'KernelSU não detectado · instale a versão Samsung 32687';
 }
 
 export function OneClickRootPage() {
@@ -23,6 +23,7 @@ export function OneClickRootPage() {
   const [status, setStatus] = useState<RootStatus | null>(null);
   const [starting, setStarting] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
+  const [restoredLog, setRestoredLog] = useState(false);
   const [error, setError] = useState('');
   const consoleEnd = useRef<HTMLDivElement>(null);
 
@@ -36,6 +37,23 @@ export function OneClickRootPage() {
       setStarting(false);
       setError(cause instanceof Error ? cause.message : String(cause));
     }
+  }, [isNative]);
+
+  useEffect(() => {
+    if (!isNative) return;
+    let disposed = false;
+    const restore = async () => {
+      try {
+        const saved = await RootEngine.getSavedLog();
+        if (disposed || !saved.log) return;
+        setLogs(saved.log.split('\n').filter((line) => line.trim()).slice(-1200));
+        setRestoredLog(true);
+      } catch {
+        // A unreadable diagnostic file must not disable the native preflight.
+      }
+    };
+    void restore();
+    return () => { disposed = true; };
   }, [isNative]);
 
   useEffect(() => {
@@ -79,6 +97,7 @@ export function OneClickRootPage() {
     setError('');
     if (!isNative || !status?.supported || status.attemptConsumed) return;
     setLogs([]);
+    setRestoredLog(false);
     setStarting(true);
     try {
       const result = await RootEngine.start({ acceptedRisk: true });
@@ -107,18 +126,19 @@ export function OneClickRootPage() {
           : consumed
             ? 'REINICIE PARA TENTAR NOVAMENTE'
             : blocked
-              ? status.targetSupported ? 'INSTALE O KERNELSU 32601 COMPATÍVEL' : 'ROOT INDISPONÍVEL NESTE FIRMWARE'
+              ? status.targetSupported ? 'INSTALE O KERNELSU 32687 COMPATÍVEL' : 'ROOT INDISPONÍVEL NESTE FIRMWARE'
               : 'OBTER ROOT TEMPORÁRIO';
   const disabled = !isNative || active || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.3',
+    '* app version: 0.3.3-s24.1',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
     `* kernel version: ${status?.kernelRelease || 'aguardando Android'}`,
     `* manager: ${managerDescription(status)}`,
-    '* port: HZH4 experimental derivado · sem validação física',
+    '* port: E2S/EZIF experimental separado · sem validação física',
+    '* log: salvo continuamente no armazenamento privado',
   ];
 
   return (
@@ -126,7 +146,7 @@ export function OneClickRootPage() {
       <header className="minimal-header">
         <div>
           <h1>Galaxy Root</h1>
-          <p>S21 FE · root temporário autorizado</p>
+          <p>Galaxy S24+ · teste EZIF autorizado</p>
         </div>
         <a href="https://github.com/juliermeleal55-stack/Galaxy_root_explore-" target="_blank" rel="noreferrer" aria-label="Abrir este projeto no GitHub">
           <Github size={27} />
@@ -139,7 +159,7 @@ export function OneClickRootPage() {
           {running ? <Loader2 size={22} className="spin" /> : active ? <ShieldCheck size={22} /> : <Zap size={22} />}
           <span>{buttonLabel}</span>
         </button>
-        <p className="minimal-consent">O botão executa somente após preflight nativo. Ao iniciar, você aceita os riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
+        <p className="minimal-consent">Teste experimental somente para SM-S926B/EZIF, com DirtyFrag e KernelSU. O botão exige preflight nativo; ao iniciar, você aceita riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
       </section>
 
       <section className="minimal-console" aria-label="Informações e log do root" aria-live="polite">
@@ -148,6 +168,7 @@ export function OneClickRootPage() {
         {!isNative && <div>* modo web: o executor existe somente no APK Android.</div>}
         {status?.reasons.map((reason) => <div key={reason}>* bloqueio: {reason}</div>)}
         {consumed && <div>* tentativa deste boot já consumida; reinicie o aparelho.</div>}
+        {restoredLog && <div>* log da tentativa anterior restaurado do armazenamento privado.</div>}
         {active && <div>*** ROOT + KERNELSU ATIVOS ATÉ O REBOOT ***</div>}
         {error && <div className="minimal-error">ERRO: {error}</div>}
         {logs.map((line, index) => <div key={`${index}-${line.slice(0, 20)}`}>{line}</div>)}

@@ -1,25 +1,15 @@
 #!/system/bin/sh
-# deploy.sh: DFRoot asset'lerini hedeflere dagitir (tek sudShell cagrisi).
-# Chamada: sh /caminho/privado/do/app/deploy.sh
-# 70-karakter sudShell sinirina takilmamak icin toplu is burada.
+# Deploy the matched official 32687 pair without legacy symlink cycles.
 S=${0%/*}
 D=/data/adb/ksu
 log() { echo "deploy: $1"; }
-# Dizinler KOPYADAN ONCE (ilk kurulumda /data/adb yok; 2>/dev/null cp
-# hatalarini da yutar => mrun.sh ENOENT'un rapor edilen sekli).
-mkdir -p "$D/bin"
-cp "$S/mrun.sh" "$S/ksudshim.sh" "$D/" 2>/dev/null
-[ -f "$D/mrun.sh" ] || log "FAIL mrun.sh copy"
-chmod 755 "$D/mrun.sh" "$D/ksudshim.sh" 2>/dev/null
-cp "$S/su" "$D/bin/su" 2>/dev/null
-cp "$S/ksud" "$D/bin/ksud" 2>/dev/null
-cp "$S/ksudrain" "$D/bin/ksudrain" 2>/dev/null
-cp "$S/ksuev" "$D/bin/ksuev" 2>/dev/null
-cp "$S/busybox" "$D/bin/busybox" 2>/dev/null
-[ -f "$D/bin/su" ] || log "FAIL bin copies"
-chmod 755 "$D/bin/su" "$D/bin/ksud" "$D/bin/ksudrain" "$D/bin/ksuev" "$D/bin/busybox" 2>/dev/null
-chmod 755 "$D" "$D/bin" 2>/dev/null
-chmod 755 /data/adb 2>/dev/null
-ln -sf "$D/bin/ksud" /data/adb/ksud 2>/dev/null
-sh "$D/mrun.sh" hint 2>/dev/null
-log "done"
+umask 022
+mkdir -p "$D/bin" || exit 1
+rm -f "$D/bin/ksud" /data/adb/ksud /dev/k.ko || exit 1
+cp "$S/ksud" /data/adb/ksud || exit 1
+cp "$S/kko" /dev/k.ko || exit 1
+cp "$S/e2s-load.sh" "$D/e2s-load.sh" || exit 1
+chmod 755 /data/adb/ksud "$D/e2s-load.sh" || exit 1
+chmod 644 /dev/k.ko || exit 1
+chmod 755 "$D" "$D/bin" /data/adb 2>/dev/null
+log "official 32687 userspace and android14-6.1 module ready"

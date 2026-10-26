@@ -8,20 +8,36 @@ This distribution includes a modified integration of:
 - DFRoot for S21, Copyright kurtulusakyuz and contributors, derived from DFRoot:
   https://github.com/kurtulusakyuz/dfroot-s21
   Integrated source snapshot: 5770730529430497d964dba91591df279e994c81
-- KernelSU kernel components and manager-related artifacts, GPL-2.0 where
-  indicated in their source tree: https://github.com/tiann/KernelSU
+- KernelSU Samsung userspace, android14-6.1 kernel module and Manager ecosystem:
+  https://github.com/diabl0w/KernelSU
+  Release/tag: samsung-v2.2
+  Tag commit: b38f4096f33632ad5871dc3fff0ec426e23c9358
+  Official asset: ksud-aarch64-linux-android, 6434880 bytes
+  SHA-256: 3934878b5d01ab9f1dfdadbbb67505c7524090de1574719308211b26f0988f72
+  Official asset: lkm-aarch64-android14-6.1_kernelsu.ko, 427008 bytes
+  SHA-256: 658677147636d426bce5f6acffc7d12e4c45b2964e26265d4356569f100cd1c4
+  KernelSU is GPL-2.0 where indicated in its corresponding source tree.
 - DirtyFrag research credits retained by upstream: LSPromise, DFReroot,
   DirtyInit and the original researchers named in the DFRoot documentation.
-- BusyBox 1.36.1-osm0sis, GPL-2.0. Upstream source:
-  https://git.busybox.net/busybox (tag 1_36_1); Android NDK patches/configs:
-  https://github.com/osm0sis/android-busybox-ndk
+- BusyBox 1.36.1-osm0sis, GPL-2.0, including assets embedded by KernelSU.
+  Upstream source: https://git.busybox.net/busybox (tag 1_36_1);
+  Android NDK patches/configs: https://github.com/osm0sis/android-busybox-ndk
 
 The full dfroot-s21 corresponding source tree is referenced as a Git submodule
 in third_party/dfroot-s21. Local integration changes are visible in this
 repository, including dynamic application paths, the Capacitor controller,
-exact Android 16 selection, vendor target checks, and a reproducible HZH4
-vermagic-only derivation of the two reviewed 5.4 module binaries. The derived
-modules are experimental and are not represented as hardware-validated.
+exact E2S/EZIF preflight, vendor capacity/readback checks and the reviewed
+runtime .modinfo adapter. The original android14-6.1 df_self binary is retained
+byte-for-byte; its runtime metadata adaptation is experimental and is not
+represented as hardware-validated.
+
+The official samsung-v2.2 ksud and android14-6.1 module assets are fetched by
+scripts/fetch_e2s_ksu.py and accepted only with the pinned sizes and SHA-256
+values above. Their corresponding source is available at the referenced tag.
+The S24 wrapper invokes ksud insmod synchronously, checks debug info and runs
+install/post-fs-data/services/boot-completed. The old HZH4 module, platform
+insmod route and mrun support files are not used in this S24 test.
+
 No ownership of upstream projects is implied. Samsung, Galaxy and KernelSU
 names belong to their respective owners.
 

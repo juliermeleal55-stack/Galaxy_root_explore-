@@ -29,6 +29,10 @@ export interface FirmwareTarget {
   codenames: string[];
   firmware: string;
   kernelRelease: string;
+  kernelReleasePrefix?: boolean;
+  androidRelease?: string;
+  sdk?: string;
+  abi?: string;
   buildFingerprint?: string;
   verification: 'static-analysis' | 'community-reported' | 'device-tested' | 'experimental-derived';
   adapterIntegrated: boolean;

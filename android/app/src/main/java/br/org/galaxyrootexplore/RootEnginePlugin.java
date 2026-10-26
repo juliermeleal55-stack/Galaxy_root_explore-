@@ -2,7 +2,6 @@ package br.org.galaxyrootexplore;
 
 import android.content.Context;
 import android.content.pm.PackageInfo;
-import android.content.pm.PackageManager;
 import android.os.Build;
 import android.view.WindowManager;
 
@@ -25,10 +24,7 @@ import df.root.ExploitRunner;
 import df.root.IReporter;
 import df.root.RootSession;
 
-/**
- * Foreground-only, explicit-consent controller for the integrated DirtyFrag
- * chain. The native preflight is repeated here and cannot be relaxed by JS.
- */
+/** Foreground-only, explicit-consent controller for the separate E2S test chain. */
 @CapacitorPlugin(name = "RootEngine")
 public class RootEnginePlugin extends Plugin {
     private static final String MANAGER_PACKAGE = "me.weishu.kernelsu";
@@ -37,6 +33,7 @@ public class RootEnginePlugin extends Plugin {
     private volatile boolean running = false;
 
     private final IReporter reporter = message -> {
+        RootLogStore.append(getContext(), message);
         JSObject event = new JSObject();
         event.put("message", message);
         event.put("at", System.currentTimeMillis());
@@ -59,6 +56,13 @@ public class RootEnginePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void getSavedLog(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("log", RootLogStore.savedLog(getContext()));
+        call.resolve(result);
+    }
+
+    @PluginMethod
     public void start(PluginCall call) {
         if (!Boolean.TRUE.equals(call.getBoolean("acceptedRisk", false))) {
             call.reject("Confirmação explícita dos riscos necessária.");
@@ -68,19 +72,13 @@ public class RootEnginePlugin extends Plugin {
             call.reject("Já existe uma cadeia em execução.");
             return;
         }
-        if (isRooted() && isKernelSuLoaded()) {
-            JSObject result = status();
-            result.put("alreadyActive", true);
-            call.resolve(result);
-            return;
-        }
         RootTarget.Evaluation evaluation = evaluation();
         if (!evaluation.isTargetSupported()) {
             call.reject(String.join(" ", evaluation.getReasons()));
             return;
         }
         if (!isCompatibleManagerInstalled()) {
-            call.reject("Instale o KernelSU Manager compatível, versionCode 32601, antes de iniciar.");
+            call.reject("Instale o KernelSU Manager Samsung compatível, versionCode 32687, antes de iniciar.");
             return;
         }
         if (new File("/dev/df").exists()) {
@@ -92,6 +90,8 @@ public class RootEnginePlugin extends Plugin {
             return;
         }
 
+        RootSession.rootUidConfirmed = false;
+        RootSession.kernelSuConfirmed = false;
         running = true;
         keepScreenOn(true);
         rootExecutor.execute(this::runChain);
@@ -103,9 +103,10 @@ public class RootEnginePlugin extends Plugin {
     private void runChain() {
         Future<Integer> exploit = null;
         boolean nativeStarted = false;
+        Context context = getContext();
+        RootLogStore.start(context);
         try {
-            emitStage("preflight", "active", "Alvo HZH4 confirmado; iniciando com a tela aberta.");
-            Context context = getContext();
+            emitStage("preflight", "active", "Alvo SM-S926B/EZIF confirmado; iniciando com a tela aberta.");
             emitStage("exploit", "active", "Executando DirtyFrag e verificando o daemon.");
             exploit = exploitExecutor.submit(() -> ExploitRunner.run(context, reporter, false, false));
             nativeStarted = true;
@@ -130,20 +131,27 @@ public class RootEnginePlugin extends Plugin {
             if (!new File("/dev/dfROOTED").exists()) {
                 throw new IllegalStateException("O daemon respondeu, mas uid=0 não foi confirmado.");
             }
-            emitStage("root", "active", "Root temporário confirmado; validando identidade.");
-            if (!ExploitRunner.sudShell(reporter, "id", 20)) {
-                throw new IllegalStateException("A consulta de identidade root não concluiu.");
+            if (!ExploitRunner.confirmRootUid(reporter)) {
+                throw new IllegalStateException("A consulta real id -u não retornou exatamente 0.");
             }
+            RootSession.rootUidConfirmed = true;
+            emitStage("root", "active", "Root temporário confirmado por id -u = 0; validando KernelSU.");
 
             if (!RootSession.foreground) {
                 throw new IllegalStateException("Ativação interrompida: a janela precisa permanecer aberta.");
             }
-            emitStage("kernelsu", "active", "Carregando KernelSU e verificando módulos/montagens.");
+            emitStage("kernelsu", "active", "Executando ksud síncrono android14-6.1, install e estágios.");
             ExploitRunner.loadKsu(context, reporter);
-            if (!isKernelSuLoaded()) throw new IllegalStateException("KernelSU não apareceu em /proc/modules.");
+            if (!ExploitRunner.confirmRootUid(reporter)) {
+                throw new IllegalStateException("Root real não foi confirmado após o carregador KernelSU.");
+            }
+            RootSession.rootUidConfirmed = true;
+            RootSession.kernelSuConfirmed = true;
 
-            emitStage("complete", "active", "Root temporário + KernelSU ativos até o reboot.");
+            emitStage("complete", "active", "Root temporário + KernelSU confirmados até o reboot; validação física ainda necessária.");
         } catch (Throwable error) {
+            RootSession.rootUidConfirmed = false;
+            RootSession.kernelSuConfirmed = false;
             reporter.report("\nFALHA: " + error.getMessage() + "\n");
             emitStage("failed", "error", error.getMessage() == null ? "Falha na cadeia." : error.getMessage());
         } finally {
@@ -193,23 +201,22 @@ public class RootEnginePlugin extends Plugin {
         result.put("attemptConsumed", new File("/dev/df").exists());
         JSArray reasons = new JSArray();
         for (String reason : evaluation.getReasons()) reasons.put(reason);
-        if (evaluation.isTargetSupported() && !manager) reasons.put("KernelSU Manager 32601 compatível não detectado.");
+        if (evaluation.isTargetSupported() && !manager) reasons.put("KernelSU Manager Samsung 32687 compatível não detectado.");
         result.put("reasons", reasons);
         return result;
     }
 
     private boolean isRooted() {
-        return new File("/dev/dfROOTED").exists() && new File("/dev/dfm0").exists();
+        /* Markers are useful for progress, never sufficient for a success UI. */
+        return RootSession.rootUidConfirmed
+                && new File("/dev/dfROOTED").exists() && new File("/dev/dfm0").exists();
     }
 
     private boolean isKernelSuLoaded() {
-        try (BufferedReader reader = new BufferedReader(new FileReader("/proc/modules"))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                if (line.startsWith("kernelsu ")) return true;
-            }
-        } catch (Exception ignored) {}
-        return false;
+        /* Do not infer KernelSU success from /proc/modules: it may be hidden,
+         * stale or belong to an incompatible already-loaded module. This flag
+         * is set only after debug-info/rc evidence and a fresh id -u = 0. */
+        return RootSession.kernelSuConfirmed;
     }
 
     private String selinuxState() {
@@ -242,6 +249,7 @@ public class RootEnginePlugin extends Plugin {
     }
 
     private void emitStage(String stage, String state, String message) {
+        RootLogStore.append(getContext(), "[stage " + stage + "/" + state + "] " + message + "\n");
         JSObject event = new JSObject();
         event.put("stage", stage);
         event.put("state", state);

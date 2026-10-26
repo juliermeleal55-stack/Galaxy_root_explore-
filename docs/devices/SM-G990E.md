@@ -1,5 +1,7 @@
 # Registro do alvo: Galaxy S21 FE 5G Exynos
 
+> **Histórico:** este perfil está bloqueado e não é executado pela linha separada `0.3.3-s24.1`. O estado abaixo não representa uma correção HZH4 nem o build S24 ativo.
+
 ## Identidade
 
 | Campo | Valor esperado |

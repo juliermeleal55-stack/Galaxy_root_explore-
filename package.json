@@ -1,9 +1,9 @@
 {
   "name": "galaxy-root-explore",
-  "version": "0.3.3",
+  "version": "0.3.3-s24.1",
   "private": true,
   "type": "module",
-  "description": "Tentativa experimental de root temporário autorizado para o Galaxy S21 FE HZH4, com preflight nativo e log real.",
+  "description": "Teste experimental separado de root temporário para Galaxy S24+ SM-S926B EZIF, baseado na 0.3.3.",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
@@ -14,7 +14,7 @@
     "android:open": "cap open android",
     "collect:device": "python3 scripts/collect_device_info.py",
     "collect:usb": "python3 scripts/collect_usb_surface.py",
-    "verify:engine": "python3 scripts/verify_s21_engine.py"
+    "verify:engine": "python3 scripts/verify_e2s_engine.py"
   },
   "dependencies": {
     "@capacitor/android": "8.5.3",

@@ -1,5 +1,7 @@
 # Port experimental HZH4 — SM-G990E / Android 16
 
+> **Documento histórico:** não descreve o executor ativo da linha `0.3.3-s24.1`. Os scripts e módulos HZH4 referenciados abaixo foram removidos deste build S24; o trabalho HZH4 não é apresentado como concluído.
+
 Data da revisão: 24/10/2026.
 
 ## Alvo confirmado pelo usuário

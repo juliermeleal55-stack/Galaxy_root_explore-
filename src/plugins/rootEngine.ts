@@ -42,6 +42,7 @@ export interface RootLogEvent {
 
 interface RootEngineContract {
   getStatus(): Promise<RootStatus>;
+  getSavedLog(): Promise<{ log: string }>;
   start(options: { acceptedRisk: boolean }): Promise<RootStatus & { started?: boolean }>;
   addListener(event: 'rootLog', callback: (event: RootLogEvent) => void): Promise<PluginListenerHandle>;
   addListener(event: 'rootProgress', callback: (event: RootProgressEvent) => void): Promise<PluginListenerHandle>;
@@ -50,4 +51,4 @@ interface RootEngineContract {
 
 export const RootEngine = registerPlugin<RootEngineContract>('RootEngine');
 
-export const ROOT_MANAGER_URL = 'https://github.com/kurtulusakyuz/dfroot-s21/releases/tag/o1s-HZC2-v3';
+export const ROOT_MANAGER_URL = 'https://github.com/diabl0w/KernelSU/releases/tag/samsung-v2.2';

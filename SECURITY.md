@@ -2,7 +2,7 @@
 
 ## Escopo
 
-A versão 0.3.3 contém um executor de root experimental para um alvo exato. Problemas prioritários incluem:
+A versão 0.3.3-s24.1 contém um executor de root experimental separado para SM-S926B/EZIF. Problemas prioritários incluem:
 
 - correspondência incorreta entre aparelhos, kernels ou firmwares;
 - bypass do preflight nativo, consentimento ou guard de foreground;

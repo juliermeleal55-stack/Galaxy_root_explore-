@@ -1,11 +1,8 @@
 import type { RootMethod } from '../types';
 
-export const CATALOG_SNAPSHOT_DATE = '2026-10-24';
+export const CATALOG_SNAPSHOT_DATE = '2026-10-25';
 
-/**
- * Catálogo deliberadamente pequeno e auditável. Um modelo semelhante nunca é
- * tratado como um alvo de firmware. O catálogo não inventa alvos nem libera perfis aproximados.
- */
+/** A model or KMI resemblance never authorizes another firmware target. */
 export const ROOT_METHODS: RootMethod[] = [
   {
     id: 'dfroot',
@@ -14,34 +11,38 @@ export const ROOT_METHODS: RootMethod[] = [
     vulnerability: 'CVE-2026-43284',
     kind: 'temporary-exploit',
     maturity: 'research',
-    summary: 'Port experimental derivado somente para o firmware HZH4.',
+    summary: 'Teste experimental separado somente para SM-S926B/EZIF.',
     description:
-      'A cadeia é derivada do DFRoot for S21 e usa DirtyFrag, daemon uid=0 e KernelSU. O port HZH4 reutiliza o resolver em runtime e altera somente o vermagic dos módulos 5.4, com seleção Android 16 e guarda de tamanho do alvo vendor. Não houve validação física; GYI3 e todas as outras builds permanecem bloqueados.',
+      'A cadeia 0.3.3 usa DirtyFrag, daemon uid=0 e KernelSU 32687. O df_self android14-6.1 preserva seu binário original e adapta somente .modinfo em memória para o release completo lido no aparelho. O KernelSU usa o par oficial ksud/kko: ksud insmod síncrono, debug info e install/estágios; não usa o insmod da plataforma. Não houve validação física EZIF; outros modelos e firmwares permanecem bloqueados.',
     sourceUrl: 'https://github.com/kurtulusakyuz/dfroot-s21',
-    sourceLabel: 'kurtulusakyuz/dfroot-s21',
-    supportedModels: ['SM-G990E'],
-    supportedCodenames: ['r9s'],
+    sourceLabel: 'DFRoot S21 + diabl0w/KernelSU samsung-v2.2',
+    supportedModels: ['SM-S926B'],
+    supportedCodenames: ['e2s'],
     targets: [
       {
-        id: 'r9s-G990EXXSOHZH4-dirtyfrag',
-        models: ['SM-G990E'],
-        codenames: ['r9s'],
-        firmware: 'G990EXXSOHZH4',
-        kernelRelease: '5.4.242-32179049-abG990EXXSOHZH4',
+        id: 'e2s-S926BXXUHEZIF-dirtyfrag',
+        models: ['SM-S926B'],
+        codenames: ['e2s'],
+        firmware: 'S926BXXUHEZIF',
+        kernelRelease: '6.1.162-android14-11',
+        kernelReleasePrefix: true,
+        androidRelease: '17',
+        sdk: '37',
+        abi: 'arm64-v8a',
         verification: 'experimental-derived',
         adapterIntegrated: true,
       },
     ],
     requirements: [
-      'SM-G990E/r9s, Android 16 e arm64-v8a',
-      'Firmware G990EXXSOHZH4 e kernel 32179049 exatos',
-      'KernelSU Manager compatível, versionCode 32601',
+      'SM-S926B/e2s, Android 17/API 37 e arm64-v8a',
+      'Firmware S926BXXUHEZIF e KMI 6.1.162-android14-11',
+      'KernelSU Manager Samsung compatível, versionCode 32687',
       'Consentimento, backup, tela aberta e recuperação disponível',
     ],
     risks: [
       'Falha de kernel, reinicialização, perda de dados ou encerramento de apps',
+      'A adaptação de vermagic não comprova imports, ABI, CFI, DEFEX, RKP ou SELinux',
       'SELinux pode permanecer permissivo até o reboot',
-      'Root temporário não equivale a bootloader desbloqueado',
       'Arquivos de suporte do KernelSU podem permanecer em /data/adb',
     ],
     persistence: 'Root/módulo até o reboot; arquivos de suporte podem persistir em /data/adb',
@@ -54,17 +55,17 @@ export const ROOT_METHODS: RootMethod[] = [
     vulnerability: 'CVE-2026-43499',
     kind: 'temporary-exploit',
     maturity: 'external',
-    summary: 'Não usar perfis Snapdragon no S21 FE Exynos.',
+    summary: 'Nenhum payload externo EZIF foi integrado ou validado.',
     description:
-      'O Root My Galaxy seleciona payloads por modelo e kernel. O catálogo upstream consultado não possui um alvo para SM-G990E/r9s. Perfis de SM-G990B, SM-G990B2 ou de outros Galaxy não são intercambiáveis.',
+      'O Root My Galaxy possui documentação E2S para outra build, mas isso não estabelece compatibilidade com S926BXXUHEZIF. Este build não executa payloads GhostLock nem reutiliza o perfil DZDR.',
     sourceUrl: 'https://github.com/BuSung-dev/Root-My-Galaxy',
     sourceLabel: 'BuSung-dev/Root-My-Galaxy',
     supportedModels: [],
     supportedCodenames: [],
-    unsupportedModels: ['SM-G990E'],
+    unsupportedModels: ['SM-S926B'],
     targets: [],
     requirements: [
-      'Um alvo r9s publicado e verificado no catálogo upstream',
+      'Um alvo EZIF publicado e verificado no catálogo upstream',
       'Correspondência exata de modelo, kernel e firmware',
       'Integração e revisão de artefatos antes de qualquer execução',
     ],
@@ -87,8 +88,8 @@ export const ROOT_METHODS: RootMethod[] = [
       'A rota persistente convencional usa o firmware AP exatamente correspondente e uma imagem processada pelo Magisk. Exige que a variante e a versão do One UI permitam desbloqueio; este app não desbloqueia nem grava partições.',
     sourceUrl: 'https://github.com/topjohnwu/Magisk',
     sourceLabel: 'topjohnwu/Magisk',
-    supportedModels: ['SM-G990E'],
-    supportedCodenames: ['r9s'],
+    supportedModels: ['SM-S926B'],
+    supportedCodenames: ['e2s'],
     targets: [],
     requirements: [
       'Bootloader oficialmente desbloqueável e backup completo',
