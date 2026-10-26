@@ -346,7 +346,7 @@ grandchild:
     mov     x8, #SYS_exit
     svc     0
 myexit:
-    mov     x0, #1
+    // The native side consumes the markers, not this worker's exit code.
     mov     x8, #SYS_exit
     svc     0
 
