@@ -24,6 +24,10 @@ REMOVED_ASSETS = ("su", "busybox", "ksudrain", "ksuev", "mrun.sh", "ksudshim.sh"
 
 
 def fail(message: str) -> None:
+    # Keep the failure visible in both local logs and GitHub check annotations.
+    annotation = (message.replace("%", "%25").replace("\r", "%0D")
+                  .replace("\n", "%0A"))
+    print(f"::error::{annotation}", file=sys.stderr)
     raise SystemExit(f"engine verification failed: {message}")
 
 
