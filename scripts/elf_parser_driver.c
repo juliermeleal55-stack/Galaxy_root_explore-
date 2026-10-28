@@ -19,8 +19,8 @@ int find_hook_target(const char *libcxx, const char *symname,
                      struct Reporter *reporter);
 
 int main(int argc, char **argv) {
-    if (argc != 3) return 64;
-    const char *symbol =
+    if (argc != 3 && argc != 4) return 64;
+    const char *symbol = argc == 4 ? argv[3] :
         "_ZNSt3__113basic_ostreamIcNS_11char_traitsIcEEE6sentryC1ERS3_";
     struct Reporter reporter = {0};
     uint64_t hook = 0, payload = 0;

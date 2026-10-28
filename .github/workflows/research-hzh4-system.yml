@@ -126,7 +126,16 @@ jobs:
           readelf -WsW work/system-root/bin/init | grep -E \
             '_ZNSt3__113basic_ostreamIcNS_11char_traitsIcEEE6sentryC1ERS3_|android4base|LogMessage|LogId|logd|logger' \
             > work/init-selected-symbols.txt || true
-          cat work/system-elf.txt work/init-selected-symbols.txt
+          mkdir -p work/host-include
+          printf '%s\n' '#pragma once' \
+            'typedef struct JNIEnv JNIEnv;' 'typedef void *jobject;' > work/host-include/jni.h
+          cc -std=gnu11 -D_GNU_SOURCE -O2 -Wall -Wextra -Werror \
+            -I work/host-include -I android/app/src/main/jni \
+            scripts/elf_parser_driver.c android/app/src/main/jni/elf_parser.c \
+            -o work/elf-parser-driver
+          python3 scripts/hzh4_candidate_report.py \
+            work/system-root work/elf-parser-driver > work/hook-candidates.txt
+          cat work/system-elf.txt work/hook-candidates.txt work/init-selected-symbols.txt
       - name: Upload text-only system report
         if: always()
         uses: actions/upload-artifact@v7
@@ -149,6 +158,7 @@ jobs:
             work/system-files.txt
             work/system-sha256.txt
             work/system-elf.txt
+            work/hook-candidates.txt
             work/init-selected-symbols.txt
           retention-days: 7
       - name: Publish API-readable system report
@@ -193,5 +203,26 @@ jobs:
               ['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs",
                '--method', 'POST', '--input', '-'],
               input=json.dumps(payload), text=True, check=True,
+          )
+          candidate_path = Path('work/hook-candidates.txt')
+          candidate_text = (candidate_path.read_text(errors='replace')
+                            if candidate_path.is_file() else 'not produced\n')
+          if len(candidate_text) > 65000:
+              candidate_text = candidate_text[:64900] + '\n[truncated at API output limit]\n'
+          candidate_payload = {
+              'name': 'HZH4 hook candidate report',
+              'head_sha': os.environ['GITHUB_SHA'],
+              'status': 'completed',
+              'conclusion': 'neutral',
+              'output': {
+                  'title': 'Read-only HZH4 hook-staging candidates',
+                  'summary': 'Validated layout only; trigger reachability and root remain unproven.',
+                  'text': candidate_text,
+              },
+          }
+          subprocess.run(
+              ['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs",
+               '--method', 'POST', '--input', '-'],
+              input=json.dumps(candidate_payload), text=True, check=True,
           )
           PY

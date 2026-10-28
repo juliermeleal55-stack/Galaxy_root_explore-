@@ -159,6 +159,18 @@ class ElfParserTest(unittest.TestCase):
         self.assertIn("using verified zero tail padding", result.stderr)
         self.assertIn("payload=0x1800", result.stdout)
 
+    def test_explicit_symbol_argument_uses_the_same_read_only_parser(self):
+        path = Path(self.temp.name) / "explicit-symbol.so"
+        make_elf(path, exec_off=0x1000, exec_filesz=0x800,
+                 exec_vaddr=0x1000, hook_off=0x1100, rw_off=0x2000)
+        before = path.read_bytes()
+        result = subprocess.run(
+            [str(self.driver), str(path), str(STAGE_SIZE), SYMBOL],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(path.read_bytes(), before)
+
     def test_nonzero_tail_is_not_treated_as_padding(self):
         result = self.parse(
             "nonzero-tail.so", exec_off=0x1000, exec_filesz=0x800,
