@@ -23,6 +23,10 @@ add_custom_target(splicehelper_bin DEPENDS "${SPLICEHELPER}")
 add_library(exp SHARED exp.c libcxx.S elf_parser.c module_vermagic.c)
 add_dependencies(exp splicehelper_bin)
 
+# Compile-time size/provenance check only. The HZH4 stage is deliberately not
+# linked into the S24 executor until its exact libbase hook is validated.
+add_library(hzh4_compact OBJECT libbase_hzh4.S)
+
 set_source_files_properties(exp.c PROPERTIES OBJECT_DEPENDS
     "${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android12-5.10.ko;\
 ${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android13-5.10.ko;\
