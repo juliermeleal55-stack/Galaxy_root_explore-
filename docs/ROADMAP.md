@@ -13,10 +13,13 @@
 - [x] estados separados `root-only` e root + KernelSU;
 - [x] guardas `.org` 1160/1168 e gate nativo equivalente, sem mudar offsets.
 
-## Validação ainda pendente
+## Validação automatizada
 
-- [ ] CI web e Android verdes nesta revisão;
-- [ ] APK debug gerado e hash registrado;
+- CI web e Android verdes na run `40782655708` do commit `8a487ad`, incluindo testes Android e `assembleDebug`;
+- APK debug gerado como artefato da CI. O workflow de release repetirá os testes e gerará `SHA256SUMS.txt` somente quando a publicação explícita for acionada.
+
+## Validação física ainda pendente
+
 - [ ] tentativa física única no HZH4 exato, com backup e ADB disponíveis;
 - [ ] evidência real do daemon e do primeiro `id -u = 0`;
 - [ ] evidência de restauração nativa antes do KernelSU;
