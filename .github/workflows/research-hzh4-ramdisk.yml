@@ -1,0 +1,65 @@
+name: research-hzh4-ramdisk
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/research-hzh4-ramdisk.yml'
+      - 'scripts/inspect_hzh4_ramdisk.py'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install read-only archive readers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils cpio file lz4 zstd
+      - name: Download exact public HZH4 boot package
+        run: |
+          mkdir -p work/ramdisk-root
+          printf '%s\n' 'https://github.com/saadelasfur/proprietary_vendor_samsung_r9x/releases/download/G990EXXSOHZH4_ZTO/G990EXXSOHZH4_kernel.tar' > work/source.txt
+          curl -fL --retry 4 --retry-all-errors \
+            'https://github.com/saadelasfur/proprietary_vendor_samsung_r9x/releases/download/G990EXXSOHZH4_ZTO/G990EXXSOHZH4_kernel.tar' \
+            -o work/kernel.tar
+          tar -xf work/kernel.tar -C work
+          lz4 -d -f work/boot.img.lz4 work/boot.img
+          sha256sum work/kernel.tar work/boot.img > work/package-sha256.txt
+      - name: Extract the boot ramdisk without executing firmware code
+        run: |
+          python3 scripts/inspect_hzh4_ramdisk.py extract work/boot.img work/ramdisk.bin | tee work/boot-layout.txt
+          kind="$(file -b work/ramdisk.bin)"
+          printf '%s\n' "$kind" > work/ramdisk-format.txt
+          case "$kind" in
+            *gzip*) gzip -dc work/ramdisk.bin > work/ramdisk.cpio ;;
+            *LZ4*) lz4 -d -f work/ramdisk.bin work/ramdisk.cpio ;;
+            *Zstandard*) zstd -d -q -f work/ramdisk.bin -o work/ramdisk.cpio ;;
+            *cpio*) cp work/ramdisk.bin work/ramdisk.cpio ;;
+            *) printf 'Unsupported ramdisk compression: %s\n' "$kind"; exit 1 ;;
+          esac
+          (cd work/ramdisk-root && cpio -idm --no-absolute-filenames < ../ramdisk.cpio)
+          find work/ramdisk-root -type f -printf '%P %s bytes\n' | sort > work/ramdisk-files.txt
+          find work/ramdisk-root -type l -printf '%P -> %l\n' | sort > work/ramdisk-symlinks.txt
+          cat work/ramdisk-files.txt work/ramdisk-symlinks.txt
+      - name: Inventory exact AArch64 ELF dependencies and staging space
+        run: |
+          python3 scripts/inspect_hzh4_ramdisk.py scan work/ramdisk-root > work/ramdisk-elf.txt
+          test -s work/ramdisk-elf.txt
+          cat work/ramdisk-elf.txt
+      - name: Upload text-only inspection report
+        uses: actions/upload-artifact@v7
+        with:
+          name: hzh4-ramdisk-text-report
+          path: |
+            work/source.txt
+            work/package-sha256.txt
+            work/boot-layout.txt
+            work/ramdisk-format.txt
+            work/ramdisk-files.txt
+            work/ramdisk-symlinks.txt
+            work/ramdisk-elf.txt
+          retention-days: 7
