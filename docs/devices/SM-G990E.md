@@ -19,10 +19,11 @@ SM-G990B/B2 (`r9q`, Snapdragon), G990U/U1/W, G991B e qualquer outro aparelho nã
 ## Estado da evidência
 
 - **V11:** reiniciou após `native_dfself_broker_trigger`, sem daemon ou UID 0 demonstrados. Não repetir.
-- **V12:** staging migrado para `libbase::StringPrintf`, com 1.168 bytes, preflight/readback e serviço inline; ainda sem teste físico.
-- **KernelSU V12:** integrado somente após root real, com `kko` HZH4 e prova 32601/UAPI 2/LKM; ainda sem teste físico.
+- **V12 `hzh4.2`:** o log físico comprovou `native_daemon_ready`, round trip concluído, saída `id -u` exatamente `0` e `dfROOTED` novo. O aparelho reiniciou depois de `window closed early`, ao entrar em `native_cleanup`; não houve `java_native_restored` nem início do KernelSU.
+- **V12 `hzh4.3`:** interrompe e aguarda o tráfego de propriedades antes da restauração, exige readback e separa trampoline, quiescência desarmada e estágio em checkpoints. Essa revisão ainda não foi testada fisicamente.
+- **KernelSU:** continua condicionado a `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e segundo UID 0; nenhuma dessas provas ocorreu no teste da `hzh4.2`.
 
-A análise da V11 confirmou uma colisão de staging em `libc++.so`, mas não estabeleceu essa colisão como única causa do reboot. A V12 não afirma ter resolvido toda a cadeia.
+A análise da V11 confirmou uma colisão de staging em `libc++.so`, mas não estabeleceu essa colisão como única causa do reboot. Na `hzh4.2`, o UID 0 é evidência concluída; a corrida de restauração encontrada na revisão de código não é apresentada como causa única comprovada do reboot.
 
 ## Critérios de uma tentativa válida
 
@@ -31,12 +32,12 @@ A análise da V11 confirmou uma colisão de staging em `libc++.so`, mas não est
 3. Preservar o log privado completo, inclusive em caso de reboot.
 4. Root somente com round trip e `id -u` exatamente `0`.
 5. KernelSU somente com `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e segundo UID 0.
-6. Se o root for confirmado e o KernelSU falhar, registrar **root-only** e não repetir no mesmo boot.
+6. Se o cleanup falhar depois de UID 0, registrar **root-only**; se o cleanup for confirmado e o KernelSU falhar, registrar **cleanup-only**. Não repetir no mesmo boot.
 
 ## Checklist pendente
 
-- [ ] daemon/socket e primeira identidade UID 0;
-- [ ] restauração nativa com rc 0;
+- [x] daemon/socket e primeira identidade UID 0 — comprovados na `hzh4.2`;
+- [ ] restauração nativa com rc 0 na `hzh4.3`;
 - [ ] `insmod`, mounts/services e `debug info` HZH4;
 - [ ] segunda identidade UID 0;
 - [ ] Manager e permissões após a carga;

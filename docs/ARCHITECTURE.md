@@ -1,12 +1,12 @@
 # Arquitetura ativa — HZH4 V12
 
-A revisão `0.3.12-hzh4.2` contém somente o executor experimental para **SM-G990E/r9s, Android 16/API 36, patch 2026-08-05, G990EXXSOHZH4 e kernel 5.4.242-32179049-abG990EXXSOHZH4**. Não há compatibilidade aproximada nem sucesso simulado.
+A revisão `0.3.12-hzh4.3` contém somente o executor experimental para **SM-G990E/r9s, Android 16/API 36, patch 2026-08-05, G990EXXSOHZH4 e kernel 5.4.242-32179049-abG990EXXSOHZH4**. Não há compatibilidade aproximada nem sucesso simulado.
 
 ## Componentes
 
 | Componente | Responsabilidade |
 | --- | --- |
-| `OneClickRootPage.tsx` | consentimento, alvo, Manager, log e estados root-only/completo |
+| `OneClickRootPage.tsx` | consentimento, alvo, Manager, log e estados root-only/cleanup-only/completo |
 | `RootTarget.java` | identidade exata e Manager `me.weishu.kernelsu` 32601 |
 | `RootEnginePlugin.java` | foreground, uma tentativa, ordem das fases e resultado |
 | `exp_hzh4.c` | DirtyFrag, preflight nativo, readback, preparação/arm/trigger e restauração |
@@ -23,7 +23,7 @@ A revisão `0.3.12-hzh4.2` contém somente o executor experimental para **SM-G99
 3. O trampoline permanece desarmado no settling. O trigger é liberado uma única vez pelo `TriggerGate`.
 4. `dfm0` e `/dev/.sud` abrem somente a janela de verificação; não comprovam root.
 5. `id -u` precisa concluir com saída exatamente `0` e um `dfROOTED` novo.
-6. A janela nativa é fechada e seu futuro precisa terminar com rc 0 antes do KernelSU. Isso evita que a restauração automática de 300 segundos coincida com `insmod`/mounts.
+6. A thread de propriedades é interrompida e recebe `join()` antes de fechar a janela. O trampoline é restaurado/verificado, seguido de quiescência desarmada e restauração/verificação do estágio. O futuro nativo precisa terminar com rc 0 antes do KernelSU, evitando coincidência com `insmod`/mounts.
 7. Só então os assets são implantados e o loader HZH4 é chamado.
 
 ## KernelSU pós-root
@@ -39,7 +39,7 @@ Após o `insmod`, a presença em `/proc/modules` é somente preliminar. O loader
 - `DFKSU_RC=0` novo, lido novamente pelo Java;
 - segundo round trip `id -u = 0`.
 
-Somente esse conjunto altera `RootSession.kernelSuConfirmed`. Falha posterior não apaga a evidência de root anterior: o journal usa `root-only`, e a UI não pinta esse estado como sucesso completo.
+Somente esse conjunto altera `RootSession.kernelSuConfirmed`. Falha posterior não apaga a evidência de root anterior: o journal usa `root-only` quando o cleanup não foi confirmado e `cleanup-only` quando root+cleanup existem sem KernelSU. A UI não pinta esses estados como sucesso completo.
 
 ## Empacotamento
 
@@ -49,4 +49,4 @@ O CMake produz apenas `libexp_hzh4.so`. O executor incorpora somente `dirtyfrag-
 
 ## Limite da evidência
 
-A arquitetura é fail-closed em software, mas ainda não houve teste físico da V12. Não se afirma que o trigger, o daemon, o UID 0, o LKM ou os mounts funcionam no HZH4 real.
+A `hzh4.2` comprovou fisicamente o trigger, o daemon e o primeiro UID 0, mas reiniciou na entrada da restauração. A `hzh4.3` corrige a corrida de tráfego/restauração e ainda precisa ser testada. LKM, mounts, segunda identidade e Manager permanecem sem evidência física.

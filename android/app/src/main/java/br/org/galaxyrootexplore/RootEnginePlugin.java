@@ -120,7 +120,6 @@ public class RootEnginePlugin extends Plugin {
         boolean nativeStarted = false;
         boolean chainCompleted = false;
         boolean cleanupConfirmed = false;
-        String completionState = "root-only";
         Context context = getContext();
         RootSession.rootUidConfirmed = false;
         RootSession.kernelSuConfirmed = false;
@@ -182,12 +181,10 @@ public class RootEnginePlugin extends Plugin {
                 ExploitRunner.checkpoint(reporter, "java_kernelsu_confirmed");
                 ExploitRunner.checkpoint(reporter, "java_complete");
                 emitStage("complete", "active", "Root temporário uid=0 e KernelSU 32601/UAPI 2 confirmados até o reboot.");
-                completionState = "complete";
             } else {
-                ExploitRunner.checkpoint(reporter, "java_root_only");
-                emitStage("kernelsu", "error", "KernelSU não foi confirmado; a evidência anterior de root uid=0 permanece separada.");
-                emitStage("complete", "active", "Somente root temporário uid=0 confirmado; KernelSU não confirmado. Consulte o log antes de reiniciar.");
-                completionState = "root-only";
+                ExploitRunner.checkpoint(reporter, "java_cleanup_only");
+                emitStage("kernelsu", "error", "KernelSU não foi confirmado; root uid=0 e restauração já foram confirmados separadamente.");
+                emitStage("complete", "active", "Root uid=0 e cleanup confirmados; KernelSU não confirmado. Consulte o log antes de reiniciar.");
             }
             chainCompleted = true;
         } catch (Throwable error) {
@@ -195,8 +192,9 @@ public class RootEnginePlugin extends Plugin {
             reporter.report("\nFALHA: " + message + "\n");
             if (RootSession.rootUidConfirmed) {
                 // A post-root error must not erase the earlier real uid=0 proof.
-                completionState = RootSession.kernelSuConfirmed ? "complete" : "root-only";
-                emitStage("failed", "error", message + " Root uid=0 já havia sido confirmado; verifique o estado de KernelSU no log.");
+                // The finally block derives root-only vs cleanup-only from
+                // the actual native result instead of collapsing both states.
+                emitStage("failed", "error", message + " Root uid=0 já havia sido confirmado; verifique cleanup e KernelSU no log.");
                 chainCompleted = true;
             } else {
                 emitStage("failed", "error", message);
@@ -216,10 +214,13 @@ public class RootEnginePlugin extends Plugin {
                 } catch (Exception ignored) {}
             }
             if (chainCompleted) {
-                AttemptJournal.finish(context, cleanupConfirmed ? completionState : "failed",
-                        cleanupConfirmed
-                                ? (RootSession.kernelSuConfirmed ? "java_complete" : "java_root_only")
-                                : "native_cleanup");
+                String finalState = !RootSession.rootUidConfirmed ? "failed"
+                        : !cleanupConfirmed ? "root-only"
+                        : RootSession.kernelSuConfirmed ? "complete" : "cleanup-only";
+                String finalPhase = !RootSession.rootUidConfirmed ? "java_failed"
+                        : !cleanupConfirmed ? "native_cleanup"
+                        : RootSession.kernelSuConfirmed ? "java_complete" : "java_cleanup_only";
+                AttemptJournal.finish(context, finalState, finalPhase);
             }
             running = false;
             keepScreenOn(false);

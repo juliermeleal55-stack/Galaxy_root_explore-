@@ -1,6 +1,6 @@
 # Pesquisa HZH4 — SM-G990E / Android 16
 
-Revisão: 28/10/2026. Este documento descreve a base da V12 ativa e seus limites; não é evidência de root ou KernelSU em hardware.
+Revisão: 28/10/2026. Este documento registra a evidência física de UID 0 da `hzh4.2` e os limites da `hzh4.3`; nada disso é evidência de KernelSU em hardware.
 
 ## Alvo confirmado
 
@@ -44,6 +44,12 @@ A preparação grava o estágio com trampoline desarmado, faz settling, arma exp
 
 O NDK rejeitou diferenças de rótulos em `.if` após o padding, tanto com símbolos globais quanto locais. A montagem usa agora guardas estruturais `.org 1160`/`.org 1168`; qualquer crescimento além do estágio falha, e o nativo repete a exigência 1160/1168 antes de escrever. Nenhum offset foi alterado por essa correção.
 
+## Resultado físico da `hzh4.2` e revisão da limpeza
+
+O log recuperado após reboot mostrou `native_daemon_ready`, o comando de identidade concluído, saída exata `0` e `root identity confirmed` com `dfROOTED` novo. Portanto o root temporário funcionou naquele boot. Em seguida houve `window closed early` e `@phase native_cleanup`, sem `java_native_restored`, deploy ou qualquer RC de KernelSU. O reboot encerrou esse root temporário antes da carga do LKM; o journal sobreviveu e foi lido por ADB.
+
+A revisão encontrou tráfego de `SystemProperties` ainda ativo durante a restauração. A `hzh4.3` interrompe essa thread e aguarda seu término, restaura/verifica o trampoline, espera 250 ms já desarmada e só então restaura/verifica o estágio. Novos checkpoints separam trampoline, quiescência, estágio e cache drop. Essa corrida é um defeito concreto do código, mas não foi elevada a causa única comprovada do reboot; a eficácia da correção exige nova tentativa.
+
 ## Base e derivação
 
 | Fonte | Uso |
@@ -69,10 +75,10 @@ O inventário read-only do vendor HZH4 identificou `/vendor/lib64/libstagefright
 
 Alterar vermagic não comprova compatibilidade. Continuam pendentes no aparelho real:
 
-- todos os imports e layouts do `df_self` e do `kko`;
-- CFI/PAC, RKP, DEFEX e SELinux;
-- alcance do hook `StringPrintf` e estabilidade do serviço inline;
-- `insmod`, mounts/services e comportamento do Manager;
-- recuperação após reboot.
+- restauração completa da `hzh4.3` sem reboot;
+- imports do `kko`, `insmod`, mounts/services e comportamento do Manager;
+- CFI/PAC, RKP, DEFEX e SELinux durante a etapa KernelSU;
+- segunda identidade UID 0 e estabilidade do serviço inline após mounts;
+- remoção de root/LKM no reboot e inventário dos arquivos remanescentes.
 
 A implementação é orientada por pesquisa e permanece **experimental-derived**. Nenhuma fase posterior deve ser descrita como validada antes de evidência física revisável.

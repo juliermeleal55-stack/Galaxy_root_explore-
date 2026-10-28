@@ -1,6 +1,6 @@
-# Engine HZH4 V12 — 0.3.12-hzh4.2
+# Engine HZH4 V12 — 0.3.12-hzh4.3
 
-Documento do executor para **SM-G990E / r9s / G990EXXSOHZH4**, Android **16/API 36**, patch **2026-08-05** e kernel **`5.4.242-32179049-abG990EXXSOHZH4`**. A V12 ainda não foi validada fisicamente.
+Documento do executor para **SM-G990E / r9s / G990EXXSOHZH4**, Android **16/API 36**, patch **2026-08-05** e kernel **`5.4.242-32179049-abG990EXXSOHZH4`**. A `hzh4.2` comprovou daemon e UID 0, mas reiniciou em `native_cleanup`; a correção de restauração da `hzh4.3` ainda não foi validada fisicamente.
 
 ## Gates obrigatórios
 
@@ -24,7 +24,7 @@ A V11 não é reutilizada: ela escrevia 1.328 bytes em uma região inválida da 
 
 O serviço inline cria `/dev/.sud` e `dfm0`, mas esses arquivos são apenas transporte. Cada verificação executa um comando de 89 bytes com `id -u`, exige saída exatamente `0`, completion marker novo e atualização de `dfROOTED`. `RootSession.rootUidConfirmed` só é definido após esse round trip.
 
-Depois da primeira identidade, o controller fecha a janela nativa e espera a restauração terminar com rc 0. O KernelSU não é carregado antes disso.
+Depois da primeira identidade, `closeWindow()` interrompe o tráfego de propriedades e faz `join()` da thread antes de sinalizar o nativo. O callback de `@phase native_cleanup` repete essa barreira nos caminhos de falha que não passam por `closeWindow()`, antes de liberar a restauração nativa. A restauração usa `patch_checked`: primeiro o trampoline, depois uma quiescência de 250 ms **com o hook já desarmado**, e por fim o estágio original. Checkpoints separam cada etapa. O nativo só retorna rc 0 após `native_cleanup_complete`; qualquer falha de escrita/readback impede o KernelSU. O controller espera esse retorno antes de continuar.
 
 ## Carga e evidência de KernelSU
 
@@ -53,13 +53,14 @@ O `kko` tem SHA-256 `3fdc5c2d9e3e06ea0911d4452e9741d63f9883cb2dd4dbf731e9563b86f
 
 ## Estados e journal
 
-- `complete`: root e KernelSU passaram por todas as provas;
-- `root-only`: root foi confirmado, mas pelo menos uma prova posterior falhou;
-- `failed`: nenhuma conclusão de sucesso, ou restauração final não confirmada;
-- `running` em um `boot_id` diferente: tentativa interrompida, útil para diagnosticar reboot.
+- `root-only`: UID 0 foi confirmado, mas a restauração não foi confirmada;
+- `cleanup-only`: UID 0 e restauração foram confirmados, mas pelo menos uma prova de KernelSU falhou;
+- `complete`: root, restauração, KernelSU e a segunda identidade passaram por todas as provas;
+- `failed`: a cadeia falhou antes de uma prova de UID 0;
+- `running` em um `boot_id` diferente: tentativa interrompida, útil para diagnosticar reboot; o log anterior de UID 0 não é apagado nem convertido em sucesso completo.
 
 O log `hzh4-attempt.log` é privado, anexado continuamente e sincronizado nas fases. O estado de sucesso não é restaurado de marcadores depois que o processo morre.
 
 ## Verificação automatizada
 
-`npm run verify:engine` exige hashes, assets byte-idênticos, derivação determinística, gates Android 16, executor único, layout do assembly, ordem root→restauração→KernelSU, parser estrito, journal `root-only` e ausência de autoboot. A CI também compila o APK e executa os testes Android. Nada disso substitui uma tentativa controlada no aparelho exato.
+`npm run verify:engine` exige hashes, assets byte-idênticos, derivação determinística, gates Android 16, executor único, layout do assembly, ordem root→restauração→KernelSU, parser estrito, journal `root-only`/`cleanup-only` e ausência de autoboot. A CI também compila o APK e executa os testes Android. Nada disso substitui uma tentativa controlada no aparelho exato.

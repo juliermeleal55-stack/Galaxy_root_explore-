@@ -675,17 +675,36 @@ static int preflight_hook_staging(struct Reporter *reporter) {
     return 0;
 }
 
-static void restore_hook(struct PatchRestore *r, struct Reporter *reporter) {
+static int restore_hook(struct PatchRestore *r, struct Reporter *reporter) {
     if (r->tramp_valid) {
+        REPORTLN("@phase native_restore_trampoline");
         REPORTLN("* restore trampoline in %s", r->lib);
-        patch_file_cbc(r->lib, (char *)r->tramp_orig, 16, (size_t)r->tramp_aligned, 0, reporter);
+        if (patch_checked(r->lib, (char *)r->tramp_orig, 16,
+                          (size_t)r->tramp_aligned, reporter) != 0) {
+            REPORTLN("trampoline restoration failed; keeping the stage untouched");
+            return -1;
+        }
+        REPORTLN("@phase native_restore_trampoline_verified");
+        /* The Java controller has stopped its property writers. Once the
+         * original trampoline is verified, no new caller enters the stage.
+         * Let an already-entered StringPrintf return before replacing its
+         * bytes. This delay is disarmed, unlike the old live-hook settle. */
+        usleep(250000);
+        REPORTLN("@phase native_restore_quiesced");
     }
     /* Shellcode also needs restoration when preparation or the disarmed
      * settling phase fails before the trampoline was ever armed. */
     if (r->shell_orig) {
+        REPORTLN("@phase native_restore_shellcode");
         REPORTLN("* restore shellcode in %s", r->lib);
-        patch_file_cbc(r->lib, r->shell_orig, r->shell_padded, (size_t)r->shell_off, 0, reporter);
+        if (patch_checked(r->lib, r->shell_orig, r->shell_padded,
+                          (size_t)r->shell_off, reporter) != 0) {
+            REPORTLN("shellcode restoration failed readback");
+            return -1;
+        }
+        REPORTLN("@phase native_restore_shellcode_verified");
     }
+    return 0;
 }
 
 static void fadvise_drop(const char *path, struct Reporter *reporter) {
@@ -961,8 +980,15 @@ done:
     REPORTLN("@phase native_cleanup");
     if (rc == 3) REPORTLN("***FAILED***: patch, trusted loader, or inline service failed");
     REPORTLN("=== cleanup ===");
-    restore_hook(&libbase_hzh4_r, reporter);
-    fadvise_drop(kCrashDump, reporter);
+    int cleanup_rc = restore_hook(&libbase_hzh4_r, reporter);
+    if (cleanup_rc == 0) {
+        REPORTLN("@phase native_cache_drop");
+        fadvise_drop(kCrashDump, reporter);
+        REPORTLN("@phase native_cleanup_complete");
+    } else {
+        REPORTLN("native restoration was not confirmed; rc=0 cannot be returned");
+        if (rc == 0) rc = 5;
+    }
     free(libbase_hzh4_r.shell_orig);
     return rc;
 }

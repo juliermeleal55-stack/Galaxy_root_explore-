@@ -149,6 +149,10 @@ def main() -> None:
         "@phase native_settle_pages", "@phase native_arm_hook",
         "@phase native_hook_armed", "@phase native_dfself_broker_trigger",
         "native_daemon_ready", "@phase native_cleanup",
+        "@phase native_restore_trampoline", "@phase native_restore_trampoline_verified",
+        "@phase native_restore_quiesced", "@phase native_restore_shellcode",
+        "@phase native_restore_shellcode_verified", "@phase native_cleanup_complete",
+        "int cleanup_rc = restore_hook", "if (rc == 0) rc = 5",
         "report_insmod_error", "st.st_mtime < trigger_time",
         "inline root service listening; id still unproven",
         "libbase uid/tid gate passed; mutex acquired",
@@ -187,11 +191,25 @@ def main() -> None:
     marker_loop = poll.index("for (size_t j")
     if "usleep(" in poll[:marker_loop]:
         fail("marker polling must run once before sleeping")
+    restoration = native[native.index("static int restore_hook"):native.index("static void fadvise_drop")]
+    ordered(restoration, [
+        "@phase native_restore_trampoline", "patch_checked(r->lib, (char *)r->tramp_orig",
+        "@phase native_restore_trampoline_verified", "usleep(250000)",
+        "@phase native_restore_quiesced", "@phase native_restore_shellcode",
+        "patch_checked(r->lib, r->shell_orig", "@phase native_restore_shellcode_verified",
+    ], "disarmed native restoration")
+    if "patch_file_cbc" in restoration:
+        fail("native restoration must use verified patch_checked writes")
+    ordered(native, [
+        "int cleanup_rc = restore_hook", "@phase native_cache_drop",
+        "@phase native_cleanup_complete", "if (rc == 0) rc = 5",
+    ], "cleanup result gate")
 
     runner = text(JAVA / "df/root/ExploitRunner.java")
     require(runner, [
         'System.loadLibrary("exp_hzh4")', "nativeRunAll(gatedReporter",
-        "triggerGate.shouldStart", "VendorTarget.inventoryBackedSize",
+        "triggerGate.shouldStart", "triggerGate.shouldStop", "propertyTrafficStop", "stopPropertyTrafficAndWait",
+        "traffic.interrupt()", "traffic.join()", "VendorTarget.inventoryBackedSize",
         "VendorTarget.HZH4_PATH", "confirmRootUid", "sudShellExact",
         "RootEvidence.isZero(output)", 'new File("/dev/dfROOTED")',
         "markerBefore", "freshMarker", "RootSession.rootUidConfirmed = true",
@@ -206,6 +224,19 @@ def main() -> None:
     ], "Java runner")
     if runner.count("traffic.start()") != 1:
         fail("property traffic must have exactly one gated start")
+    close_window = runner[runner.index("public static void closeWindow"):
+                          runner.index("public static int run")]
+    ordered(close_window, ["stopPropertyTrafficAndWait();", "nativeCloseWindow();"],
+            "traffic stop before native restoration")
+    callback = runner[runner.index("IReporter gatedReporter"):runner.index("try {", runner.index("IReporter gatedReporter"))]
+    ordered(callback, [
+        "reporter.report(message);", "triggerGate.shouldStop(message)",
+        "stopPropertyTrafficAndWait();", "triggerGate.shouldStart(message)",
+    ], "cleanup callback traffic barrier")
+    require(runner, [
+        "finally {\n            stopPropertyTrafficAndWait();\n            transform.close();",
+    ], "traffic stopped before IPsec teardown")
+    forbid(runner, ["stopTraffic["], "retired property-traffic flag")
     identity = re.search(r'ROOT_IDENTITY_COMMAND =\s*\n?\s*"([^"]*(?:\\"[^"]*)*)"', runner)
     if not identity:
         fail("identity command is missing")
@@ -244,9 +275,9 @@ def main() -> None:
         'new File("/dev/dfm0")', 'new File("/dev/.sud")',
         "ExploitRunner.confirmRootUid(reporter)", "java_root_identity",
         "java_root_confirmed", "java_native_restored", "java_kernelsu_confirmed",
-        "java_root_only", "java_complete", "AttemptJournal", "interruptedPhase",
+        "java_cleanup_only", "java_complete", "AttemptJournal", "interruptedPhase",
         "requireForeground", "RootTarget.evaluate", "Build.VERSION.SECURITY_PATCH",
-        "isCompatibleManagerInstalled", "MANAGER_VERSION", '"root-only"',
+        "isCompatibleManagerInstalled", "MANAGER_VERSION", '"root-only"', '"cleanup-only"',
         "RootSession.rootUidConfirmed",
         "RootSession.kernelSuConfirmed",
     ], "Java controller")
@@ -259,6 +290,14 @@ def main() -> None:
         'ExploitRunner.checkpoint(reporter, "java_native_restored")',
         "ExploitRunner.loadKsu(context, reporter)",
     ], "root/restore/KernelSU order")
+    final_start = plugin.index("if (chainCompleted) {", plugin.index("private void runChain"))
+    final_result = plugin[final_start:plugin.index("running = false;", final_start)]
+    ordered(final_result, [
+        'String finalState = !RootSession.rootUidConfirmed ? "failed"',
+        ': !cleanupConfirmed ? "root-only"',
+        ': RootSession.kernelSuConfirmed ? "complete" : "cleanup-only"',
+        "AttemptJournal.finish(context, finalState, finalPhase)",
+    ], "distinct post-root journal states")
 
     target = text(JAVA / "br/org/galaxyrootexplore/RootTarget.java")
     require(target, [
@@ -310,12 +349,14 @@ def main() -> None:
 
     journal = text(JAVA / "df/root/AttemptJournal.java")
     require(journal, [
-        "hzh4-attempt.log", "appendLog", "getFD().sync()", "root-only",
+        "hzh4-attempt.log", "appendLog", "getFD().sync()", "root-only", "cleanup-only",
         "interruptedBy", "createDeviceProtectedStorageContext",
     ], "crash journal")
     gate = text(JAVA / "df/root/TriggerGate.java")
-    require(gate, ['"@phase native_dfself_broker_trigger"', "consumed = true"],
-            "one-shot trigger gate")
+    require(gate, [
+        '"@phase native_dfself_broker_trigger"', '"@phase native_cleanup"',
+        "shouldStop", "consumed = true",
+    ], "one-shot trigger and cleanup gates")
 
     manifest = text(JAVA.parent / "AndroidManifest.xml")
     require(manifest, ['<package android:name="me.weishu.kernelsu" />'], "Android manifest")
@@ -323,10 +364,10 @@ def main() -> None:
            "Android manifest")
 
     package = json.loads(text(ROOT / "package.json"))
-    if package["version"] != "0.3.12-hzh4.2":
-        fail("package version is not the HZH4 V12 KernelSU revision")
+    if package["version"] != "0.3.12-hzh4.3":
+        fail("package version is not the HZH4 V12 cleanup-race revision")
     require(text(ROOT / "android/app/build.gradle"),
-            ["versionCode 17", 'versionName "0.3.12-hzh4.2"'], "Android version")
+            ["versionCode 18", 'versionName "0.3.12-hzh4.3"'], "Android version")
     ui = text(ROOT / "src/pages/OneClickRootPage.tsx")
     require(ui, ["ROOT_MANAGER_URL", "KERNELSU NÃO CONFIRMADO", "32601/UAPI 2"],
             "minimal UI")
@@ -364,7 +405,7 @@ def main() -> None:
 
     print(f"HZH4 V12 static invariants verified with upstream {commit[:12]}.")
     print("KernelSU assets are pinned to 32601/UAPI 2; root and KernelSU have separate proof gates.")
-    print("No physical trigger, daemon, uid=0, root, or KernelSU success is claimed.")
+    print("Static checks add no physical evidence; hzh4.3 restoration and KernelSU remain unvalidated.")
 
 
 if __name__ == "__main__":

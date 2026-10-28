@@ -35,7 +35,7 @@ export interface RootStatus {
 export interface SavedRootLog {
   log: string;
   interrupted: boolean;
-  state?: 'running' | 'failed' | 'complete' | 'root-only';
+  state?: 'running' | 'failed' | 'complete' | 'root-only' | 'cleanup-only';
   phase?: string;
   updatedAt?: number;
 }

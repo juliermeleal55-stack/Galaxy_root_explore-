@@ -29,6 +29,17 @@ public class TriggerGateTest {
     }
 
     @Test
+    public void exactCleanupPhaseStopsTrafficOnEveryCleanupPath() {
+        TriggerGate gate = new TriggerGate();
+        assertTrue(gate.shouldStop("@phase native_cleanup\n"));
+        assertTrue(gate.shouldStop("@phase native_cleanup"));
+        assertFalse(gate.shouldStop("@phase native_cleanup_complete\n"));
+        assertFalse(gate.shouldStop("@phase native_cleanup_evil\n"));
+        assertFalse(gate.shouldStop(null));
+        assertFalse(gate.shouldStop("ordinary output"));
+    }
+
+    @Test
     public void malformedLookalikesDoNotConsumeTheGate() {
         TriggerGate gate = new TriggerGate();
         assertFalse(gate.shouldStart(null));

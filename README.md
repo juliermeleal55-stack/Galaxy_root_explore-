@@ -1,8 +1,8 @@
 # Galaxy Root Explore — S21 FE HZH4 V12
 
-`0.3.12-hzh4.2` · `versionCode 17` · **experimental, sem validação física da V12**
+`0.3.12-hzh4.3` · `versionCode 18` · **experimental; hzh4.3 aguarda validação física**
 
-> **Aviso:** esta revisão executa uma cadeia real de exploração de kernel. Pode causar panic, reboot, encerramento de apps e perda de dados. A V11 reiniciou o aparelho após `native_dfself_broker_trigger`, sem UID 0. A V12 muda o staging para `libbase`, mas ainda não demonstrou daemon, root ou KernelSU no aparelho. Testes, hashes e compilação não comprovam compatibilidade nem segurança.
+> **Aviso:** esta revisão executa uma cadeia real de exploração de kernel. Pode causar panic, reboot, encerramento de apps e perda de dados. A V11 reiniciou após o trigger, sem UID 0. A `hzh4.2` comprovou daemon e UID 0, mas reiniciou em `native_cleanup`, antes do KernelSU. A `hzh4.3` corrige a corrida de tráfego/restauração encontrada no código, porém sua eficácia ainda não foi validada no aparelho.
 
 ## Alvo único
 
@@ -28,7 +28,7 @@ Instale o [KernelSU Manager 32601 do port S21](https://github.com/kurtulusakyuz/
 3. Prepara um estágio de **1.168 bytes** em `/system/lib64/libbase.so`: hook `android::base::StringPrintf` em `0x17e20`, staging em `0x2bb60` e primeira instrução `0xd104c3ff`.
 4. Mantém o trampoline desarmado durante o settling; arma e dispara somente depois dos preflights e em foreground. A tentativa é única por boot.
 5. Espera o serviço root inline, mas não o trata como root. Um comando com round trip precisa concluir, imprimir `id -u` exatamente `0` e atualizar `dfROOTED`.
-6. Depois dessa prova, fecha a janela nativa e aguarda a restauração do hook **antes** de carregar KernelSU.
+6. Depois dessa prova, interrompe e aguarda o tráfego de propriedades, fecha a janela nativa, restaura e verifica o trampoline, aguarda 250 ms já desarmado e restaura o estágio com readback **antes** de carregar KernelSU.
 7. Remove evidências KSU antigas com rc comprovado, implanta os assets com `DFKSU_DEPLOY_RC=0`, carrega o `kko` HZH4 com `nokprobe=1 allow_shell=1 nopolicy=1 dpolicy_inject=1`, executa `mrun mounts/services` e rejeita `FAIL`/`WARNING`.
 8. Exige `debug info` com `version: 32601`, `uapi_version: 2` e `lkm: true`, além de `DFKSU_RC=0` e uma segunda prova `id -u = 0`.
 
@@ -37,7 +37,8 @@ Instale o [KernelSU Manager 32601 do port S21](https://github.com/kurtulusakyuz/
 ## Resultados possíveis
 
 - **Falha antes do root:** nenhum root é declarado; a fase persistida ajuda a localizar um reboot.
-- **Root-only:** UID 0 foi confirmado, mas a restauração, o deploy, o LKM, os mounts, o `debug info` ou a segunda identidade falharam. A tela usa estado de atenção e informa **KernelSU não confirmado**.
+- **Root-only:** UID 0 foi confirmado, mas a restauração não foi confirmada. A prova de root permanece no journal e o KernelSU não é iniciado.
+- **Cleanup-only:** UID 0 e a restauração foram confirmados, mas o deploy, o LKM, os mounts, o `debug info` ou a segunda identidade falharam. A tela usa estado de atenção e informa **KernelSU não confirmado**.
 - **Root + KernelSU:** as duas identidades UID 0 e a tupla 32601/UAPI 2/LKM foram confirmadas no processo.
 
 Após morte/reinício do processo, marcadores antigos não reativam esses estados. Não repita a cadeia no mesmo boot.

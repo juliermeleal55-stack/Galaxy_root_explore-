@@ -40,6 +40,16 @@ public class AttemptJournalTest {
     }
 
     @Test
+    public void cleanupOnlySnapshotIsAValidTerminalState() {
+        AttemptJournal.Snapshot parsed = AttemptJournal.Snapshot.parse(
+                new AttemptJournal.Snapshot("boot-a", "cleanup-only", "java_cleanup_only", 1234L).serialize());
+        assertNotNull(parsed);
+        assertEquals("cleanup-only", parsed.state);
+        assertEquals("java_cleanup_only", parsed.phase);
+        assertFalse(parsed.interruptedBy("boot-b"));
+    }
+
+    @Test
     public void snapshotRoundTripPreservesPhaseAndTimestamp() {
         AttemptJournal.Snapshot parsed = AttemptJournal.Snapshot.parse(running().serialize());
         assertNotNull(parsed);

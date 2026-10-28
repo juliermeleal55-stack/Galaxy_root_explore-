@@ -134,7 +134,7 @@ function evaluateMethod(method: RootMethod, device: DeviceInfo): MethodEvaluatio
       status: 'ready',
       title: derived ? 'Port derivado não validado' : communityOnly ? 'Executor experimental disponível' : 'Perfil verificado',
       reason: derived
-        ? 'Firmware e kernel correspondem ao port HZH4 V12 derivado. A V11 reiniciou sem root; a V12 corrige o staging e integra KernelSU pós-root, mas nenhum dos dois foi validado fisicamente. O clique executa uma tentativa real com risco de panic/reboot.'
+        ? 'Firmware e kernel correspondem ao port HZH4 V12 derivado. A hzh4.2 comprovou UID 0, mas reiniciou na restauração antes do KernelSU. A hzh4.3 corrige a corrida de tráfego/restauração e ainda não foi validada fisicamente. O clique executa uma tentativa real com risco de panic/reboot.'
         : communityOnly
           ? 'Firmware e kernel correspondem ao alvo com evidência comunitária. Execute somente com preflight nativo.'
           : 'Há correspondência exata e validação em aparelho. Execute somente com preflight nativo.',

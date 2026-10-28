@@ -35,9 +35,17 @@ const PHASE_LABELS: Record<string, string> = {
   java_root_confirmed: 'uid=0 confirmado; restauração antes do KernelSU',
   java_native_restored: 'hook nativo restaurado; serviço root segue independente',
   java_kernelsu_confirmed: 'KernelSU 32601/UAPI 2/LKM confirmado',
-  java_root_only: 'somente uid=0 confirmado; KernelSU não confirmado',
+  java_root_only: 'UID 0 confirmado; cleanup não confirmado',
+  java_cleanup_only: 'UID 0 e cleanup confirmados; KernelSU não confirmado',
   java_complete: 'root temporário e KernelSU concluídos',
-  native_cleanup: 'limpeza/restauração nativa',
+  native_cleanup: 'início da limpeza/restauração nativa',
+  native_restore_trampoline: 'restaurando o trampoline original',
+  native_restore_trampoline_verified: 'trampoline restaurado e verificado; hook desarmado',
+  native_restore_quiesced: 'quiescência desarmada concluída',
+  native_restore_shellcode: 'restaurando o estágio libbase original',
+  native_restore_shellcode_verified: 'estágio libbase restaurado e verificado',
+  native_cache_drop: 'liberando cache temporário do crash_dump',
+  native_cleanup_complete: 'restauração nativa concluída e verificada',
 };
 
 
@@ -156,7 +164,7 @@ export function OneClickRootPage() {
   const disabled = !isNative || active || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.12-hzh4.2',
+    '* app version: 0.3.12-hzh4.3',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
