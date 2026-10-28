@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  checks: write
 
 jobs:
   inspect:
@@ -63,3 +64,44 @@ jobs:
             work/ramdisk-symlinks.txt
             work/ramdisk-elf.txt
           retention-days: 7
+      - name: Publish API-readable text report
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+
+          names = [
+              'source.txt', 'package-sha256.txt', 'boot-layout.txt',
+              'ramdisk-format.txt', 'ramdisk-files.txt',
+              'ramdisk-symlinks.txt', 'ramdisk-elf.txt',
+          ]
+          sections = []
+          for name in names:
+              path = Path('work') / name
+              content = path.read_text() if path.is_file() else 'not produced\n'
+              sections.append(f'===== {name} =====\n{content}')
+          text = '\n'.join(sections)
+          if len(text) > 65000:
+              text = text[:64900] + '\n[truncated at API output limit]\n'
+          payload = {
+              'name': 'HZH4 ramdisk text report',
+              'head_sha': os.environ['GITHUB_SHA'],
+              'status': 'completed',
+              'conclusion': 'neutral',
+              'output': {
+                  'title': 'Read-only HZH4 ramdisk inventory',
+                  'summary': 'Text-only research output; not a root or compatibility result.',
+                  'text': text,
+              },
+          }
+          subprocess.run(
+              ['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs",
+               '--method', 'POST', '--input', '-'],
+              input=json.dumps(payload), text=True, check=True,
+          )
+          PY
