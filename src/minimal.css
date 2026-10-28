@@ -117,6 +117,18 @@ body {
   border-color: rgba(125, 226, 158, .25);
 }
 
+.minimal-launch.is-root-only .minimal-emblem {
+  color: #ffd58a;
+  border-color: rgba(255, 190, 92, .42);
+  box-shadow: 0 0 48px rgba(210, 147, 54, .15);
+}
+
+.minimal-launch.is-root-only .minimal-root-button {
+  color: #ffe8bd;
+  background: rgba(126, 91, 38, .38);
+  border-color: rgba(226, 174, 92, .28);
+}
+
 .minimal-consent {
   max-width: 560px;
   margin: 15px 8px 0;

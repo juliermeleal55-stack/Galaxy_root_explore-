@@ -26,6 +26,17 @@ public class AttemptJournalTest {
                 "boot-a", "failed", "native_cleanup", 1234L).interruptedBy("boot-b"));
         assertFalse(new AttemptJournal.Snapshot(
                 "boot-a", "complete", "java_complete", 1234L).interruptedBy("boot-b"));
+        assertFalse(new AttemptJournal.Snapshot(
+                "boot-a", "root-only", "java_root_only", 1234L).interruptedBy("boot-b"));
+    }
+
+    @Test
+    public void rootOnlySnapshotIsAValidTerminalState() {
+        AttemptJournal.Snapshot parsed = AttemptJournal.Snapshot.parse(
+                new AttemptJournal.Snapshot("boot-a", "root-only", "java_root_only", 1234L).serialize());
+        assertNotNull(parsed);
+        assertEquals("root-only", parsed.state);
+        assertEquals("java_root_only", parsed.phase);
     }
 
     @Test

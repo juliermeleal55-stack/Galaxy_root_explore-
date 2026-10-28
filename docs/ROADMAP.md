@@ -1,25 +1,26 @@
-# Roadmap — linha S24+ EZIF
+# Roadmap — HZH4 V12
 
-## Entregue em código
+## Implementado nesta revisão
 
-- [x] base 0.3.3 restaurada, sem a rota V11;
-- [x] interface mínima, um clique, links, `By:Julier` e log privado recuperável;
-- [x] preflight Java/nativo para SM-S926B/e2s/S926BXXUHEZIF, Android 17/API 37 e KMI 6.1.162;
-- [x] Manager Samsung 32687 e par oficial `ksud`/`kko` com hashes fixos;
-- [x] carregamento síncrono por `ksud insmod`, evidência `debug info` e estágios explícitos;
-- [x] remoção do módulo HZH4, `insmod` da plataforma e userspace antigo da cadeia;
-- [x] adaptador `.modinfo` em memória com testes de preservação do ELF;
-- [x] probe/readback vendor e duas provas reais `id -u = 0`;
-- [x] verificador de proveniência e workflow de APK/prerelease;
-- [x] CI com download oficial do par `ksud`/`kko` e compilação NDK/JVM;
-- [x] prerelease separado `v0.3.3-s24.1` publicado após CI verde;
-- [x] teste físico único em SM-S926B/EZIF registrado: **falhou no patch #1 do DirtyFrag**, sem root.
+- [x] alvo único SM-G990E/r9s, Android 16/API 36, patch 2026-08-05 e HZH4 exato;
+- [x] preflight Java/nativo, backup, readback e trigger único em foreground;
+- [x] staging `libbase::StringPrintf` de 1.168 bytes, separado do caminho V11;
+- [x] identidade UID 0 rigorosa e journal recuperável;
+- [x] somente o `df_self` HZH4 no executor nativo;
+- [x] `kko` HZH4 derivado por vermagic e assets de suporte fixados por hash;
+- [x] Manager 32601, carga pós-root e prova 32601/UAPI 2/LKM;
+- [x] restauração nativa concluída antes do `insmod` de KernelSU;
+- [x] estados separados `root-only` e root + KernelSU;
+- [x] asserções do assembler compatíveis com símbolos locais, sem mudar offsets.
 
-## Pendente
+## Validação ainda pendente
 
-- [ ] recuperar o log privado completo, se necessário; o resultado do screenshot já foi analisado;
-- [ ] obter evidência real de root e Manager ativo antes de qualquer afirmação de compatibilidade;
-- [ ] investigar somente uma primitiva/abordagem diferente e validada; não alterar offsets ou vermagic aleatoriamente nem repetir a mesma cadeia como se fosse correção;
-- [ ] se uma futura tentativa chegar ao módulo, auditar o kernel EZIF/symvers e a capacidade vendor antes de qualquer alteração.
+- [ ] CI web e Android verdes nesta revisão;
+- [ ] APK debug gerado e hash registrado;
+- [ ] tentativa física única no HZH4 exato, com backup e ADB disponíveis;
+- [ ] evidência real do daemon e do primeiro `id -u = 0`;
+- [ ] evidência de restauração nativa antes do KernelSU;
+- [ ] `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e segundo UID 0;
+- [ ] comportamento do Manager, mounts/services e recuperação após reboot.
 
-HZH4 permanece uma linha histórica separada. Nenhum item acima representa correção ou validação do trabalho HZH4 anterior.
+Até esses itens existirem, a V12 permanece **experimental-derived**. Uma falha de KernelSU depois de UID 0 deve ser registrada como root-only, não como sucesso completo nem como ausência retroativa da prova de root.

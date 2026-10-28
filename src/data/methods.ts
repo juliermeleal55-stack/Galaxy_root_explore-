@@ -16,7 +16,7 @@ export const ROOT_METHODS: RootMethod[] = [
     maturity: 'research',
     summary: 'Port experimental derivado somente para o firmware HZH4.',
     description:
-      'A cadeia V12 é derivada do DFRoot for S21, sem KernelSU ou Shizuku. Ela usa DirtyFrag, df_self Android 16/5.4 com vermagic HZH4 exato, hook libbase::StringPrintf em 0x17e20 e estágio de 1168 bytes em 0x2bb60. O preflight read-only e os offsets exatos abortam antes do primeiro patch; o trampoline permanece desarmado no settling. A V11 reiniciou após o trigger e não obteve root. A V12 corrige a colisão de staging e ainda não tem validação física, daemon ou uid=0 demonstrados. Outras builds permanecem bloqueadas.',
+      'A cadeia V12 é derivada do DFRoot for S21 e integra KernelSU somente depois de uma prova independente de uid=0. Ela usa DirtyFrag, df_self Android 16/5.4 com vermagic HZH4 exato, hook libbase::StringPrintf em 0x17e20 e estágio de 1168 bytes em 0x2bb60. O preflight read-only e os offsets exatos abortam antes do primeiro patch; o trampoline permanece desarmado no settling e é restaurado antes do kko. A V11 reiniciou após o trigger e não obteve root. A V12 corrige a colisão de staging, mas root, daemon e KernelSU ainda não têm validação física. Outras builds permanecem bloqueadas.',
     sourceUrl: 'https://github.com/kurtulusakyuz/dfroot-s21',
     sourceLabel: 'kurtulusakyuz/dfroot-s21',
     supportedModels: ['SM-G990E'],
@@ -28,6 +28,10 @@ export const ROOT_METHODS: RootMethod[] = [
         codenames: ['r9s'],
         firmware: 'G990EXXSOHZH4',
         kernelRelease: '5.4.242-32179049-abG990EXXSOHZH4',
+        androidRelease: '16',
+        sdk: '36',
+        securityPatch: '2026-08-05',
+        abi: 'arm64-v8a',
         verification: 'experimental-derived',
         adapterIntegrated: true,
       },
@@ -36,6 +40,7 @@ export const ROOT_METHODS: RootMethod[] = [
       'SM-G990E/r9s, Android 16 e arm64-v8a',
       'Firmware G990EXXSOHZH4 e kernel 32179049 exatos',
       'Consentimento, backup, tela aberta e recuperação disponível',
+      'KernelSU Manager me.weishu.kernelsu versionCode 32601 do port S21',
     ],
     risks: [
       'Falha de kernel, reinicialização, perda de dados ou encerramento de apps',
@@ -43,7 +48,7 @@ export const ROOT_METHODS: RootMethod[] = [
       'Root temporário não equivale a bootloader desbloqueado',
       'A V12 ainda não foi executada no aparelho; não repetir a V11',
     ],
-    persistence: 'Root temporário até o reboot somente após confirmação real de id -u = 0; sem módulo KernelSU',
+    persistence: 'Root e KernelSU temporários até o reboot, cada um com evidência própria; arquivos de suporte em /data/adb podem permanecer',
     snapshotDate: CATALOG_SNAPSHOT_DATE,
   },
   {

@@ -12,13 +12,16 @@ public final class RootTarget {
     public static final String FIRMWARE = "G990EXXSOHZH4";
     public static final String KERNEL = "5.4.242-32179049-abG990EXXSOHZH4";
     public static final String ANDROID = "16";
+    public static final String SECURITY_PATCH = "2026-08-05";
     public static final String ABI = "arm64-v8a";
+    public static final String MANAGER_PACKAGE = "me.weishu.kernelsu";
+    public static final long MANAGER_VERSION = 32601L;
 
     private RootTarget() {}
 
     public static Evaluation evaluate(String model, String codename, String firmware,
                                       String kernel, String androidRelease, String sdk,
-                                      String abi) {
+                                      String securityPatch, String abi) {
         List<String> reasons = new ArrayList<>();
         if (!MODEL.equalsIgnoreCase(clean(model))) reasons.add("Modelo diferente de SM-G990E.");
         if (!CODENAME.equals(clean(codename).toLowerCase(Locale.ROOT))) reasons.add("Codinome diferente de r9s.");
@@ -26,6 +29,7 @@ public final class RootTarget {
         if (clean(kernel).isEmpty()) reasons.add("Não foi possível ler a versão do kernel.");
         else if (!KERNEL.equals(clean(kernel))) reasons.add("Kernel não corresponde ao perfil HZH4 32179049.");
         if (!ANDROID.equals(clean(androidRelease)) || !"36".equals(clean(sdk))) reasons.add("O executor exige Android 16 / API 36.");
+        if (!SECURITY_PATCH.equals(clean(securityPatch))) reasons.add("O executor exige o patch de segurança 2026-08-05.");
         if (!ABI.equals(clean(abi))) reasons.add("O executor exige arm64-v8a.");
         return new Evaluation(reasons);
     }

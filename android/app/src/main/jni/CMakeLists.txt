@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(exp)
+project(exp_hzh4)
 enable_language(ASM)
 
 set(CMAKE_ASM_FLAGS "${CMAKE_ASM_FLAGS} -I${CMAKE_SOURCE_DIR}")
@@ -20,38 +20,12 @@ add_custom_command(
 )
 add_custom_target(splicehelper_bin DEPENDS "${SPLICEHELPER}")
 
-add_library(exp SHARED exp.c libcxx.S elf_parser.c module_vermagic.c)
-add_dependencies(exp splicehelper_bin)
-
-# HZH4 has a separate JNI library and a compact libbase stage. The S24 exp
-# target remains unchanged; this APK loads only exp_hzh4 through Java.
+# The V12 APK contains only the exact HZH4 executor and its single derived
+# Android 16 / 5.4 df_self image. No other native root target is packaged.
 add_library(exp_hzh4 SHARED exp_hzh4.c libbase_hzh4.S elf_parser.c)
 add_dependencies(exp_hzh4 splicehelper_bin)
-
-set_source_files_properties(exp.c PROPERTIES OBJECT_DEPENDS
-    "${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android12-5.10.ko;\
-${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android13-5.10.ko;\
-${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android13-5.15.ko;\
-${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android14-5.15.ko;\
-${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android14-6.1.ko;\
-${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android15-6.6.ko;\
-${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android16-6.12.ko;\
-${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android17-6.18.ko;\
-${CMAKE_SOURCE_DIR}/splicehelper")
-
 set_source_files_properties(exp_hzh4.c PROPERTIES OBJECT_DEPENDS
-    "${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android12-5.10.ko;\
-${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android13-5.10.ko;\
-${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android13-5.15.ko;\
-${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android14-5.15.ko;\
-${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android14-6.1.ko;\
-${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android15-6.6.ko;\
-${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android16-6.12.ko;\
-${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android17-6.18.ko;\
-${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android16-5.4.ko;\
-${CMAKE_SOURCE_DIR}/splicehelper")
+    "${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android16-5.4.ko;${CMAKE_SOURCE_DIR}/splicehelper")
 
-target_link_libraries(exp log)
-target_link_options(exp PRIVATE -Wl,-z,max-page-size=16384)
 target_link_libraries(exp_hzh4 log)
 target_link_options(exp_hzh4 PRIVATE -Wl,-z,max-page-size=16384)

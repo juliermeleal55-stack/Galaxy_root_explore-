@@ -29,6 +29,10 @@ function targetMatches(target: FirmwareTarget, device: DeviceInfo): boolean {
     target.codenames.map(normalizeCodename).includes(codename) &&
     target.firmware === device.firmware.trim() &&
     target.kernelRelease === device.kernelRelease.trim() &&
+    (!target.androidRelease || target.androidRelease === device.androidRelease.trim()) &&
+    (!target.sdk || target.sdk === device.sdk.trim()) &&
+    (!target.securityPatch || target.securityPatch === device.securityPatch.trim()) &&
+    (!target.abi || target.abi === device.abi.trim()) &&
     (!target.buildFingerprint || target.buildFingerprint === device.buildFingerprint.trim())
   );
 }
@@ -130,7 +134,7 @@ function evaluateMethod(method: RootMethod, device: DeviceInfo): MethodEvaluatio
       status: 'ready',
       title: derived ? 'Port derivado não validado' : communityOnly ? 'Executor experimental disponível' : 'Perfil verificado',
       reason: derived
-        ? 'Firmware e kernel correspondem ao port HZH4 V12 derivado. A V11 reiniciou sem root; a V12 corrige o staging, mas ainda não foi validada fisicamente. O clique executa uma tentativa real com risco de panic/reboot.'
+        ? 'Firmware e kernel correspondem ao port HZH4 V12 derivado. A V11 reiniciou sem root; a V12 corrige o staging e integra KernelSU pós-root, mas nenhum dos dois foi validado fisicamente. O clique executa uma tentativa real com risco de panic/reboot.'
         : communityOnly
           ? 'Firmware e kernel correspondem ao alvo com evidência comunitária. Execute somente com preflight nativo.'
           : 'Há correspondência exata e validação em aparelho. Execute somente com preflight nativo.',

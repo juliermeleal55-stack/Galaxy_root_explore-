@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { ExternalLink, Github, Loader2, ShieldCheck, TerminalSquare, Zap } from 'lucide-react';
-import { RootEngine, type RootStatus } from '../plugins/rootEngine';
+import { ROOT_MANAGER_URL, RootEngine, type RootStatus } from '../plugins/rootEngine';
 
 const PROJECTS = [
   { label: 'DFRoot', url: 'https://github.com/diabl0w/DFRoot' },
   { label: 'DFRoot S21', url: 'https://github.com/kurtulusakyuz/dfroot-s21' },
+  { label: 'KernelSU Manager 32601', url: ROOT_MANAGER_URL },
   { label: 'Root My Galaxy', url: 'https://github.com/BuSung-dev/Root-My-Galaxy' },
 ];
 
@@ -31,8 +32,11 @@ const PHASE_LABELS: Record<string, string> = {
   native_window_aborted: 'aborto por perda de foreground',
   java_daemon_socket: 'aguardando o socket root inline',
   java_root_identity: 'executando id -u e validando saída exata 0',
-  java_root_confirmed: 'uid=0 confirmado; sem KernelSU',
-  java_complete: 'root temporário concluído',
+  java_root_confirmed: 'uid=0 confirmado; restauração antes do KernelSU',
+  java_native_restored: 'hook nativo restaurado; serviço root segue independente',
+  java_kernelsu_confirmed: 'KernelSU 32601/UAPI 2/LKM confirmado',
+  java_root_only: 'somente uid=0 confirmado; KernelSU não confirmado',
+  java_complete: 'root temporário e KernelSU concluídos',
   native_cleanup: 'limpeza/restauração nativa',
 };
 
@@ -86,7 +90,7 @@ export function OneClickRootPage() {
         if (lines.length) setLogs((current) => [...current, ...lines].slice(-600));
       });
       const progressHandle = await RootEngine.addListener('rootProgress', (event) => {
-        if (event.stage === 'failed') setError(event.message);
+        if (event.state === 'error') setError(event.message);
         if (event.stage === 'complete') void refresh();
       });
       const statusHandle = await RootEngine.addListener('rootStatus', (event) => {
@@ -133,12 +137,13 @@ export function OneClickRootPage() {
 
   const running = starting || Boolean(status?.running);
   const active = Boolean(status?.rooted);
+  const ksuActive = Boolean(status?.rooted && status?.kernelSuLoaded);
   const blocked = Boolean(status && !status.supported);
   const consumed = Boolean(status?.attemptConsumed && !active);
   const buttonLabel = active
-    ? 'ROOT TEMPORÁRIO UID=0 ATIVO'
+    ? ksuActive ? 'ROOT + KERNELSU ATIVOS' : 'ROOT UID=0 · KERNELSU NÃO CONFIRMADO'
     : running
-      ? 'APLICANDO ROOT…'
+      ? 'APLICANDO ROOT + KERNELSU…'
       : !isNative
         ? 'USE O APK ANDROID'
         : !status
@@ -151,11 +156,13 @@ export function OneClickRootPage() {
   const disabled = !isNative || active || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.12-hzh4.1',
+    '* app version: 0.3.12-hzh4.2',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
     `* kernel version: ${status?.kernelRelease || 'aguardando Android'}`,
+    `* KernelSU Manager: ${status?.managerInstalled ? '32601 compatível' : '32601 necessário'}`,
+    `* KernelSU ativo: ${ksuActive ? '32601/UAPI 2/LKM confirmado' : 'não confirmado'}`,
     '* log: salvamento contínuo privado + restauração após reboot',
     '* port: HZH4 V12 · libbase/StringPrintf · validação física pendente',
   ];
@@ -172,13 +179,13 @@ export function OneClickRootPage() {
         </a>
       </header>
 
-      <section className={`minimal-launch ${active ? 'is-active' : ''}`}>
+      <section className={`minimal-launch ${ksuActive ? 'is-active' : active ? 'is-root-only' : ''}`}>
         <div className="minimal-emblem">{active ? <ShieldCheck size={40} /> : <Zap size={40} />}</div>
         <button type="button" className="minimal-root-button" onClick={() => void launch()} disabled={disabled}>
           {running ? <Loader2 size={22} className="spin" /> : active ? <ShieldCheck size={22} /> : <Zap size={22} />}
           <span>{buttonLabel}</span>
         </button>
-        <p className="minimal-consent">V12 experimental somente para SM-G990E/HZH4: DirtyFrag, df_self, hook libbase/StringPrintf e serviço inline. Não carrega KernelSU nem Shizuku. Ao iniciar, você aceita riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
+        <p className="minimal-consent">V12 experimental somente para SM-G990E/HZH4: após prova real de uid=0 e restauração nativa, tenta carregar KernelSU 32601/UAPI 2 com o kko específico HZH4. Ao iniciar, você aceita riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
       </section>
 
       <section className="minimal-console" aria-label="Informações e log do root" aria-live="polite">
@@ -194,7 +201,9 @@ export function OneClickRootPage() {
           </div>
         )}
         {restoredLog && <div>* log da tentativa anterior restaurado do armazenamento privado.</div>}
-        {active && <div>*** ROOT TEMPORÁRIO UID=0 CONFIRMADO · SEM KERNELSU · ATÉ O REBOOT ***</div>}
+        {active && (ksuActive
+          ? <div>*** ROOT UID=0 + KERNELSU 32601/UAPI 2 CONFIRMADOS · ATÉ O REBOOT ***</div>
+          : <div>*** SOMENTE ROOT UID=0 CONFIRMADO · KERNELSU NÃO CONFIRMADO ***</div>)}
         {error && <div className="minimal-error">ERRO: {error}</div>}
         {logs.map((line, index) => <div key={`${index}-${line.slice(0, 20)}`}>{line}</div>)}
         {!logs.length && !error && <div className="minimal-log-hint"><TerminalSquare size={16} /> O output nativo aparecerá aqui.</div>}

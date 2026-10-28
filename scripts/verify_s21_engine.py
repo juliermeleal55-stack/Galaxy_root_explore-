@@ -2,23 +2,38 @@
 """Static invariants for the experimental SM-G990E HZH4 V12 chain.
 
 This checks source/provenance and ordering only. It does not claim physical
-compatibility, exploit success, daemon availability, or uid=0 on a device.
+compatibility, exploit success, daemon availability, uid=0, or KernelSU on a
+device. The binary constant offsets below are ELF file offsets in one pinned
+artifact, never runtime/device addresses.
 """
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 import re
+import struct
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 JNI = ROOT / "android/app/src/main/jni"
 JAVA = ROOT / "android/app/src/main/java"
+ASSETS = ROOT / "android/app/src/main/assets"
 UPSTREAM = ROOT / "third_party/dfroot-s21"
 EXPECTED_COMMIT = "5770730529430497d964dba91591df279e994c81"
 EXPECTED_KO_SHA256 = "1394aa2cb914e4390fc21ebb76199a5bf60861f6464c52868297a2a294aaf4bd"
+EXPECTED_KKO_SHA256 = "3fdc5c2d9e3e06ea0911d4452e9741d63f9883cb2dd4dbf731e9563b86fec4ae"
 TARGET_RELEASE = b"5.4.242-32179049-abG990EXXSOHZH4"
+EXPECTED_SUPPORT_SHA256 = {
+    "ksud": "809db16fb040e4c68db45fe596260dbaebfc1b64eccf377861edfaf8799cad9e",
+    "su": "9ce7af4952ed00799cfcd1e0640bceb20043a32361ca2218ff3583c1e3e28e97",
+    "ksudrain": "e92348c0c942be17609fd7505c312e8b6e511b49a19a3632320e2f283cd1e419",
+    "ksuev": "63d076103504f3e43bf920ad028edccd1d1278a39c8df068985f5bf00e15c1a2",
+    "busybox": "c629fce4b0dd3ba9775f851d0941e74582115f423258d3a79800f2bd11d30f5c",
+    "mrun.sh": "7d8001f0c60ffb503df5d78f9ad651d6a942ae3ae6d0af2b97c7cb9464194b92",
+    "ksudshim.sh": "8c96861009348ca0306b460e1775ac6fbb0ea235dfee87f560a3e5cc796d9eb7",
+}
 
 
 def fail(message: str) -> None:
@@ -70,12 +85,27 @@ def main() -> None:
     ko = JNI / "ko/dirtyfrag-android16-5.4.ko"
     if sha256(ko) != EXPECTED_KO_SHA256 or TARGET_RELEASE not in ko.read_bytes():
         fail("derived df_self hash or exact HZH4 vermagic differs")
+    kko = ASSETS / "kko"
+    kko_bytes = kko.read_bytes()
+    if sha256(kko) != EXPECTED_KKO_SHA256 or TARGET_RELEASE not in kko_bytes:
+        fail("derived KernelSU hash or exact HZH4 vermagic differs")
+    # do_get_info in the pinned kko: version=32601 and features=5/UAPI=2.
+    if struct.unpack_from("<4I", kko_bytes, 0x9D48) != (32601, 0, 0, 0):
+        fail("pinned KernelSU get_info version constants differ")
+    if kko_bytes[0x29324:0x2932C] != bytes.fromhex("a80080d24800c0f2"):
+        fail("pinned KernelSU get_info features/UAPI instructions differ")
+
+    for name, expected_hash in EXPECTED_SUPPORT_SHA256.items():
+        packaged = ASSETS / name
+        upstream = UPSTREAM / "app/src/main/assets" / name
+        if sha256(packaged) != expected_hash or packaged.read_bytes() != upstream.read_bytes():
+            fail(f"KernelSU support asset differs from pinned upstream: {name}")
 
     shell = text(JNI / "libbase_hzh4.S")
     require(shell, [
         ".org 1160, 0", "libbase_hzh4_first_inst_copy:",
-        "(libbase_hzh4_first_inst_copy - libbase_hzh4_data) != 1160",
-        "(libbase_hzh4_end - libbase_hzh4_data) != 1168",
+        "(.Lhzh4_first_inst_copy - .Lhzh4_stage_data) != 1160",
+        "(.Lhzh4_stage_end - .Lhzh4_stage_data) != 1168",
         "(ko_target_end - ko_target) != 48",
         "/vendor/bin/insmod", "u:r:vendor_modprobe:s0",
         "O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC", "SYS_getuid", "SYS_gettid",
@@ -125,6 +155,9 @@ def main() -> None:
         "native_sud_exec", "native_fullclone", "jstring sudPath",
         "module_vermagic", "loadKsu", "ksud", "kko",
     ], "native executor")
+    images = re.findall(r'\.incbin \\"ko/([^\"]+)\\"', native)
+    if images != ["dirtyfrag-android16-5.4.ko"]:
+        fail(f"native executor must embed only the HZH4 df_self: {images}")
     ordered(native, [
         "if (native_hzh4_preflight(reporter)) goto done;",
         "if (preflight_hook_staging(reporter)) goto done;",
@@ -156,11 +189,15 @@ def main() -> None:
         "triggerGate.shouldStart", "VendorTarget.inventoryBackedSize",
         "VendorTarget.HZH4_PATH", "confirmRootUid", "sudShellExact",
         "RootEvidence.isZero(output)", 'new File("/dev/dfROOTED")',
+        "markerBefore", "freshMarker", "RootSession.rootUidConfirmed = true",
         "id -u >/dev/dfOUT 2>&1&&[", "echo R>/dev/dfROOTED;echo D>/dev/dfD",
+        "loadKsu", "stageAsset", "hzh4-ksu-load.sh", "CLEAR_KSU_EVIDENCE_COMMAND",
+        "rm -f /dev/dfKsu*>/dev/dfOUT", "RootEvidence.isKsuDeployRcZero",
+        "RootEvidence.isKsuRcZero", "RootEvidence.isKsuInfo",
+        "RootSession.kernelSuConfirmed = true",
     ], "Java runner")
     forbid(runner, [
-        "loadKsu", "stageAsset", "probeSud", "readSudrc", "ksud", "kko",
-        "/data/adb/ksu", 'System.loadLibrary("exp")',
+        "probeSud", "readSudrc", 'System.loadLibrary("exp")', "/proc/modules",
     ], "Java runner")
     if runner.count("traffic.start()") != 1:
         fail("property traffic must have exactly one gated start")
@@ -170,31 +207,63 @@ def main() -> None:
     identity_command = identity.group(1).replace('\\"', '"')
     if len(identity_command.encode("utf-8")) > 95:
         fail("identity command exceeds the 96-byte socket buffer")
+    cleanup = re.search(r'CLEAR_KSU_EVIDENCE_COMMAND =\s*\n?\s*"([^"]+)"', runner)
+    if not cleanup:
+        fail("KernelSU evidence cleanup command is missing")
+    if len(cleanup.group(1).encode("utf-8")) > 95:
+        fail("KernelSU cleanup command exceeds the 96-byte socket buffer")
+    load = runner[runner.index("public static boolean loadKsu"):]
+    ordered(load, [
+        "if (!RootSession.rootUidConfirmed)", "stageAsset",
+        "sudShellExact(reporter, CLEAR_KSU_EVIDENCE_COMMAND",
+        "RootEvidence.isZero(readDeviceText", 'sudShell(reporter, "sh " + appDir + "/deploy.sh"',
+        "RootEvidence.isKsuDeployRcZero", "RootSession.foreground",
+        'sudShell(reporter, "sh /data/adb/ksu/hzh4-ksu-load.sh"',
+        "RootEvidence.isKsuRcZero", "RootEvidence.isKsuInfo",
+        "if (!confirmRootUid(reporter))", "RootSession.kernelSuConfirmed = true",
+    ], "KernelSU proof order")
+    if load.count("RootSession.kernelSuConfirmed = true") != 1:
+        fail("KernelSU confirmation must have exactly one write site")
+
+    evidence = text(JAVA / "df/root/RootEvidence.java")
+    require(evidence, [
+        '"DFKSU_RC=0".equals(value.trim())',
+        '"DFKSU_DEPLOY_RC=0".equals(value.trim())',
+        'value.split("\\\\R", -1)', 'line.equals("version: 32601")',
+        'line.equals("uapi_version: 2")', 'line.equals("lkm: true")',
+    ], "strict evidence parser")
+    forbid(evidence, ['value.trim().split("\\\\R", -1)'], "strict evidence parser")
 
     plugin = text(JAVA / "br/org/galaxyrootexplore/RootEnginePlugin.java")
     require(plugin, [
         'new File("/dev/dfm0")', 'new File("/dev/.sud")',
         "ExploitRunner.confirmRootUid(reporter)", "java_root_identity",
-        "java_root_confirmed", "java_complete", "AttemptJournal",
-        "interruptedPhase", "requireForeground", "RootTarget.evaluate",
+        "java_root_confirmed", "java_native_restored", "java_kernelsu_confirmed",
+        "java_root_only", "java_complete", "AttemptJournal", "interruptedPhase",
+        "requireForeground", "RootTarget.evaluate", "Build.VERSION.SECURITY_PATCH",
+        "isCompatibleManagerInstalled", "MANAGER_VERSION", '"root-only"',
+        "RootSession.rootUidConfirmed",
+        "RootSession.kernelSuConfirmed",
     ], "Java controller")
-    forbid(plugin, [
-        "loadKsu", "startShizuku", "isCompatibleManagerInstalled",
-        "MANAGER_VERSION", "moe.shizuku", "probeSud",
-        'new File("/dev/dfr0")',
-    ], "Java controller")
+    forbid(plugin, ["startShizuku", "moe.shizuku", "probeSud"],
+           "Java controller")
     ordered(plugin, [
         "ExploitRunner.confirmRootUid(reporter)",
         'ExploitRunner.checkpoint(reporter, "java_root_confirmed")',
-        'ExploitRunner.checkpoint(reporter, "java_complete")',
-    ], "root confirmation")
+        "ExploitRunner.closeWindow()", "exploit.get(310, TimeUnit.SECONDS)",
+        'ExploitRunner.checkpoint(reporter, "java_native_restored")',
+        "ExploitRunner.loadKsu(context, reporter)",
+    ], "root/restore/KernelSU order")
 
     target = text(JAVA / "br/org/galaxyrootexplore/RootTarget.java")
     require(target, [
         'MODEL = "SM-G990E"', 'CODENAME = "r9s"',
         'FIRMWARE = "G990EXXSOHZH4"',
         'KERNEL = "5.4.242-32179049-abG990EXXSOHZH4"',
-        'ANDROID = "16"', '!"36".equals(clean(sdk))', 'ABI = "arm64-v8a"',
+        'ANDROID = "16"', '!"36".equals(clean(sdk))',
+        'SECURITY_PATCH = "2026-08-05"', "!SECURITY_PATCH.equals(clean(securityPatch))",
+        'ABI = "arm64-v8a"', 'MANAGER_PACKAGE = "me.weishu.kernelsu"',
+        "MANAGER_VERSION = 32601L",
     ], "exact Java target")
 
     vendor = text(JAVA / "df/root/VendorTarget.java")
@@ -205,14 +274,38 @@ def main() -> None:
 
     cmake = text(JNI / "CMakeLists.txt")
     require(cmake, [
-        "add_library(exp SHARED exp.c libcxx.S elf_parser.c module_vermagic.c)",
         "add_library(exp_hzh4 SHARED exp_hzh4.c libbase_hzh4.S elf_parser.c)",
-        "target_link_libraries(exp_hzh4 log)",
+        "target_link_libraries(exp_hzh4 log)", "ko/dirtyfrag-android16-5.4.ko",
     ], "CMake isolation")
+    forbid(cmake, ["add_library(exp ", "libcxx.S", "module_vermagic"], "CMake isolation")
+    for obsolete in ("exp.c", "libcxx.S", "module_vermagic.c", "module_vermagic.h"):
+        if (JNI / obsolete).exists():
+            fail(f"obsolete native target remains: {obsolete}")
+
+    loader = text(ASSETS / "hzh4-ksu-load.sh")
+    require(loader, [
+        "/vendor/bin/insmod /dev/k.ko nokprobe=1 allow_shell=1 nopolicy=1 dpolicy_inject=1",
+        "mrun.sh\" mounts", "mrun.sh\" services", "SYS_KSUD=/system_ext/bin/ksud",
+        "debug info", "^version: 32601$", "^uapi_version: 2$", "^lkm: true$",
+        "DFKSU_RC=0", "pre-existing kernelsu module will not be adopted",
+    ], "HZH4 KernelSU loader")
+    ordered(loader, [
+        "/vendor/bin/insmod /dev/k.ko",
+        "grep -q '^kernelsu ' /proc/modules 2>/dev/null || fail 95",
+        'mrun.sh" mounts', 'mrun.sh" services', 'debug info > "$INFO_FILE"',
+        "^version: 32601$", "^uapi_version: 2$", "^lkm: true$", 'echo "DFKSU_RC=0"',
+    ], "KernelSU loader proof order")
+    deploy = text(ASSETS / "deploy.sh")
+    require(deploy, [
+        "DFKSU_DEPLOY_RC=0", "hzh4-ksu-load.sh", "kko", "ksudshim.sh",
+        '"$D/bin/su"', '"$D/bin/ksud"', '"$D/bin/busybox"',
+        "cmp \"$A/kko\" \"$D/kko\"", "cmp \"$A/ksud\" \"$D/bin/ksud\"",
+    ], "KSU deploy")
+    forbid(deploy, ["splicehelper", "e2s-load", "mrun.sh\" hint"], "KSU deploy")
 
     journal = text(JAVA / "df/root/AttemptJournal.java")
     require(journal, [
-        "hzh4-attempt.log", "appendLog", "getFD().sync()",
+        "hzh4-attempt.log", "appendLog", "getFD().sync()", "root-only",
         "interruptedBy", "createDeviceProtectedStorageContext",
     ], "crash journal")
     gate = text(JAVA / "df/root/TriggerGate.java")
@@ -220,11 +313,53 @@ def main() -> None:
             "one-shot trigger gate")
 
     manifest = text(JAVA.parent / "AndroidManifest.xml")
+    require(manifest, ['<package android:name="me.weishu.kernelsu" />'], "Android manifest")
     forbid(manifest, ["RECEIVE_BOOT_COMPLETED", "BootReceiver", "USE_FULL_SCREEN_INTENT"],
            "Android manifest")
 
+    package = json.loads(text(ROOT / "package.json"))
+    if package["version"] != "0.3.12-hzh4.2":
+        fail("package version is not the HZH4 V12 KernelSU revision")
+    require(text(ROOT / "android/app/build.gradle"),
+            ["versionCode 17", 'versionName "0.3.12-hzh4.2"'], "Android version")
+    ui = text(ROOT / "src/pages/OneClickRootPage.tsx")
+    require(ui, ["ROOT_MANAGER_URL", "KERNELSU NÃO CONFIRMADO", "32601/UAPI 2"],
+            "minimal UI")
+    catalog = text(ROOT / "src/data/methods.ts")
+    require(catalog, [
+        "supportedModels: ['SM-G990E']", "supportedCodenames: ['r9s']",
+        "androidRelease: '16'", "sdk: '36'", "securityPatch: '2026-08-05'",
+        "abi: 'arm64-v8a'", "verification: 'experimental-derived'",
+    ], "exact web catalog")
+    compatibility = text(ROOT / "src/lib/compatibility.ts")
+    require(compatibility, [
+        "target.androidRelease === device.androidRelease.trim()",
+        "target.sdk === device.sdk.trim()",
+        "target.securityPatch === device.securityPatch.trim()",
+        "target.abi === device.abi.trim()",
+    ], "exact web target comparison")
+
+    # Keep the active V12 tree exclusive to HZH4. Binary assets and the pinned
+    # upstream submodule are checked separately above, not scanned as text.
+    active_roots = [
+        ROOT / "android/app/src/main", ROOT / "src", ROOT / "docs",
+        ROOT / ".github/workflows", ROOT / "scripts",
+    ]
+    text_suffixes = {".c", ".css", ".gradle", ".h", ".html", ".java", ".json", ".md",
+                     ".py", ".S", ".sh", ".ts", ".tsx", ".txt", ".xml", ".yml"}
+    active_files = [ROOT / "README.md", ROOT / "SECURITY.md", ROOT / "NOTICE",
+                    ROOT / "package.json"]
+    for active_root in active_roots:
+        for path in active_root.rglob("*"):
+            if path.is_file() and path.suffix in text_suffixes and path != Path(__file__).resolve():
+                active_files.append(path)
+    for path in active_files:
+        forbid(text(path), ["S24", "SM-S926", "e2s-load"],
+               f"exclusive HZH4 tree: {path.relative_to(ROOT)}")
+
     print(f"HZH4 V12 static invariants verified with upstream {commit[:12]}.")
-    print("No physical trigger, daemon, uid=0, or root success is claimed.")
+    print("KernelSU assets are pinned to 32601/UAPI 2; root and KernelSU have separate proof gates.")
+    print("No physical trigger, daemon, uid=0, root, or KernelSU success is claimed.")
 
 
 if __name__ == "__main__":

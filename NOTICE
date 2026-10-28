@@ -5,20 +5,12 @@ This distribution includes a modified integration of:
 
 - DFRoot / DirtyFrag, Copyright diabl0w and contributors, GPL-2.0:
   https://github.com/diabl0w/DFRoot
-  The aligned zero-code-cave fallback in the ELF staging guard was reviewed
-  from upstream commit 59b0e621fe58, with additional collision, file-range,
-  alignment and all-zero checks in this repository.
 - DFRoot for S21, Copyright kurtulusakyuz and contributors, derived from DFRoot:
   https://github.com/kurtulusakyuz/dfroot-s21
   Integrated source snapshot: 5770730529430497d964dba91591df279e994c81
-- KernelSU Samsung userspace, android14-6.1 kernel module and Manager ecosystem:
+- KernelSU and its Samsung S21 fork, Manager, ksud, LKM and support ecosystem:
+  https://github.com/kurtulusakyuz/dfroot-s21
   https://github.com/diabl0w/KernelSU
-  Release/tag: samsung-v2.2
-  Tag commit: b38f4096f33632ad5871dc3fff0ec426e23c9358
-  Official asset: ksud-aarch64-linux-android, 6434880 bytes
-  SHA-256: 3934878b5d01ab9f1dfdadbbb67505c7524090de1574719308211b26f0988f72
-  Official asset: lkm-aarch64-android14-6.1_kernelsu.ko, 427008 bytes
-  SHA-256: 658677147636d426bce5f6acffc7d12e4c45b2964e26265d4356569f100cd1c4
   KernelSU is GPL-2.0 where indicated in its corresponding source tree.
 - DirtyFrag research credits retained by upstream: LSPromise, DFReroot,
   DirtyInit and the original researchers named in the DFRoot documentation.
@@ -28,22 +20,24 @@ This distribution includes a modified integration of:
 
 The full dfroot-s21 corresponding source tree is referenced as a Git submodule
 in third_party/dfroot-s21. Local integration changes are visible in this
-repository, including dynamic application paths, the Capacitor controller,
-exact E2S/EZIF preflight, vendor capacity/readback checks and the reviewed
-runtime .modinfo adapter. The original android14-6.1 df_self binary is retained
-byte-for-byte; its runtime metadata adaptation is experimental and is not
-represented as hardware-validated.
+repository, including the Capacitor controller, exact HZH4 Android 16 gates,
+libbase staging, vendor readback, evidence separation and recoverable journal.
 
-The official samsung-v2.2 ksud and android14-6.1 module assets are fetched by
-scripts/fetch_e2s_ksu.py and accepted only with the pinned sizes and SHA-256
-values above. Their corresponding source is available at the referenced tag.
-The S24 wrapper invokes ksud insmod synchronously, checks debug info and runs
-install/post-fs-data/services/boot-completed. The old HZH4 module, platform
-insmod route and mrun support files are not used in this S24 test.
+The HZH4 df_self and KernelSU kko are deterministically derived by
+scripts/build_hzh4_port.py. Only the same-length vermagic string changes;
+source hashes, empty __versions, output hashes and byte preservation are
+required. Derived df_self SHA-256:
+1394aa2cb914e4390fc21ebb76199a5bf60861f6464c52868297a2a294aaf4bd
+Derived kko SHA-256:
+3fdc5c2d9e3e06ea0911d4452e9741d63f9883cb2dd4dbf731e9563b86fec4ae
+
+ksud, su, ksudrain, ksuev, busybox, mrun.sh and ksudshim.sh are retained
+byte-for-byte from the pinned S21 source snapshot. The HZH4 loader uses the
+platform insmod route required by this fork, mrun mounts/services and strict
+32601/UAPI 2/LKM debug-info verification. The UAPI-4 ksud userspace is used
+only for the compatible GET_INFO diagnostic, not UAPI-dependent stages.
+No physical compatibility is implied.
 
 No ownership of upstream projects is implied. Samsung, Galaxy and KernelSU
-names belong to their respective owners.
-
-Galaxy Root Explore is an independent, firmware-restricted research build.
-It is not endorsed by the upstream authors. Community reports are not treated
-as project-owned hardware validation.
+names belong to their respective owners. Galaxy Root Explore is an independent,
+firmware-restricted research build and is not endorsed by upstream authors.

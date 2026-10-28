@@ -1,121 +1,92 @@
-# Galaxy Root Explore — S24+ EZIF Test
+# Galaxy Root Explore — S21 FE HZH4 V12
 
-App Android de **um clique para tentar root temporário autorizado**, com uma única tela, dados do aparelho, log nativo recuperável e links dos projetos. Esta é uma linha separada baseada na **0.3.3** (`26a0500`), sem a interface nova ou a rota de root do V11.
+`0.3.12-hzh4.2` · `versionCode 17` · **experimental, sem validação física da V12**
 
-> **Estado experimental — teste físico reprovado:** `0.3.3-s24.1` foi testada no SM-S926B/EZIF e **falhou no patch #1 do DirtyFrag**, antes do root e do KernelSU. Compilação, hashes e testes não comprovam compatibilidade, root ou segurança; esta revisão não contém uma correção validada. O trabalho HZH4 anterior permanece separado e não é apresentado como corrigido por este build.
+> **Aviso:** esta revisão executa uma cadeia real de exploração de kernel. Pode causar panic, reboot, encerramento de apps e perda de dados. A V11 reiniciou o aparelho após `native_dfself_broker_trigger`, sem UID 0. A V12 muda o staging para `libbase`, mas ainda não demonstrou daemon, root ou KernelSU no aparelho. Testes, hashes e compilação não comprovam compatibilidade nem segurança.
 
-## Uso
+## Alvo único
 
-No aparelho exato, instale o APK e o [KernelSU Manager Samsung 32687](https://github.com/diabl0w/KernelSU/releases/tag/samsung-v2.2), mantenha o app aberto e toque em **Obter root temporário**. O clique confirma a autorização e os riscos exibidos. Não há autoboot, Shizuku ou execução oculta.
-
-A tela contém somente:
-
-- botão principal de root;
-- modelo, Android, firmware, kernel e gerenciador detectados;
-- identificação do teste E2S/EZIF experimental;
-- output real da cadeia, também salvo no armazenamento privado;
-- links externos para DFRoot, DFRoot S21, KernelSU e Root My Galaxy;
-- crédito `By:Julier`.
-
-## Compatibilidade do executor
-
-| Campo | Alvo executável |
+| Campo | Valor exigido |
 | --- | --- |
-| Modelo / dispositivo | `SM-S926B` / `e2s` / Galaxy S24+ |
-| Firmware | `S926BXXUHEZIF` |
-| KMI | `6.1.162-android14-11`; sufixo de `uname -r` permitido somente após `-` |
-| Android | 17 / API 37 |
-| ABI | `arm64-v8a` |
-| Gerenciador | `me.weishu.kernelsu`, Samsung versionCode `32687` |
-| Evidência | Teste físico em 25/10/2026: **falha no patch #1; nenhum root** |
+| Aparelho | Galaxy S21 FE 5G Exynos |
+| Modelo / dispositivo | `SM-G990E` / `r9s` |
+| SoC / ABI | Exynos 2100 / `arm64-v8a` |
+| Android | **16 / API 36** |
+| Patch de segurança | `2026-08-05` |
+| Firmware incremental | `G990EXXSOHZH4` |
+| Kernel | `5.4.242-32179049-abG990EXXSOHZH4` |
+| KernelSU Manager | `me.weishu.kernelsu`, versionCode `32601` |
 
-SM-S921B, SM-S926U, outros S24, HZH4 e demais firmwares são bloqueados. Não há fallback aproximado nem opção para forçar o perfil.
+Outros modelos, variantes Snapdragon, firmwares e kernels ficam bloqueados. Não existe fallback por semelhança nem opção para forçar o perfil.
 
-### Resultado físico desta revisão
+Instale o [KernelSU Manager 32601 do port S21](https://github.com/kurtulusakyuz/dfroot-s21/releases/tag/o1s-HZC2-v3) antes de iniciar. O app verifica o versionCode; a simples instalação do Manager não é evidência de root nem de KernelSU ativo.
 
-Em 25/10/2026, o teste no aparelho alvo chegou a `patched 1312 bytes` para `crash_dump64`, mas o readback não confirmou a escrita: `79/82 bad (round 4)`, seguido de `patch #1 failed: -1` e DirtyFrag `rc=3`.
+## O que a V12 faz
 
-A execução parou **antes** do patch #2, do `df_self`, do `libc++`, do deploy e de qualquer comando `ksud`/módulo KernelSU. Não houve `id -u = 0`, root parcial ou evidência de KernelSU ativo. Portanto, trocar Manager, `kko`, `vermagic` ou etapas posteriores não corrige esta falha.
+1. Repete os gates exatos em Java e no nativo antes da primeira escrita.
+2. Usa somente o `df_self` Android 16/5.4 derivado para HZH4 e o alvo vendor fixo `/vendor/lib64/libstagefright_flacdec.so`, com leitura de capacidade e readback obrigatório.
+3. Prepara um estágio de **1.168 bytes** em `/system/lib64/libbase.so`: hook `android::base::StringPrintf` em `0x17e20`, staging em `0x2bb60` e primeira instrução `0xd104c3ff`.
+4. Mantém o trampoline desarmado durante o settling; arma e dispara somente depois dos preflights e em foreground. A tentativa é única por boot.
+5. Espera o serviço root inline, mas não o trata como root. Um comando com round trip precisa concluir, imprimir `id -u` exatamente `0` e atualizar `dfROOTED`.
+6. Depois dessa prova, fecha a janela nativa e aguarda a restauração do hook **antes** de carregar KernelSU.
+7. Remove evidências KSU antigas com rc comprovado, implanta os assets com `DFKSU_DEPLOY_RC=0`, carrega o `kko` HZH4 com `nokprobe=1 allow_shell=1 nopolicy=1 dpolicy_inject=1`, executa `mrun mounts/services` e rejeita `FAIL`/`WARNING`.
+8. Exige `debug info` com `version: 32601`, `uapi_version: 2` e `lkm: true`, além de `DFKSU_RC=0` e uma segunda prova `id -u = 0`.
 
-Reinicie o aparelho antes de qualquer nova tentativa e preserve o log. Não apresente outra compilação da mesma cadeia como correção sem uma primitiva/abordagem realmente diferente e validada.
+`/proc/modules` é apenas um sinal preliminar. Nenhum marcador, fase, pacote instalado ou arquivo em `/data` ativa sozinho o estado de sucesso.
 
-### Descoberta HZH4 V11 — staging inválido
+## Resultados possíveis
 
-A análise do reboot HZH4 confirmou que a V11 escolhia `0x0f6d80` para 1328 bytes de shellcode na `libc++.so`, exatamente o início de `.data.rel.ro`. O aparelho usa páginas de 4096 bytes, restavam somente 640 bytes de slack e não havia caverna executável suficiente. O parser agora rejeita colisões e exige padding/caverna nulos antes do primeiro patch; a tentativa insegura é bloqueada, **não convertida em root validado**. O build atual continua sendo S24/EZIF e não reativa o perfil HZH4. Detalhes: `docs/HZH4_RESEARCH.md`.
+- **Falha antes do root:** nenhum root é declarado; a fase persistida ajuda a localizar um reboot.
+- **Root-only:** UID 0 foi confirmado, mas a restauração, o deploy, o LKM, os mounts, o `debug info` ou a segunda identidade falharam. A tela usa estado de atenção e informa **KernelSU não confirmado**.
+- **Root + KernelSU:** as duas identidades UID 0 e a tupla 32601/UAPI 2/LKM foram confirmadas no processo.
 
-## Cadeia adaptada
+Após morte/reinício do processo, marcadores antigos não reativam esses estados. Não repita a cadeia no mesmo boot.
 
-A base reutiliza `kurtulusakyuz/dfroot-s21` no commit `5770730529430497d964dba91591df279e994c81`:
+## Origem e integridade dos módulos
 
-1. preflight Java e nativo confirma modelo, codinome, firmware, Android/API e KMI antes do primeiro patch;
-2. o `df_self` `dirtyfrag-android14-6.1.ko` permanece byte-idêntico ao upstream, SHA-256 `c9e665cfeaf956cd805eb1973865e42d6ccc2e086991af24b37901a3473953ec`;
-3. como o sufixo completo de `uname -r` não foi presumido, somente `.modinfo` é adaptado em uma cópia em memória para o release lido no aparelho; instruções, símbolos, relocamentos e outras seções não são alterados;
-4. o alvo fixo `/vendor/lib64/libstagefright_flacdec.so` precisa demonstrar capacidade mínima e readback limpo via `crash_dump`; nenhum tamanho de inventário EZIF é inventado;
-5. após daemon e `id -u = 0`, o par oficial KernelSU Samsung **32687/UAPI 5** é implantado: `ksud insmod /dev/k.ko allow_shell=1` carrega o módulo `android14-6.1` de forma síncrona, com o loader que resolve kallsyms;
-6. `ksud debug info` precisa confirmar `version: 32687`, `uapi_version: 5` e `lkm: true`; depois o wrapper executa `install`, `post-fs-data`, `services` e `boot-completed`;
-7. o wrapper precisa retornar `0`, e outra consulta real `id -u` precisa retornar exatamente `0` antes de o app reportar a conclusão.
+O submódulo `third_party/dfroot-s21` está fixado em `5770730529430497d964dba91591df279e994c81`. `scripts/build_hzh4_port.py` aceita somente as fontes com hashes conhecidos e `__versions` vazio, substituindo apenas a string de `vermagic`, sem deslocar o ELF.
 
-O `kko` oficial correspondente é empacotado, mas nunca é carregado pelo `insmod` da plataforma. O antigo módulo HZH4, o `insmod` direto e os binários/scripts do userspace 32601 não participam desta cadeia. O loader do `ksud` resolve símbolos com kallsyms e só adapta `vermagic` após uma rejeição correspondente do kernel; isso não é prova de compatibilidade.
+| Artefato | SHA-256 |
+| --- | --- |
+| `dirtyfrag-android16-5.4.ko` | `1394aa2cb914e4390fc21ebb76199a5bf60861f6464c52868297a2a294aaf4bd` |
+| `kko` HZH4 | `3fdc5c2d9e3e06ea0911d4452e9741d63f9883cb2dd4dbf731e9563b86fec4ae` |
 
-### Origem do KernelSU
+`ksud`, `su`, `ksudrain`, `ksuev`, `busybox`, `mrun.sh` e `ksudshim.sh` são byte-idênticos ao snapshot revisado e também têm hashes exigidos pela CI. O verificador confere no `kko` as constantes de versão 32601 e UAPI 2. O userspace `ksud` declara UAPI 4 e é usado **somente** no diagnóstico `debug info`, cuja leitura `GET_INFO` é comum; nenhum estágio dependente de UAPI do `ksud` é executado. Isso comprova origem/integridade, **não** imports, ABI ou funcionamento no kernel HZH4 físico.
 
-A CI baixa `ksud-aarch64-linux-android` e `lkm-aarch64-android14-6.1_kernelsu.ko` diretamente de [`diabl0w/KernelSU samsung-v2.2`](https://github.com/diabl0w/KernelSU/releases/tag/samsung-v2.2), commit de tag `b38f4096f33632ad5871dc3fff0ec426e23c9358`, e exige:
+## Limites e recuperação
 
-- `ksud`: **6.434.880 bytes**, SHA-256 **`3934878b5d01ab9f1dfdadbbb67505c7524090de1574719308211b26f0988f72`**;
-- módulo: **427.008 bytes**, SHA-256 **`658677147636d426bce5f6acffc7d12e4c45b2964e26265d4356569f100cd1c4`**.
+- Não grava `boot`, `AP`, `vbmeta` nem desbloqueia o bootloader.
+- Root e o LKM devem sair no reboot; SELinux pode permanecer permissivo até lá.
+- `mrun` pode criar binds temporários e arquivos em `/data/adb`; portanto a cadeia não é estritamente somente em RAM.
+- Compatibilidade de imports, CFI/PAC, RKP, DEFEX e SELinux no HZH4 continua sem validação física.
+- Em falha ou reboot, reabra o app e preserve o log privado antes de outra tentativa. Não repita a V11.
 
-Os dois artefatos baixados são ignorados pelo Git e não são substituídos por variantes de outro fork. O script instala o par atomicamente somente depois de validar ambos.
+## Build e verificação
 
-## Riscos e recuperação
-
-A cadeia executa DirtyFrag real e pode causar panic, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita.
-
-- A adaptação de `vermagic` **não comprova** imports, ABI, layouts, CFI, DEFEX, RKP ou SELinux.
-- O kernel EZIF exato, seu `Module.symvers` e um inventário vendor completo não foram auditados.
-- Não grava `boot`, `AP` ou `vbmeta` e não desbloqueia o bootloader.
-- Root e KernelSU devem sair no reboot; SELinux pode permanecer permissivo até lá.
-- Arquivos de suporte em `/data/adb` podem permanecer; a cadeia não é estritamente somente RAM.
-- Uma tentativa consumida sem sessão ativa exige reboot antes de outra.
-- Após falha ou reboot, reabra o app para recuperar o log privado antes de tentar novamente.
-
-## Build e validação
-
-Requisitos: Node.js 22.12+, JDK 21, Android SDK 36, NDK `27.2.12479018`, CMake 3.22.1 e compilador C no host para os testes do adaptador ELF.
+Requisitos: Node 22, Java 21, Android SDK 36 e NDK `27.2.12479018`.
 
 ```bash
-git clone --recurse-submodules <repo>
-cd Galaxy_root_explore-
 npm ci
 npm test
 npm run build
 python3 -m unittest discover -s scripts -p '*_test.py'
-python3 scripts/fetch_e2s_ksu.py
+python3 scripts/build_hzh4_port.py --check
 npm run verify:engine
 npx cap sync android
-cd android
-./gradlew testDebugUnitTest assembleDebug
+cd android && ./gradlew testDebugUnitTest assembleDebug
 ```
 
-A CI instala um SDK isolado, baixa e confere o par oficial `ksud`/`kko`, compila o engine nativo e publica um prerelease somente em commit marcado `[release]`. Compilação e testes não validam root em hardware.
-
-## Estrutura ativa
+Arquivos principais:
 
 ```text
-src/App.tsx                       somente a tela de um clique
-src/pages/OneClickRootPage.tsx    botão, preflight, status e log
-src/plugins/rootEngine.ts         contrato TypeScript do plugin
-android/app/src/main/jni/         engine nativo e df_self original
-android/app/src/main/java/
-  br/org/galaxyrootexplore/        preflight, controller e log privado
-  df/root/                         runner, vendor target e evidência root
-third_party/dfroot-s21/            fonte upstream fixado por submodule
-scripts/fetch_e2s_ksu.py          download oficial com tamanho/hash fixos
-scripts/module_vermagic_test.py   testes do adaptador ELF no host
-scripts/verify_e2s_engine.py      proveniência, hashes e política da cadeia
+android/app/src/main/jni/exp_hzh4.c          executor nativo HZH4
+android/app/src/main/jni/libbase_hzh4.S      estágio compacto de 1168 bytes
+android/app/src/main/assets/hzh4-ksu-load.sh loader pós-root com prova rigorosa
+android/app/src/main/java/df/root/           transporte, evidência e journal
+scripts/build_hzh4_port.py                   derivação vermagic-only
+scripts/verify_s21_engine.py                 invariantes estáticas da V12
 ```
 
-Código experimental de diagnóstico/Boot Lab de versões anteriores pode permanecer no repositório, mas não é incluído na interface ativa.
+## Licença e créditos
 
-## Licença e uso autorizado
-
-A integração derivada de DFRoot/KernelSU é distribuída sob **GPL-2.0**; consulte `LICENSE`, `NOTICE`, o submodule e as fontes dos projetos referenciados. Use somente em aparelhos próprios ou com autorização explícita. O projeto não oferece garantia de sucesso nem de recuperação.
+Integração derivada de DFRoot/DFRoot S21/KernelSU sob GPL-2.0; veja `LICENSE`, `NOTICE` e o submódulo. Interface e crédito `By:Julier` preservados. Use somente em aparelho próprio ou com autorização explícita. O projeto não oferece garantia de sucesso ou recuperação.

@@ -111,9 +111,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: v0.3.3-s24.1
-      RELEASE_TITLE: 'Galaxy Root Explore 0.3.3-s24.1 — S24+ EZIF Test'
-      APK_NAME: Galaxy-Root-Explore-0.3.3-s24.1-debug.apk
+      RELEASE_TAG: v0.3.12-hzh4.2
+      RELEASE_TITLE: 'Galaxy Root Explore 0.3.12-hzh4.2 — S21 FE HZH4 V12'
+      APK_NAME: Galaxy-Root-Explore-0.3.12-hzh4.2-debug.apk
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -130,48 +130,48 @@ jobs:
         run: |
           set -euo pipefail
           cat > notes.md <<'EOF'
-          ## Galaxy S24+ EZIF — pré-lançamento separado para teste
+          ## Galaxy S21 FE HZH4 V12 — pré-lançamento experimental
 
-          Build experimental baseado na **0.3.3**, com a mesma interface mínima de um clique, DirtyFrag, daemon root, KernelSU e log persistente. Não incorpora a rota V11/HZH4.
+          Build exclusivo para **SM-G990E/r9s**, com DirtyFrag, serviço root inline, KernelSU pós-root e log privado recuperável. A interface mínima e o crédito `By:Julier` são preservados.
 
-          > **Risco:** este APK executa uma cadeia real de exploração de kernel. Pode causar panic, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita.
+          > **Risco:** esta cadeia executa exploração real de kernel e pode causar panic, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita. A V12 ainda não tem validação física.
 
           ### Alvo obrigatório
 
-          - **Galaxy S24+ `SM-S926B` / `e2s` / Exynos 2400**;
-          - Android 17 / API 37, firmware **`S926BXXUHEZIF`**;
-          - KMI **`6.1.162-android14-11`**; um sufixo de `uname -r` é lido e preservado;
+          - **Galaxy S21 FE `SM-G990E` / `r9s` / Exynos 2100**;
+          - **Android 16 / API 36**, patch **2026-08-05**;
+          - firmware **`G990EXXSOHZH4`**;
+          - kernel **`5.4.242-32179049-abG990EXXSOHZH4`**;
           - `arm64-v8a`;
-          - KernelSU Manager Samsung `me.weishu.kernelsu`, versionCode **32687**, disponível em https://github.com/diabl0w/KernelSU/releases/tag/samsung-v2.2 .
+          - KernelSU Manager `me.weishu.kernelsu`, versionCode **32601**, disponível em https://github.com/kurtulusakyuz/dfroot-s21/releases/tag/o1s-HZC2-v3 .
 
-          **Resultado físico em 25/10/2026: FALHOU no patch #1 do DirtyFrag (`79/82 bad`, `rc=3`), antes do root e do KernelSU.** Este APK não é uma correção validada; não repita a mesma cadeia como se o problema fosse do Manager ou do módulo. SM-S921B, SM-S926U, outros S24, HZH4 e qualquer outro firmware são bloqueados. Não force o perfil.
+          Qualquer outro modelo, firmware ou kernel é bloqueado. Não force o perfil.
 
-          ### Implementação deste teste
+          ### Implementação
 
-          - base restaurada do commit 0.3.3, sem a rota V11;
-          - preflight Java e nativo para modelo, codinome, firmware, Android/API e KMI;
-          - `df_self` android14-6.1 byte-idêntico ao upstream; somente `.modinfo` é adaptado em memória para o release completo do aparelho, com testes de preservação das demais seções;
-          - probe de capacidade via `crash_dump` e readback obrigatório antes do trigger, sem inventar um inventário vendor EZIF;
-          - par oficial KernelSU Samsung 32687/UAPI 5 (`ksud` + `android14-6.1`) baixado e fixado por tamanho/SHA-256;
-          - `ksud insmod` síncrono, `debug info` (32687/UAPI 5/LKM) e `install`/`post-fs-data`/`services`/`boot-completed`; sem `late-load` ou `insmod` da plataforma;
-          - código de saída do wrapper e `id -u` exatamente `0` exigidos antes e depois do carregamento;
-          - execução somente em foreground, uma tentativa por boot, log privado recuperável e crédito `By:Julier`.
+          - staging `libbase::StringPrintf` de 1.168 bytes, com preflight, backup, readback, settling desarmado e trigger único;
+          - somente o `df_self` Android 16/5.4 HZH4 no executor;
+          - root declarado somente após round trip e `id -u` exatamente `0`;
+          - janela nativa fechada e restauração concluída antes do KernelSU;
+          - `kko` HZH4 derivado somente por vermagic, com SHA-256 `3fdc5c2d9e3e06ea0911d4452e9741d63f9883cb2dd4dbf731e9563b86fec4ae`;
+          - deploy com RC próprio zero, mounts/services e `debug info` com **32601/UAPI 2/LKM**, RC novo zero e segunda identidade UID 0;
+          - resultado **root-only** separado quando o root é real, mas o KernelSU não é confirmado;
+          - sem autoboot, com uma tentativa por boot e journal recuperável.
 
-          ### Limites e recuperação
+          **A V11 reiniciou após `native_dfself_broker_trigger`, sem root. Não a repita.** A V12 ainda não demonstrou daemon, UID 0 ou KernelSU no aparelho. Compilação, hashes e testes estáticos não comprovam imports, ABI, CFI, DEFEX, RKP, SELinux ou segurança física.
 
-          A adaptação de `vermagic` **não comprova** imports, ABI, layouts, CFI, DEFEX, RKP ou SELinux. O kernel EZIF exato e seu inventário completo de símbolos/bibliotecas não foram auditados. Falha de módulo, ausência de root, panic ou reboot são resultados possíveis.
-
-          Não grava `boot`, `AP` ou `vbmeta` e não desbloqueia o bootloader. Root e módulos devem sair no reboot, mas arquivos de suporte em `/data/adb` podem permanecer; não é uma cadeia estritamente somente em RAM. SELinux pode ficar permissivo até o reboot.
-
-          ### Instalação e uso
+          ### Instalação, uso e recuperação
 
           1. Confira o SHA-256 em `SHA256SUMS.txt` e instale o APK debug. Pode ser necessário desinstalar uma alpha com outra assinatura.
-          2. Instale o Manager Samsung 32687 indicado acima.
-          3. Abra o app, confira todos os campos do preflight e o aviso experimental e toque em **Obter root temporário**.
+          2. Instale o Manager 32601 indicado acima.
+          3. Abra o app, confira o preflight e o aviso experimental e toque em **Obter root temporário**.
           4. Mantenha o app em primeiro plano até o resultado. Não repita a cadeia no mesmo boot.
-          5. Em caso de reboot ou falha, reabra o app para recuperar o log privado antes de iniciar outra tentativa.
+          5. Se o resultado for root-only, preserve o log: ele não significa KernelSU ativo.
+          6. Em falha ou reboot, reabra o app e recupere o log antes de qualquer nova tentativa.
 
-          Documentação: `README.md`, `docs/ROOT_ENGINE.md` e `docs/devices/SM-S926B.md` no código desta tag. Build produzido pelo GitHub Actions a partir do commit desta release.
+          Não grava boot/AP/vbmeta e não desbloqueia o bootloader. Root e LKM devem sair no reboot; SELinux pode ficar permissivo e arquivos/binds de suporte podem exigir revisão em `/data/adb`.
+
+          Documentação: `README.md`, `docs/ROOT_ENGINE.md` e `docs/devices/SM-G990E.md` no código desta tag. Build produzido pelo GitHub Actions a partir do commit desta release.
           EOF
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" \

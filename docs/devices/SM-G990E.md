@@ -1,50 +1,45 @@
-# Registro do alvo: Galaxy S21 FE 5G Exynos
+# SM-G990E / Galaxy S21 FE Exynos / HZH4
 
-> **Histórico:** este perfil está bloqueado e não é executado pela linha separada `0.3.3-s24.1`. O estado abaixo não representa uma correção HZH4 nem o build S24 ativo.
+## Identidade do executor V12
 
-## Identidade
-
-| Campo | Valor esperado |
+| Campo | Valor obrigatório |
 | --- | --- |
-| Modelo | `SM-G990E` (inclusive variante dual-SIM) |
+| Modelo | `SM-G990E` |
 | Codinome | `r9s` |
 | SoC | Exynos 2100 |
-| ABI principal | `arm64-v8a` |
+| ABI | `arm64-v8a` |
+| Android / API | 16 / 36 |
+| Patch | `2026-08-05` |
+| Firmware | `G990EXXSOHZH4` |
+| Kernel | `5.4.242-32179049-abG990EXXSOHZH4` |
+| Manager | `me.weishu.kernelsu` versionCode 32601 |
 
-**Não equivalentes:** SM-G990B/SM-G990B2 (`r9q`, Snapdragon), SM-G990U/U1/W, SM-G991B/o1s e qualquer outro Galaxy. Mesma versão base de kernel não autoriza reutilização de perfil.
+SM-G990B/B2 (`r9q`, Snapdragon), G990U/U1/W, G991B e qualquer outro aparelho não são equivalentes. O app não oferece fallback.
 
-## Matriz em 24/10/2026
+## Estado da evidência
 
-| Firmware | Kernel | Android | Estado no app | Evidência |
-| --- | --- | --- | --- | --- |
-| `G990EXXSOHZH4` | `5.4.242-32179049-abG990EXXSOHZH4` | 16 | **V11 falhou; bloqueado neste executor** | Panic do `init`; colisão de staging confirmada; sem root |
-| `G990EXXSIGYI3` | `5.4.242-30976065-abG990EXXSIGYI3` | 15 | **Bloqueado nesta versão** | Relato comunitário histórico, mas não é o alvo do binário HZH4 |
-| Outros | Outros | Outros | **Bloqueado** | Sem alvo exato |
+- **V11:** reiniciou após `native_dfself_broker_trigger`, sem daemon ou UID 0 demonstrados. Não repetir.
+- **V12:** staging migrado para `libbase::StringPrintf`, com 1.168 bytes, preflight/readback e serviço inline; ainda sem teste físico.
+- **KernelSU V12:** integrado somente após root real, com `kko` HZH4 e prova 32601/UAPI 2/LKM; ainda sem teste físico.
 
-HZH4 foi confirmado no aparelho do usuário em 24/10/2026. A tentativa V11 reiniciou após `native_dfself_broker_trigger`, sem UID 0. A análise posterior da biblioteca exata confirmou que o staging de 1328 bytes começava em `0x0f6d80`, coincidente com `.data.rel.ro`; com páginas de 4096 bytes havia somente 640 bytes de slack e nenhuma caverna executável suficiente. A V11 não deve ser repetida. Detalhes e hashes: [../HZH4_RESEARCH.md](../HZH4_RESEARCH.md).
+A análise da V11 confirmou uma colisão de staging em `libc++.so`, mas não estabeleceu essa colisão como única causa do reboot. A V12 não afirma ter resolvido toda a cadeia.
 
-## Rotas
+## Critérios de uma tentativa válida
 
-| Rota | Estado |
-| --- | --- |
-| DFRoot for S21 / DirtyFrag | Integrado somente para HZH4, experimental e sem validação física |
-| Root My Galaxy / GhostLock | Sem alvo r9s no catálogo consultado; não usar perfis de outros modelos |
-| Magisk + bootloader | Rota manual separada; depende de desbloqueio oficial e firmware AP exato |
+1. Backup, recuperação e ADB disponíveis; APK e Manager 32601 instalados.
+2. Preflight exato, app em foreground e uma única ação explícita.
+3. Preservar o log privado completo, inclusive em caso de reboot.
+4. Root somente com round trip e `id -u` exatamente `0`.
+5. KernelSU somente com `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e segundo UID 0.
+6. Se o root for confirmado e o KernelSU falhar, registrar **root-only** e não repetir no mesmo boot.
 
-## Evidência necessária para validação
+## Checklist pendente
 
-- [x] modelo, codinome, SoC e ABI informados;
-- [x] Android/SDK, patch, firmware e `uname -r` confirmados pela captura;
-- [ ] log completo de uma tentativa HZH4;
-- [x] reset reason do evento e layout da `libc++.so` HZH4 preservados;
-- [ ] resultado de `id`, daemon e `/proc/modules`;
-- [ ] estado SELinux, mounts e serviços;
-- [ ] comportamento após reboot e arquivos de suporte remanescentes.
+- [ ] daemon/socket e primeira identidade UID 0;
+- [ ] restauração nativa com rc 0;
+- [ ] `insmod`, mounts/services e `debug info` HZH4;
+- [ ] segunda identidade UID 0;
+- [ ] Manager e permissões após a carga;
+- [ ] remoção de root/LKM no reboot e inventário de arquivos remanescentes em `/data/adb`.
 
-Não incluir IMEI, serial, número de telefone, contas, operadora, localização ou identificadores de rede.
-
-## Critérios para alterar o status
-
-- **Experimental-derived → device-tested:** execução reproduzida no aparelho exato, com evidência revisável de root e recuperação.
-- **Qualquer estado → bloqueado:** divergência de identidade, artefato desconhecido, comportamento fora do previsto ou tentativa em segundo plano.
-- **Novo firmware:** exige revisão de artefatos e compatibilidade; editar somente o preflight é proibido.
+Não compartilhe IMEI, serial, contas, localização ou identificadores de rede nos logs.

@@ -1,6 +1,6 @@
 # HZH4 vendor lib64 inventory
 
-> Historical HZH4 research only; not an input or compatibility claim for the active SM-S926B/EZIF build.
+> Inventário read-only usado pela pesquisa HZH4; não é prova de compatibilidade física nem inclui blobs proprietários.
 
 Read-only inspection of the public `G990EXXSOHZH4_ZTO` `vendor.img`.
 Source: https://github.com/saadelasfur/proprietary_vendor_samsung_r9x/releases/tag/G990EXXSOHZH4_ZTO

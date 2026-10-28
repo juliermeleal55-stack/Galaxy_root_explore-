@@ -11,6 +11,7 @@
 /* Compact HZH4 stage for libbase::StringPrintf. The daemon-ready marker is
  * only a transport signal; Java must still execute id -u and receive exactly
  * 0. Diagnostic dfws and inserr state is retained; cosmetic markers are not. */
+.Lhzh4_stage_data:
 libbase_hzh4_data:
 mutex_file:       .asciz "/dev/df"
 exe_path:         .asciz "/vendor/bin/insmod"
@@ -281,10 +282,12 @@ return:
  * the first word below with StringPrintf's original instruction and the last
  * word with jmpback, so these must remain the final eight bytes. */
     .org 1160, 0
+.Lhzh4_first_inst_copy:
 libbase_hzh4_first_inst_copy:
     stp x29, x30, [sp, #-32]!
     b end
 end:
+.Lhzh4_stage_end:
 libbase_hzh4_end:
 libbase_hzh4_len:
     .word libbase_hzh4_end - libbase_hzh4_data
@@ -292,9 +295,12 @@ libbase_hzh4_len:
 .if (ko_target_end - ko_target) != 48
 .error "HZH4 ko_target must remain a 48-byte bounded buffer"
 .endif
-.if (libbase_hzh4_first_inst_copy - libbase_hzh4_data) != 1160
+/* LLVM's integrated assembler cannot fold differences that reference the
+ * exported labels in .if. Equivalent local labels keep these exact layout
+ * assertions without changing any byte, symbol address or exported offset. */
+.if (.Lhzh4_first_inst_copy - .Lhzh4_stage_data) != 1160
 .error "HZH4 return trampoline must begin at stage offset 1160"
 .endif
-.if (libbase_hzh4_end - libbase_hzh4_data) != 1168
+.if (.Lhzh4_stage_end - .Lhzh4_stage_data) != 1168
 .error "HZH4 compact stage must match the validated 1168-byte layout"
 .endif

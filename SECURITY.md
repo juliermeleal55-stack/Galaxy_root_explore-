@@ -2,25 +2,25 @@
 
 ## Escopo
 
-A versão 0.3.3-s24.1 contém um executor de root experimental separado para SM-S926B/EZIF. Problemas prioritários incluem:
+A versão `0.3.12-hzh4.2` contém um executor experimental exclusivo para SM-G990E/r9s/HZH4, Android 16/API 36. Problemas prioritários incluem:
 
-- correspondência incorreta entre aparelhos, kernels ou firmwares;
-- bypass do preflight nativo, consentimento ou guard de foreground;
-- sucesso de root reportado sem evidência de daemon/módulo;
-- truncamento de comandos, timeout falso ou repetição perigosa no mesmo boot;
-- autoboot, execução oculta ou download de payloads;
-- binários alterados sem código correspondente, hash e licença;
-- coleta/vazamento de identificadores ou dados pessoais;
-- importação de JSON fora da allowlist;
-- boot images malformadas que excedam limites ou escapem do worker;
-- comandos ADB que invoquem serviços, alterem propriedades ou tentem escalada.
+- correspondência incorreta de aparelho, firmware, patch ou kernel;
+- bypass de preflight, consentimento, foreground ou tentativa única;
+- root reportado sem round trip e `id -u` exatamente `0`;
+- KernelSU reportado sem RC novo, `debug info` 32601/UAPI 2/LKM e segunda identidade;
+- confusão entre root-only e sucesso completo;
+- restauração nativa concorrendo com `insmod`/mounts;
+- truncamento de comandos, timeout falso ou reutilização de resultados antigos;
+- autoboot, execução oculta ou payloads sem origem, hash e licença;
+- coleta de identificadores/dados pessoais ou importação fora da allowlist;
+- comandos ADB que alterem estado fora do procedimento explicitamente autorizado.
 
 ## Relato
 
-Não publique relatórios de aparelho contendo dados pessoais, segredos, offsets sensíveis inéditos ou artefatos de terceiros sem autorização. Ao relatar um problema, descreva a versão do app, a rota de código afetada, o resultado esperado e um caso de teste sanitizado. Logs de kernel devem ser revisados antes de compartilhar.
+Não publique relatórios com dados pessoais, segredos ou artefatos de terceiros sem autorização. Informe a versão do app, a fase persistida, o resultado esperado e um caso sanitizado. Preserve resultados negativos e logs de reboot; revise-os antes de compartilhar.
 
 ## Uso
 
-Somente em dispositivos próprios ou com autorização explícita. Não utilize este projeto para contornar MDM, FRP, bloqueio de operadora, propriedade ou controles de acesso de terceiros.
+Somente em dispositivos próprios ou com autorização explícita. Não utilize para contornar MDM, FRP, bloqueio de operadora, propriedade ou controles de terceiros.
 
-O executor pode causar panic, reboot, perda de dados e alterações temporárias de segurança. Mantenha backup e recuperação disponíveis. Não execute em firmware diferente do alvo publicado.
+A cadeia pode causar panic, reboot, perda de dados, SELinux permissivo e alterações temporárias de mounts. Mantenha backup e recuperação disponíveis. Root-only não é KernelSU ativo; compilação e hashes não são validação física.

@@ -23,7 +23,6 @@ export interface RootStatus {
   partialRoot: boolean;
   rootLevel: 'none' | 'partial' | 'temporary';
   kernelSuLoaded: boolean;
-  shizukuInstalled: boolean;
   selinux: string;
   running: boolean;
   attemptConsumed: boolean;
@@ -36,7 +35,7 @@ export interface RootStatus {
 export interface SavedRootLog {
   log: string;
   interrupted: boolean;
-  state?: 'running' | 'failed' | 'complete';
+  state?: 'running' | 'failed' | 'complete' | 'root-only';
   phase?: string;
   updatedAt?: number;
 }
@@ -65,4 +64,3 @@ interface RootEngineContract {
 export const RootEngine = registerPlugin<RootEngineContract>('RootEngine');
 
 export const ROOT_MANAGER_URL = 'https://github.com/kurtulusakyuz/dfroot-s21/releases/tag/o1s-HZC2-v3';
-export const SHIZUKU_URL = 'https://github.com/RikkaApps/Shizuku';

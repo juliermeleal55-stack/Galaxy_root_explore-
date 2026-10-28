@@ -32,6 +32,7 @@ export interface FirmwareTarget {
   kernelReleasePrefix?: boolean;
   androidRelease?: string;
   sdk?: string;
+  securityPatch?: string;
   abi?: string;
   buildFingerprint?: string;
   verification: 'static-analysis' | 'community-reported' | 'device-tested' | 'experimental-derived';

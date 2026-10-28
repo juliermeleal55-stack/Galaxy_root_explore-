@@ -87,6 +87,7 @@ describe('avaliação fail-closed', () => {
       ...EXYNOS_TEST_DEVICE,
       androidRelease: '16',
       sdk: '36',
+      securityPatch: '2026-08-05',
       firmware: 'G990EXXSOHZH4',
       buildFingerprint: 'samsung/r9sxxx/r9s:16/TEST/G990EXXSOHZH4:user/release-keys',
       kernelRelease: '5.4.242-32179049-abG990EXXSOHZH4',
@@ -97,6 +98,9 @@ describe('avaliação fail-closed', () => {
     expect(result.matchedTarget?.verification).toBe('experimental-derived');
     expect(evaluateMethodById({ ...exact, kernelRelease: '5.4.242-other' }, 'dfroot').canExecute).toBe(false);
     expect(evaluateMethodById({ ...exact, firmware: 'G990EXXSIGYI3' }, 'dfroot').canExecute).toBe(false);
+    expect(evaluateMethodById({ ...exact, securityPatch: '2026-09-05' }, 'dfroot').canExecute).toBe(false);
+    expect(evaluateMethodById({ ...exact, androidRelease: '15', sdk: '35' }, 'dfroot').canExecute).toBe(false);
+    expect(evaluateMethodById({ ...exact, abi: 'armeabi-v7a' }, 'dfroot').canExecute).toBe(false);
   });
 });
 

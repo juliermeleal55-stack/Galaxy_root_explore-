@@ -18,10 +18,6 @@ android/.idea/
 *.keystore
 !debug.keystore
 
-# Official KernelSU userspace/module pair is fetched and hash-verified by CI.
-android/app/src/main/assets/ksud
-android/app/src/main/assets/kko
-
 # Diagnostics may contain firmware details; export only intentionally.
 diagnostic*.json
 usb-surface*.json

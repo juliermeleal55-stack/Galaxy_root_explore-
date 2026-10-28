@@ -20,10 +20,14 @@ TARGET_RELEASE = b"5.4.242-32179049-abG990EXXSOHZH4"
 EXPECTED_SOURCE_SHA256 = {
     UPSTREAM / "app/src/main/jni/ko/dirtyfrag-android15-5.4.ko":
         "3f147c583e18cf34f01b6abf0bb197f817ab143ac27c7f2351124d503950e592",
+    UPSTREAM / "app/src/main/assets/kko":
+        "46782efadf428a7a667b94da37c15a17b81ab5809add8af1ba1d8b3fa260826b",
 }
 OUTPUTS = {
     UPSTREAM / "app/src/main/jni/ko/dirtyfrag-android15-5.4.ko":
         ROOT / "android/app/src/main/jni/ko/dirtyfrag-android16-5.4.ko",
+    UPSTREAM / "app/src/main/assets/kko":
+        ROOT / "android/app/src/main/assets/kko",
 }
 
 

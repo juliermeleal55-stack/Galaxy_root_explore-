@@ -1,6 +1,7 @@
 package br.org.galaxyrootexplore;
 
 import android.content.Context;
+import android.content.pm.PackageInfo;
 import android.os.Build;
 import android.view.WindowManager;
 
@@ -93,6 +94,10 @@ public class RootEnginePlugin extends Plugin {
             call.reject(String.join(" ", evaluation.getReasons()));
             return;
         }
+        if (!isCompatibleManagerInstalled()) {
+            call.reject("Instale o KernelSU Manager compatível, versionCode 32601, antes de iniciar.");
+            return;
+        }
         if (isAttemptConsumed()) {
             call.reject("A tentativa deste boot já foi consumida sem uma sessão ativa. Reinicie para limpar o estado antes de tentar novamente.");
             return;
@@ -114,10 +119,14 @@ public class RootEnginePlugin extends Plugin {
         Future<Integer> exploit = null;
         boolean nativeStarted = false;
         boolean chainCompleted = false;
+        boolean cleanupConfirmed = false;
+        String completionState = "root-only";
         Context context = getContext();
+        RootSession.rootUidConfirmed = false;
+        RootSession.kernelSuConfirmed = false;
         AttemptJournal.start(context);
         try {
-            emitStage("preflight", "active", "Alvo HZH4 V12 confirmado; validando libbase e mantendo a tela aberta.");
+            emitStage("preflight", "active", "Alvo HZH4 V12 e Manager 32601 confirmados; validando libbase e mantendo a tela aberta.");
             emitStage("exploit", "active", "Executando DirtyFrag e aguardando o daemon; isso ainda não comprova root.");
             exploit = exploitExecutor.submit(() -> ExploitRunner.run(context, reporter, false));
             nativeStarted = true;
@@ -153,37 +162,64 @@ public class RootEnginePlugin extends Plugin {
 
             ExploitRunner.checkpoint(reporter, "java_root_identity");
             if (!ExploitRunner.confirmRootUid(reporter)) {
-                throw new IllegalStateException("O shell não concluiu id -u = 0 com dfROOTED; root não será declarado.");
+                throw new IllegalStateException("O shell não concluiu id -u = 0 com dfROOTED novo; root não será declarado.");
             }
-            requireForeground("Root foi confirmado, mas o app saiu do primeiro plano antes da conclusão.");
+            requireForeground("Root foi confirmado, mas o app saiu do primeiro plano antes da restauração.");
             ExploitRunner.checkpoint(reporter, "java_root_confirmed");
-            emitStage("root", "active", "Root temporário real confirmado por id -u = 0; serviço inline, sem KernelSU.");
+            emitStage("root", "active", "Root temporário real confirmado por id -u = 0; restaurando o hook antes do KernelSU.");
 
-            ExploitRunner.checkpoint(reporter, "java_complete");
-            emitStage("complete", "active", "Root temporário uid=0 confirmado até o reboot; sem Shizuku ou KernelSU.");
+            // Do not let the 300-second native window expire during mrun/insmod.
+            // The inline service is independent; the second id check proves it.
+            ExploitRunner.closeWindow();
+            int nativeRc = exploit.get(310, TimeUnit.SECONDS);
+            if (nativeRc != 0) throw new IllegalStateException("Restauração nativa terminou com rc=" + nativeRc + ".");
+            cleanupConfirmed = true;
+            ExploitRunner.checkpoint(reporter, "java_native_restored");
+            requireForeground("Root foi confirmado, mas o app saiu do primeiro plano antes do KernelSU.");
+
+            emitStage("kernelsu", "active", "Root já confirmado; carregando o kko HZH4 e exigindo 32601/UAPI 2/LKM.");
+            if (ExploitRunner.loadKsu(context, reporter)) {
+                ExploitRunner.checkpoint(reporter, "java_kernelsu_confirmed");
+                ExploitRunner.checkpoint(reporter, "java_complete");
+                emitStage("complete", "active", "Root temporário uid=0 e KernelSU 32601/UAPI 2 confirmados até o reboot.");
+                completionState = "complete";
+            } else {
+                ExploitRunner.checkpoint(reporter, "java_root_only");
+                emitStage("kernelsu", "error", "KernelSU não foi confirmado; a evidência anterior de root uid=0 permanece separada.");
+                emitStage("complete", "active", "Somente root temporário uid=0 confirmado; KernelSU não confirmado. Consulte o log antes de reiniciar.");
+                completionState = "root-only";
+            }
             chainCompleted = true;
         } catch (Throwable error) {
-            reporter.report("\nFALHA: " + error.getMessage() + "\n");
-            emitStage("failed", "error", error.getMessage() == null ? "Falha na cadeia." : error.getMessage());
-            AttemptJournal.Snapshot last = AttemptJournal.savedAttempt(context);
-            AttemptJournal.finish(context, "failed", last == null ? "java_failed" : last.phase);
+            String message = error.getMessage() == null ? "Falha na cadeia." : error.getMessage();
+            reporter.report("\nFALHA: " + message + "\n");
+            if (RootSession.rootUidConfirmed) {
+                // A post-root error must not erase the earlier real uid=0 proof.
+                completionState = RootSession.kernelSuConfirmed ? "complete" : "root-only";
+                emitStage("failed", "error", message + " Root uid=0 já havia sido confirmado; verifique o estado de KernelSU no log.");
+                chainCompleted = true;
+            } else {
+                emitStage("failed", "error", message);
+                AttemptJournal.Snapshot last = AttemptJournal.savedAttempt(context);
+                AttemptJournal.finish(context, "failed", last == null ? "java_failed" : last.phase);
+            }
         } finally {
             if (nativeStarted) {
                 try { ExploitRunner.closeWindow(); } catch (Throwable ignored) {}
             }
-            boolean cleanupConfirmed = false;
-            if (exploit != null) {
+            if (exploit != null && !cleanupConfirmed) {
                 try {
                     if (!exploit.isDone()) {
                         reporter.report("Aguardando a restauração nativa antes de liberar uma nova tentativa.\n");
                     }
-                    exploit.get(310, TimeUnit.SECONDS);
-                    cleanupConfirmed = true;
+                    cleanupConfirmed = exploit.get(310, TimeUnit.SECONDS) == 0;
                 } catch (Exception ignored) {}
             }
             if (chainCompleted) {
-                AttemptJournal.finish(context, cleanupConfirmed ? "complete" : "failed",
-                        cleanupConfirmed ? "java_complete" : "native_cleanup");
+                AttemptJournal.finish(context, cleanupConfirmed ? completionState : "failed",
+                        cleanupConfirmed
+                                ? (RootSession.kernelSuConfirmed ? "java_complete" : "java_root_only")
+                                : "native_cleanup");
             }
             running = false;
             keepScreenOn(false);
@@ -199,13 +235,16 @@ public class RootEnginePlugin extends Plugin {
         String abi = Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "";
         return RootTarget.evaluate(Build.MODEL, Build.DEVICE, Build.VERSION.INCREMENTAL,
                 KernelInfo.release(), Build.VERSION.RELEASE,
-                String.valueOf(Build.VERSION.SDK_INT), abi);
+                String.valueOf(Build.VERSION.SDK_INT), Build.VERSION.SECURITY_PATCH, abi);
     }
 
     private JSObject status() {
         RootTarget.Evaluation evaluation = evaluation();
+        boolean manager = isCompatibleManagerInstalled();
+        boolean temporaryRoot = isRooted();
+        boolean kernelSu = isKernelSuLoaded();
         JSObject result = new JSObject();
-        result.put("supported", evaluation.isTargetSupported());
+        result.put("supported", evaluation.isTargetSupported() && manager);
         result.put("targetSupported", evaluation.isTargetSupported());
         result.put("model", Build.MODEL);
         result.put("codename", Build.DEVICE);
@@ -216,11 +255,14 @@ public class RootEnginePlugin extends Plugin {
         result.put("abi", Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "");
         result.put("targetFirmware", RootTarget.FIRMWARE);
         result.put("targetKernel", RootTarget.KERNEL);
-        boolean temporaryRoot = isRooted();
+        result.put("managerDetected", managerVersion() > 0);
+        result.put("managerInstalled", manager);
+        result.put("managerVersion", managerVersion());
+        result.put("requiredManagerVersion", RootTarget.MANAGER_VERSION);
         result.put("rooted", temporaryRoot);
-        result.put("partialRoot", temporaryRoot);
+        result.put("partialRoot", temporaryRoot && !kernelSu);
         result.put("rootLevel", temporaryRoot ? "temporary" : "none");
-        result.put("kernelSuLoaded", false);
+        result.put("kernelSuLoaded", kernelSu);
         result.put("selinux", selinuxState());
         result.put("running", running);
         result.put("attemptConsumed", isAttemptConsumed());
@@ -231,13 +273,35 @@ public class RootEnginePlugin extends Plugin {
         }
         JSArray reasons = new JSArray();
         for (String reason : evaluation.getReasons()) reasons.put(reason);
+        if (evaluation.isTargetSupported() && !manager)
+            reasons.put("KernelSU Manager 32601 compatível não detectado.");
         result.put("reasons", reasons);
         return result;
     }
 
     private boolean isRooted() {
-        // dfROOTED is created only by the completed id -u command in V12.
-        return new File("/dev/dfROOTED").exists() && new File("/dev/dfm0").exists();
+        // Process-local state is set only by the fresh id -u round trip.
+        // Marker files left by an earlier process are not root evidence.
+        return RootSession.rootUidConfirmed;
+    }
+
+    private boolean isKernelSuLoaded() {
+        // Never infer KernelSU from /proc/modules, package installation or files.
+        return RootSession.rootUidConfirmed && RootSession.kernelSuConfirmed;
+    }
+
+    private boolean isCompatibleManagerInstalled() {
+        return managerVersion() == RootTarget.MANAGER_VERSION;
+    }
+
+    private long managerVersion() {
+        try {
+            PackageInfo info = getContext().getPackageManager()
+                    .getPackageInfo(RootTarget.MANAGER_PACKAGE, 0);
+            return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+        } catch (Exception error) {
+            return -1L;
+        }
     }
 
     private boolean isAttemptConsumed() {
@@ -247,7 +311,7 @@ public class RootEnginePlugin extends Plugin {
                 "/dev/dfC2", "/dev/dfG0", "/dev/dfX0", "/dev/dfE1",
                 "/dev/dfr0", "/dev/dfr1", "/dev/dfWB", "/dev/dfSK",
                 "/dev/dfBT", "/dev/dfLI", "/dev/dfm0", "/dev/dfROOTED",
-                "/dev/.sud"};
+                "/dev/dfKsuRc", "/dev/.sud"};
         for (String marker : markers) {
             if (new File(marker).exists()) return true;
         }
