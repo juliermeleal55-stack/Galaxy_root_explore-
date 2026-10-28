@@ -38,6 +38,13 @@ jobs:
           test -n "$samloader_path"
           chmod +x "$samloader_path"
           printf '%s\n' "$samloader_path" > work/samloader-path.txt
+          curl -fL --retry 4 --retry-all-errors \
+            'https://raw.githubusercontent.com/saadelasfur/proprietary_vendor_samsung_r9x/main/tools/lpunpack' \
+            -o work/lpunpack
+          printf '%s  %s\n' \
+            '038d2fd50116828b6e3c0f3e28fa6341098e7601631bf1a3ac98352270b0bf5d' \
+            'work/lpunpack' | sha256sum -c -
+          chmod +x work/lpunpack
       - name: Download and decrypt only the exact official HZH4 bundle
         run: |
           samloader_path="$(cat work/samloader-path.txt)"
@@ -52,22 +59,26 @@ jobs:
           grep '^AP_G990EXXSOHZH4_.*\.tar\.md5$' work/package-files.txt | head -1 > work/ap-name.txt
           test -s work/ap-name.txt
           cat work/download-summary.txt work/firmware-sha256.txt work/ap-name.txt
-      - name: Stream only system.img out of the AP archive
+      - name: Stream super.img out of AP and unpack only the system partition
         run: |
           ap="$(cat work/ap-name.txt)"
-          unzip -p work/hzh4.zip "$ap" | tar -xf - -C work system.img.lz4
-          test -s work/system.img.lz4
+          unzip -p work/hzh4.zip "$ap" | tar -xf - -C work super.img.lz4
+          test -s work/super.img.lz4
           rm -f work/hzh4.zip work/samloader-rs.zip
-          lz4 -d -f work/system.img.lz4 work/system.img
-          rm -f work/system.img.lz4
-          file -b work/system.img | tee work/system-format.txt
-          if grep -q 'Android sparse image' work/system-format.txt; then
-            simg2img work/system.img work/system.raw
-            rm -f work/system.img
+          lz4 -d -f work/super.img.lz4 work/super.img
+          rm -f work/super.img.lz4
+          file -b work/super.img | tee work/super-format.txt
+          if grep -q 'Android sparse image' work/super-format.txt; then
+            simg2img work/super.img work/super.raw
+            rm -f work/super.img
           else
-            mv work/system.img work/system.raw
+            mv work/super.img work/super.raw
           fi
-          file -b work/system.raw >> work/system-format.txt
+          work/lpunpack -p system work/super.raw work > work/lpunpack.log 2>&1
+          test -s work/system.img
+          rm -f work/super.raw
+          mv work/system.img work/system.raw
+          file -b work/system.raw | tee work/system-format.txt
           stat -c 'system_raw_bytes=%s' work/system.raw >> work/system-format.txt
       - name: Extract second-stage init and its direct system libraries
         run: |
@@ -110,6 +121,8 @@ jobs:
             work/firmware-sha256.txt
             work/package-files.txt
             work/ap-name.txt
+            work/super-format.txt
+            work/lpunpack.log
             work/system-format.txt
             work/init-dynamic.txt
             work/needed-names.txt
@@ -132,8 +145,8 @@ jobs:
 
           names = [
               'work-disk-space.txt', 'download-summary.txt', 'firmware-sha256.txt',
-              'package-files.txt', 'ap-name.txt', 'system-format.txt',
-              'init-dynamic.txt', 'needed-names.txt', 'missing-libraries.txt',
+              'package-files.txt', 'ap-name.txt', 'super-format.txt', 'lpunpack.log',
+              'system-format.txt', 'init-dynamic.txt', 'needed-names.txt', 'missing-libraries.txt',
               'system-files.txt', 'system-sha256.txt', 'system-elf.txt',
               'init-selected-symbols.txt',
           ]
