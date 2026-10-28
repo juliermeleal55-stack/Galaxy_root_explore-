@@ -797,6 +797,11 @@ Java_df_root_ExploitRunner_nativeRunAll(JNIEnv *env, jclass clz __attribute__((u
         rc = 4;
         goto done;
     }
+    if (libbase_hzh4_len != 1168 ||
+        (uint32_t)(libbase_hzh4_first_inst_copy - libbase_hzh4_data) != 1160) {
+        REPORTLN("***ABORT***: HZH4 assembly layout is not 1160/1168 bytes");
+        goto done;
+    }
     if (native_hzh4_preflight(reporter)) goto done;
     if (preflight_hook_staging(reporter)) goto done;
     if (patch_ko(reporter)) goto done;

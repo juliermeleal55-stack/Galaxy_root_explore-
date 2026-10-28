@@ -42,7 +42,7 @@ A V12 usa outra biblioteca e outro hook, medidos na imagem HZH4:
 
 A preparação grava o estágio com trampoline desarmado, faz settling, arma explicitamente e dispara uma vez. O serviço inline usa gate UID/TID e mutex por boot. `dfm0` não é prova de root; a identidade UID 0 é independente.
 
-As asserções do assembler usam rótulos locais equivalentes para verificar 1160/1168 bytes, porque o NDK rejeitou diferenças `.if` com símbolos globais. Nenhum offset foi alterado por essa correção.
+O NDK rejeitou diferenças de rótulos em `.if` após o padding, tanto com símbolos globais quanto locais. A montagem usa agora guardas estruturais `.org 1160`/`.org 1168`; qualquer crescimento além do estágio falha, e o nativo repete a exigência 1160/1168 antes de escrever. Nenhum offset foi alterado por essa correção.
 
 ## Base e derivação
 

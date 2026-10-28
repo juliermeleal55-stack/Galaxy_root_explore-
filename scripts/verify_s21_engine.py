@@ -103,9 +103,7 @@ def main() -> None:
 
     shell = text(JNI / "libbase_hzh4.S")
     require(shell, [
-        ".org 1160, 0", "libbase_hzh4_first_inst_copy:",
-        "(.Lhzh4_first_inst_copy - .Lhzh4_stage_data) != 1160",
-        "(.Lhzh4_stage_end - .Lhzh4_stage_data) != 1168",
+        ".org 1160, 0", ".org 1168, 0", "libbase_hzh4_first_inst_copy:",
         "(ko_target_end - ko_target) != 48",
         "/vendor/bin/insmod", "u:r:vendor_modprobe:s0",
         "O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC", "SYS_getuid", "SYS_gettid",
@@ -128,6 +126,11 @@ def main() -> None:
         fail("dfm0 must be emitted only after listen")
     if shell.index("b libbase_hzh4_first_inst_copy") > shell.index(".org 1160, 0"):
         fail("return path must branch over the unreachable stage padding")
+    ordered(shell, [
+        ".org 1160, 0", ".Lhzh4_first_inst_copy:", "stp x29, x30, [sp, #-32]!",
+        "b end", ".org 1168, 0", ".Lhzh4_stage_end:",
+    ], "structural assembly layout guards")
+    forbid(shell, [".if (.Lhzh4_"], "unsupported LLVM label-difference assertions")
 
     native = text(JNI / "exp_hzh4.c")
     require(native, [
@@ -137,6 +140,7 @@ def main() -> None:
         'kHookSymbol[] = "_ZN7android4base12StringPrintfEPKcz"',
         "kExpectedHookOffset = 0x17e20", "kExpectedShellOffset = 0x2bb60",
         "kExpectedFirstInsn = 0xd104c3ff", "padded > 1168",
+        "libbase_hzh4_len != 1168", "libbase_hzh4_first_inst_copy - libbase_hzh4_data",
         "native_hzh4_preflight", "preflight_hook_staging",
         "read_vendor_content(kHzH4KoTargetBytes - 16", "patch #2 verification failed",
         "prepare_hook", "arm_hook", "trampoline remains disarmed",
@@ -159,6 +163,7 @@ def main() -> None:
     if images != ["dirtyfrag-android16-5.4.ko"]:
         fail(f"native executor must embed only the HZH4 df_self: {images}")
     ordered(native, [
+        "if (libbase_hzh4_len != 1168 ||",
         "if (native_hzh4_preflight(reporter)) goto done;",
         "if (preflight_hook_staging(reporter)) goto done;",
         "if (patch_ko(reporter)) goto done;",

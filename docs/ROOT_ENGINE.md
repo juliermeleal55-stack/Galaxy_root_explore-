@@ -16,7 +16,7 @@ O nativo repete as propriedades antes da primeira escrita. O app não contém ex
 
 O `df_self` tem SHA-256 `1394aa2cb914e4390fc21ebb76199a5bf60861f6464c52868297a2a294aaf4bd` e vermagic HZH4. O destino vendor é `/vendor/lib64/libstagefright_flacdec.so`, com inventário read-only de 106.120 bytes e payload de 10.448 bytes. Capacidade e readback são obrigatórios.
 
-O hook usa `android::base::StringPrintf` (`_ZN7android4base12StringPrintfEPKcz`) em `0x17e20`, staging em `0x2bb60` e primeira instrução `0xd104c3ff`. O estágio mede 1.168 bytes; as asserções locais do assembler preservam os offsets 1160/1168 sem alterar o layout.
+O hook usa `android::base::StringPrintf` (`_ZN7android4base12StringPrintfEPKcz`) em `0x17e20`, staging em `0x2bb60` e primeira instrução `0xd104c3ff`. O estágio mede 1.168 bytes; guardas estruturais `.org 1160`/`.org 1168` e um gate nativo independente preservam os offsets sem alterar o layout.
 
 A V11 não é reutilizada: ela escrevia 1.328 bytes em uma região inválida da `libc++` e reiniciou após o trigger. Na V12, staging e trampoline são separados, o settling ocorre desarmado e o backup/readback são exigidos.
 

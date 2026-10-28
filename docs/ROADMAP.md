@@ -11,7 +11,7 @@
 - [x] Manager 32601, carga pós-root e prova 32601/UAPI 2/LKM;
 - [x] restauração nativa concluída antes do `insmod` de KernelSU;
 - [x] estados separados `root-only` e root + KernelSU;
-- [x] asserções do assembler compatíveis com símbolos locais, sem mudar offsets.
+- [x] guardas `.org` 1160/1168 e gate nativo equivalente, sem mudar offsets.
 
 ## Validação ainda pendente
 

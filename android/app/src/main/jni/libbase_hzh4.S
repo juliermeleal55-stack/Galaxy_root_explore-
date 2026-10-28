@@ -286,6 +286,9 @@ return:
 libbase_hzh4_first_inst_copy:
     stp x29, x30, [sp, #-32]!
     b end
+    /* Structural upper-bound check: the two instructions above end at 1168.
+     * Any growth makes LLVM reject a backward .org; no bytes change today. */
+    .org 1168, 0
 end:
 .Lhzh4_stage_end:
 libbase_hzh4_end:
@@ -295,12 +298,6 @@ libbase_hzh4_len:
 .if (ko_target_end - ko_target) != 48
 .error "HZH4 ko_target must remain a 48-byte bounded buffer"
 .endif
-/* LLVM's integrated assembler cannot fold differences that reference the
- * exported labels in .if. Equivalent local labels keep these exact layout
- * assertions without changing any byte, symbol address or exported offset. */
-.if (.Lhzh4_first_inst_copy - .Lhzh4_stage_data) != 1160
-.error "HZH4 return trampoline must begin at stage offset 1160"
-.endif
-.if (.Lhzh4_stage_end - .Lhzh4_stage_data) != 1168
-.error "HZH4 compact stage must match the validated 1168-byte layout"
-.endif
+/* LLVM rejects both exported and local label differences in .if after the
+ * stage-padding .org. The two .org directives above are the assembler guards;
+ * nativeRunAll independently requires offsets 1160 and 1168 before patching. */
