@@ -39,6 +39,10 @@ A execução parou **antes** do patch #2, do `df_self`, do `libc++`, do deploy e
 
 Reinicie o aparelho antes de qualquer nova tentativa e preserve o log. Não apresente outra compilação da mesma cadeia como correção sem uma primitiva/abordagem realmente diferente e validada.
 
+### Descoberta HZH4 V11 — staging inválido
+
+A análise do reboot HZH4 confirmou que a V11 escolhia `0x0f6d80` para 1328 bytes de shellcode na `libc++.so`, exatamente o início de `.data.rel.ro`. O aparelho usa páginas de 4096 bytes, restavam somente 640 bytes de slack e não havia caverna executável suficiente. O parser agora rejeita colisões e exige padding/caverna nulos antes do primeiro patch; a tentativa insegura é bloqueada, **não convertida em root validado**. O build atual continua sendo S24/EZIF e não reativa o perfil HZH4. Detalhes: `docs/HZH4_RESEARCH.md`.
+
 ## Cadeia adaptada
 
 A base reutiliza `kurtulusakyuz/dfroot-s21` no commit `5770730529430497d964dba91591df279e994c81`:

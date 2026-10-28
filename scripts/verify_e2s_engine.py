@@ -108,7 +108,7 @@ def main() -> None:
 
     upstream_jni = UPSTREAM / "app/src/main/jni"
     local_jni = ROOT / "android/app/src/main/jni"
-    adapted = {"exp.c", "CMakeLists.txt", "splicehelper"}
+    adapted = {"exp.c", "CMakeLists.txt", "splicehelper", "elf_parser.c"}
     for source in upstream_jni.rglob("*"):
         if not source.is_file() or source.name in adapted:
             continue
@@ -122,9 +122,17 @@ def main() -> None:
         "native_ezif_preflight", "SM-S926B", "e2s", "S926BXXUHEZIF",
         '"17"', '"37"', "6.1.162-android14-11", "df_rewrite_module_vermagic",
         "kEzifKoTargetBytes = 10448", "read_vendor_content(kEzifKoTargetBytes - 16",
-        "patch #2 verification failed", "verified = 1")
+        "patch #2 verification failed", "verified = 1", "preflight_hook_staging",
+        "refusing the first file patch")
     if "dirtyfrag_ko_16_5_4" in native or "kHzH4" in native:
         fail("native HZH4 selection remains in the E2S build")
+    require_text(local_jni / "elf_parser.c",
+        "tail_range_is_free", "find_payload_area", "collides with PT_LOAD",
+        "not readable zero padding", "largest zero run", "shellcode_size")
+    if not (ROOT / "scripts/elf_parser_test.py").is_file():
+        fail("ELF staging regression tests are missing")
+    if native.find("if (preflight_hook_staging(reporter))") > native.find("if (patch_ko(reporter))"):
+        fail("read-only hook staging preflight must happen before patch_ko")
     if native.find("native_ezif_preflight(&target_kernel") > native.find("patch #1 (crash_dump64"):
         fail("native EZIF preflight must happen before the first patch")
     require_text(local_jni / "CMakeLists.txt", "module_vermagic.c")

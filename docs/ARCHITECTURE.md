@@ -12,6 +12,7 @@ Tentativa de root temporário autorizado para um único **SM-S926B/e2s/S926BXXUH
 
 - `RootTarget`: modelo, codinome, firmware, KMI, Android 17/API 37 e ABI;
 - `native_ezif_preflight`: propriedades Android e `uname` antes do primeiro patch;
+- `preflight_hook_staging`: validação read-only do destino do shellcode antes de `patch_ko`;
 - Manager Samsung 32687 exigido pelo controller;
 - `KernelInfo`: `os.version`, `/proc/sys/kernel/osrelease` e `uname -r`.
 
@@ -20,6 +21,7 @@ Tentativa de root temporário autorizado para um único **SM-S926B/e2s/S926BXXUH
 | Componente | Função |
 | --- | --- |
 | `exp.c` | DirtyFrag, patches, gates, probes, readback e trigger |
+| `elf_parser.c` | hook ELF e staging fail-closed: colisões, zeros, página e caverna alinhada |
 | `libcxx.S` | shellcode da cadeia 0.3.3/dfroot-s21 |
 | `splicehelper.c` | acesso vendor via domínio `crash_dump` |
 | `module_vermagic.c` | cópia do ELF e substituição controlada somente de `.modinfo` |
@@ -42,6 +44,7 @@ O módulo HZH4, o `insmod` da plataforma e os scripts `mrun` não participam. O 
 | --- | --- |
 | `scripts/fetch_e2s_ksu.py` | baixa o par oficial Samsung 32687 (`ksud` + `kko`) com tamanho/hash fixos |
 | `scripts/module_vermagic_test.py` | compila/testa o adaptador C no host |
+| `scripts/elf_parser_test.py` | reproduz layouts ELF, inclusive a colisão HZH4, sem blobs proprietários |
 | `scripts/verify_e2s_engine.py` | proveniência, hashes, cadeia e política de autoboot |
 | `.github/workflows/validate.yml` | testes web/Python/JVM, NDK, APK e prerelease `[release]` |
 

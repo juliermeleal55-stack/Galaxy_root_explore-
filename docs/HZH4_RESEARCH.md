@@ -2,7 +2,7 @@
 
 > **Documento histórico:** não descreve o executor ativo da linha `0.3.3-s24.1`. Os scripts e módulos HZH4 referenciados abaixo foram removidos deste build S24; o trabalho HZH4 não é apresentado como concluído.
 
-Data da revisão: 24/10/2026.
+Data da revisão: 28/10/2026.
 
 ## Alvo confirmado pelo usuário
 
@@ -16,6 +16,29 @@ Kernel:          5.4.242-32179049-abG990EXXSOHZH4
 ```
 
 A captura fornecida mostra o DFRoot genérico 4.7 encerrando com `Unsupported kernel 5.4 android 11`. Isso é rejeição do loader genérico, não evidência de que um port específico seja impossível.
+
+## Resultado físico da V11 e defeito de staging confirmado
+
+A V11 (`0.3.11`, versionCode 14, commit `fce26ae`) foi compilada em 25/10/2026 às 21:49:27 no fuso UTC-3. O último dos 15 registros `KP` preservados ocorreu às 21:52:24, com `RCNT: 15`, `SWRESET` e `PANIC: Attempted to kill init! exitcode=0x0000000b`. A proximidade de 2 minutos e 57 segundos e a fase persistida `native_dfself_broker_trigger` fazem desse o evento fortemente correlacionado à V11. Não houve evidência de daemon, módulo carregado ou UID 0.
+
+Os `recovery/last_kmsg*` preservados são capturas truncadas de boot/recovery e não contêm o call trace do evento. Por isso, o sinal 11 do `init` está estabelecido como falha imediata, mas não se afirma que uma instrução específica seja a única causa.
+
+Uma inspeção read-only da `/system/lib64/libc++.so` HZH4 confirmou independentemente um defeito real no cálculo do staging da V11:
+
+| Item | Valor |
+| --- | --- |
+| `PT_LOAD` executável | offset `0x0778c0`, tamanho `0x07f4c0` |
+| Destino calculado pela V11 | `0x0f6d80` |
+| Início do próximo `PT_LOAD` RW / `.data.rel.ro` | `0x0f6d80` |
+| Estágio gravado | 1328 bytes (`0x530`) |
+| Página do aparelho | 4096 bytes |
+| Slack real na página executável | 640 bytes |
+| Maior sequência contígua de zeros no executável | 8 bytes em `0x779c8` |
+| Cavernas de 1328 bytes | nenhuma |
+
+`.text`, `__lcxx_override` e `.plt` ocupam o segmento executável; `__lcxx_override` tem somente `0x144` bytes e não é espaço livre. Portanto, a V11 não tinha staging seguro nessa biblioteca e escreveu sobre o início de `.data.rel.ro`. Readback correto comprovava somente a escrita, não que o destino fosse utilizável.
+
+A proteção genérica adicionada ao executor atual valida o staging antes do primeiro patch, rejeita colisões com `PT_LOAD`/seções/metadados, exige padding nulo e procura somente cavernas de zeros alinhadas. O fixture sintético de `scripts/elf_parser_test.py` reproduz esse layout sem armazenar a biblioteca proprietária. Essa correção **bloqueia a tentativa insegura; não cria staging novo, não valida root e não reativa o HZH4 no build S24**. Fazer a cadeia funcionar exige uma estratégia executável diferente, ainda não validada.
 
 ## Base e pesquisa
 

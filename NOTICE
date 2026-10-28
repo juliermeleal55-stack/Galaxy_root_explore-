@@ -5,6 +5,9 @@ This distribution includes a modified integration of:
 
 - DFRoot / DirtyFrag, Copyright diabl0w and contributors, GPL-2.0:
   https://github.com/diabl0w/DFRoot
+  The aligned zero-code-cave fallback in the ELF staging guard was reviewed
+  from upstream commit 59b0e621fe58, with additional collision, file-range,
+  alignment and all-zero checks in this repository.
 - DFRoot for S21, Copyright kurtulusakyuz and contributors, derived from DFRoot:
   https://github.com/kurtulusakyuz/dfroot-s21
   Integrated source snapshot: 5770730529430497d964dba91591df279e994c81

@@ -17,6 +17,19 @@ O plugin Java e `patch_ko` no nativo devem concordar com:
 
 Outros modelos S24 e o perfil HZH4 não são equivalentes. O nativo repete as propriedades antes de modificar `crash_dump64`.
 
+## Preflight de staging do hook
+
+Antes de `patch_ko`, `preflight_hook_staging` examina a `libc++.so` em modo somente leitura com o tamanho real do estágio, já alinhado a 16 bytes. O seletor:
+
+1. calcula o slack da página com o `PAGESIZE` do aparelho;
+2. aceita tail padding somente se a faixa já existir no arquivo, for toda nula e não colidir com outro `PT_LOAD`, seção ou metadados ELF;
+3. se o tail não servir, procura uma sequência contígua de zeros dentro do `PT_LOAD` executável, com início alinhado a 16 bytes e capacidade para todo o estágio;
+4. aborta antes do primeiro patch se não houver área válida. Um readback correto não é considerado prova de que o destino seja seguro.
+
+A validação é repetida imediatamente antes de `patch_hook`, pois o primeiro preflight não altera a biblioteca. Os testes de host em `scripts/elf_parser_test.py` cobrem tail livre, tail não nulo, colisão com outro segmento, caverna alinhada e o layout HZH4 que levou a V11 a selecionar `.data.rel.ro`. Não há blob Samsung no fixture.
+
+Essa proteção reduz o risco de corrupção do staging, mas não comprova o assembly, o trigger, o kernel nem a compatibilidade física EZIF.
+
 ## DirtyFrag e df_self
 
 O seletor usa o KMI `android14-6.1`, mesmo com o sistema em Android 17. O arquivo `dirtyfrag-android14-6.1.ko` é o mesmo do upstream e possui `__versions` vazio.

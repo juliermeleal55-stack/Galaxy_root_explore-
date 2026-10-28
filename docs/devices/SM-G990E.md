@@ -17,11 +17,11 @@
 
 | Firmware | Kernel | Android | Estado no app | Evidência |
 | --- | --- | --- | --- | --- |
-| `G990EXXSOHZH4` | `5.4.242-32179049-abG990EXXSOHZH4` | 16 | **Tentativa experimental integrada** | Derivação vermagic-only auditável; sem teste físico |
+| `G990EXXSOHZH4` | `5.4.242-32179049-abG990EXXSOHZH4` | 16 | **V11 falhou; bloqueado neste executor** | Panic do `init`; colisão de staging confirmada; sem root |
 | `G990EXXSIGYI3` | `5.4.242-30976065-abG990EXXSIGYI3` | 15 | **Bloqueado nesta versão** | Relato comunitário histórico, mas não é o alvo do binário HZH4 |
 | Outros | Outros | Outros | **Bloqueado** | Sem alvo exato |
 
-HZH4 foi confirmado no aparelho do usuário em 24/10/2026. O app agora contém um port experimental derivado dos artefatos S21, com módulos identificados para o release HZH4, seleção Android 16/5.4 e guarda de tamanho do alvo vendor. Isso habilita uma tentativa real, não uma declaração de compatibilidade validada. Detalhes e hashes: [../HZH4_RESEARCH.md](../HZH4_RESEARCH.md).
+HZH4 foi confirmado no aparelho do usuário em 24/10/2026. A tentativa V11 reiniciou após `native_dfself_broker_trigger`, sem UID 0. A análise posterior da biblioteca exata confirmou que o staging de 1328 bytes começava em `0x0f6d80`, coincidente com `.data.rel.ro`; com páginas de 4096 bytes havia somente 640 bytes de slack e nenhuma caverna executável suficiente. A V11 não deve ser repetida. Detalhes e hashes: [../HZH4_RESEARCH.md](../HZH4_RESEARCH.md).
 
 ## Rotas
 
@@ -36,6 +36,7 @@ HZH4 foi confirmado no aparelho do usuário em 24/10/2026. O app agora contém u
 - [x] modelo, codinome, SoC e ABI informados;
 - [x] Android/SDK, patch, firmware e `uname -r` confirmados pela captura;
 - [ ] log completo de uma tentativa HZH4;
+- [x] reset reason do evento e layout da `libc++.so` HZH4 preservados;
 - [ ] resultado de `id`, daemon e `/proc/modules`;
 - [ ] estado SELinux, mounts e serviços;
 - [ ] comportamento após reboot e arquivos de suporte remanescentes.
