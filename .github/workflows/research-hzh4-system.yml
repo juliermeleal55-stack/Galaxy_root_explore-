@@ -82,6 +82,12 @@ jobs:
           stat -c 'system_raw_bytes=%s' work/system.raw >> work/system-format.txt
       - name: Extract second-stage init and its direct system libraries
         run: |
+          {
+            debugfs -R 'ls -l /' work/system.raw
+            debugfs -R 'ls -l /system' work/system.raw
+            debugfs -R 'ls -l /system/lib64' work/system.raw | grep -E \
+              'libbase|libc\+\+|libc\.so|libcrypto|liblog|libselinux|libutils' || true
+          } > work/debugfs-directories.txt 2>&1
           debugfs -R 'dump -p /bin/init work/system-root/bin/init' \
             work/system.raw > work/debugfs.log 2>&1
           test -s work/system-root/bin/init
@@ -93,15 +99,26 @@ jobs:
           while IFS= read -r lib; do
             test -n "$lib" || continue
             test "$(basename "$lib")" = "$lib" || exit 1
-            debugfs -R "dump -p /lib64/$lib work/system-root/lib64/$lib" \
-              work/system.raw >> work/debugfs.log 2>&1 || true
-            if ! test -s "work/system-root/lib64/$lib"; then
+            found=0
+            for directory in /system/lib64 /lib64; do
+              output="work/system-root/lib64/$lib"
+              rm -f "$output"
+              debugfs -R "dump -p $directory/$lib $output" \
+                work/system.raw >> work/debugfs.log 2>&1 || true
+              if test -s "$output" && \
+                  test "$(od -An -tx1 -N4 "$output" | tr -d ' \n')" = '7f454c46'; then
+                found=1
+                break
+              fi
+            done
+            if test "$found" != 1; then
+              rm -f "work/system-root/lib64/$lib"
               printf '%s\n' "$lib" >> work/missing-libraries.txt
             fi
           done < work/needed-names.txt
           rm -f work/system.raw
           find work/system-root -type f -printf '%P %s bytes\n' | sort > work/system-files.txt
-          sha256sum work/system-root/bin/init work/system-root/lib64/* > work/system-sha256.txt
+          find work/system-root -type f -print0 | sort -z | xargs -0r sha256sum > work/system-sha256.txt
           cat work/init-dynamic.txt work/system-files.txt
       - name: Inventory second-stage staging and hook symbols
         run: |
@@ -124,6 +141,8 @@ jobs:
             work/super-format.txt
             work/lpunpack.log
             work/system-format.txt
+            work/debugfs-directories.txt
+            work/debugfs.log
             work/init-dynamic.txt
             work/needed-names.txt
             work/missing-libraries.txt
@@ -146,7 +165,8 @@ jobs:
           names = [
               'work-disk-space.txt', 'download-summary.txt', 'firmware-sha256.txt',
               'package-files.txt', 'ap-name.txt', 'super-format.txt', 'lpunpack.log',
-              'system-format.txt', 'init-dynamic.txt', 'needed-names.txt', 'missing-libraries.txt',
+              'system-format.txt', 'debugfs-directories.txt', 'debugfs.log',
+              'init-dynamic.txt', 'needed-names.txt', 'missing-libraries.txt',
               'system-files.txt', 'system-sha256.txt', 'system-elf.txt',
               'init-selected-symbols.txt',
           ]
