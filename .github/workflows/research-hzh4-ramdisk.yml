@@ -61,16 +61,20 @@ jobs:
 
           model = 'SM-G990E'
           region = 'ZTO'
-          version = versionfetch.getlatestver(model, region)
-          print(f'model={model} region={region} latest={version}')
-          if version.split('/')[0] != 'G990EXXSOHZH4':
-              print('latest AP is not the requested HZH4 build; no binary download attempted')
-          else:
+          exact = 'G990EXXSOHZH4/G990EOWOOHZH4/G990EXXSOHZH1/G990EXXSOHZH4'
+          print(f'model={model} region={region} requested={exact}')
+          try:
+              print(f'latest={versionfetch.getlatestver(model, region)}')
+          except Exception as error:
+              print(f'latest query unavailable: {error}')
+          try:
               client = fusclient.FUSClient()
-              path, filename, size = getbinaryfile(client, version, model, region)
+              path, filename, size = getbinaryfile(client, exact, model, region)
               print(f'official_filename={filename}')
               print(f'official_size={size}')
               print(f'official_path={path}')
+          except Exception as error:
+              print(f'exact FUS metadata unavailable: {error}')
           PY
           } > work/fus-metadata.txt 2>&1 || true
           cat work/fus-metadata.txt
