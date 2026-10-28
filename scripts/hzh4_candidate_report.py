@@ -47,22 +47,27 @@ def main() -> None:
             (name, value) for index, name, value in symbols(library)
             if index != "UND" and int(value, 16) != 0 and name in undefined
         }
-        valid = 0
+        sizes = [STAGE_SIZE]
+        if library.name == "libbase.so":
+            sizes += ["1184", "1168"]
+        valid = {size: 0 for size in sizes}
         for name, _ in sorted(defined):
-            result = subprocess.run(
-                [str(driver), str(library), STAGE_SIZE, name],
-                capture_output=True, text=True,
-            )
-            if result.returncode == 64:
-                raise SystemExit("candidate driver rejected its arguments")
-            if result.returncode != 0:
-                continue
-            staging = "tail" if "verified zero tail padding" in result.stderr else "cave"
-            measurements = result.stdout.strip().replace("\n", " ")
-            print(f"CANDIDATE {library.name} {staging} {name} {measurements}")
-            valid += 1
-            total += 1
-        print(f"LIBRARY {library.name} imported_definitions={len(defined)} valid={valid}")
+            for size in sizes:
+                result = subprocess.run(
+                    [str(driver), str(library), size, name],
+                    capture_output=True, text=True,
+                )
+                if result.returncode == 64:
+                    raise SystemExit("candidate driver rejected its arguments")
+                if result.returncode != 0:
+                    continue
+                staging = "tail" if "verified zero tail padding" in result.stderr else "cave"
+                measurements = result.stdout.strip().replace("\n", " ")
+                print(f"CANDIDATE {library.name} {staging} stage={size} {name} {measurements}")
+                valid[size] += 1
+                total += 1
+        counts = " ".join(f"valid_{size}={valid[size]}" for size in sizes)
+        print(f"LIBRARY {library.name} imported_definitions={len(defined)} {counts}")
 
     for path, expected in before.items():
         if digest(path) != expected:

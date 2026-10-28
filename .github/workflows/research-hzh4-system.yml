@@ -135,6 +135,10 @@ jobs:
             -o work/elf-parser-driver
           python3 scripts/hzh4_candidate_report.py \
             work/system-root work/elf-parser-driver > work/hook-candidates.txt
+          readelf -SW work/system-root/bin/init > work/init-sections.txt
+          readelf -WsW work/system-root/bin/init | grep -E \
+            'ReapOneProcess|ReapAnyOutstandingChildren|FindService|HandleSignalFd|Service.*Reap' \
+            > work/init-reaping-symbols.txt || true
           cat work/system-elf.txt work/hook-candidates.txt work/init-selected-symbols.txt
       - name: Upload text-only system report
         if: always()
@@ -160,6 +164,8 @@ jobs:
             work/system-elf.txt
             work/hook-candidates.txt
             work/init-selected-symbols.txt
+            work/init-sections.txt
+            work/init-reaping-symbols.txt
           retention-days: 7
       - name: Publish API-readable system report
         if: always()
@@ -178,7 +184,7 @@ jobs:
               'system-format.txt', 'debugfs-directories.txt', 'debugfs.log',
               'init-dynamic.txt', 'needed-names.txt', 'missing-libraries.txt',
               'system-files.txt', 'system-sha256.txt', 'system-elf.txt',
-              'init-selected-symbols.txt',
+              'init-selected-symbols.txt', 'init-sections.txt', 'init-reaping-symbols.txt',
           ]
           sections = []
           for name in names:
