@@ -51,6 +51,29 @@ jobs:
           python3 scripts/inspect_hzh4_ramdisk.py scan work/ramdisk-root > work/ramdisk-elf.txt
           test -s work/ramdisk-elf.txt
           cat work/ramdisk-elf.txt
+      - name: Query official Samsung HZH4 firmware metadata
+        run: |
+          {
+            python3 -m pip install --quiet 'git+https://github.com/samloader/samloader.git' &&
+            python3 - <<'PY'
+          from samloader import fusclient, versionfetch
+          from samloader.main import getbinaryfile
+
+          model = 'SM-G990E'
+          region = 'ZTO'
+          version = versionfetch.getlatestver(model, region)
+          print(f'model={model} region={region} latest={version}')
+          if version.split('/')[0] != 'G990EXXSOHZH4':
+              print('latest AP is not the requested HZH4 build; no binary download attempted')
+          else:
+              client = fusclient.FUSClient()
+              path, filename, size = getbinaryfile(client, version, model, region)
+              print(f'official_filename={filename}')
+              print(f'official_size={size}')
+              print(f'official_path={path}')
+          PY
+          } > work/fus-metadata.txt 2>&1 || true
+          cat work/fus-metadata.txt
       - name: Upload text-only inspection report
         uses: actions/upload-artifact@v7
         with:
@@ -63,6 +86,7 @@ jobs:
             work/ramdisk-files.txt
             work/ramdisk-symlinks.txt
             work/ramdisk-elf.txt
+            work/fus-metadata.txt
           retention-days: 7
       - name: Publish API-readable text report
         if: always()
@@ -78,7 +102,7 @@ jobs:
           names = [
               'source.txt', 'package-sha256.txt', 'boot-layout.txt',
               'ramdisk-format.txt', 'ramdisk-files.txt',
-              'ramdisk-symlinks.txt', 'ramdisk-elf.txt',
+              'ramdisk-symlinks.txt', 'ramdisk-elf.txt', 'fus-metadata.txt',
           ]
           sections = []
           for name in names:
