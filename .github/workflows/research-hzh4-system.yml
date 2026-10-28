@@ -1,0 +1,164 @@
+name: research-hzh4-system
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/research-hzh4-system.yml'
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install readers and free unused ephemeral runner tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            android-sdk-libsparse-utils binutils e2fsprogs file lz4 unzip
+          sudo rm -rf /usr/local/lib/android /opt/hostedtoolcache \
+            /usr/share/dotnet /usr/local/.ghcup /usr/lib/google-cloud-sdk
+          df -h / | tee work-disk-space.txt
+      - name: Install the verified Smart FUS reader
+        run: |
+          mkdir -p work/samloader-rs work/system-root/bin work/system-root/lib64
+          curl -fL --retry 4 --retry-all-errors \
+            'https://github.com/topjohnwu/samloader-rs/releases/download/2.2.0/samloader-v2.2.0-linux-x86_64.zip' \
+            -o work/samloader-rs.zip
+          printf '%s  %s\n' \
+            'f6029dcce75b8a66acc1975529085c53903f7cdb35505e0ac0a973f2652480ff' \
+            'work/samloader-rs.zip' | sha256sum -c -
+          unzip -q work/samloader-rs.zip -d work/samloader-rs
+          samloader_path="$(find work/samloader-rs -type f -name samloader | head -1)"
+          test -n "$samloader_path"
+          chmod +x "$samloader_path"
+          printf '%s\n' "$samloader_path" > work/samloader-path.txt
+      - name: Download and decrypt only the exact official HZH4 bundle
+        run: |
+          samloader_path="$(cat work/samloader-path.txt)"
+          "$samloader_path" download -m SM-G990E -r ZTO \
+            -v 'G990EXXSOHZH4/G990EOWOOHZH4/G990EXXSOHZH1/G990EXXSOHZH4' \
+            -j 8 -o work/hzh4.zip --force > work/download.log 2>&1
+          test -s work/hzh4.zip
+          grep -aE 'Firmware Version|Downloading|ERROR' work/download.log | tail -20 > work/download-summary.txt || true
+          stat -c 'decrypted_zip_bytes=%s' work/hzh4.zip > work/firmware-sha256.txt
+          sha256sum work/hzh4.zip >> work/firmware-sha256.txt
+          unzip -Z1 work/hzh4.zip > work/package-files.txt
+          grep '^AP_G990EXXSOHZH4_.*\.tar\.md5$' work/package-files.txt | head -1 > work/ap-name.txt
+          test -s work/ap-name.txt
+          cat work/download-summary.txt work/firmware-sha256.txt work/ap-name.txt
+      - name: Stream only system.img out of the AP archive
+        run: |
+          ap="$(cat work/ap-name.txt)"
+          unzip -p work/hzh4.zip "$ap" | tar -xf - -C work system.img.lz4
+          test -s work/system.img.lz4
+          rm -f work/hzh4.zip work/samloader-rs.zip
+          lz4 -d -f work/system.img.lz4 work/system.img
+          rm -f work/system.img.lz4
+          file -b work/system.img | tee work/system-format.txt
+          if grep -q 'Android sparse image' work/system-format.txt; then
+            simg2img work/system.img work/system.raw
+            rm -f work/system.img
+          else
+            mv work/system.img work/system.raw
+          fi
+          file -b work/system.raw >> work/system-format.txt
+          stat -c 'system_raw_bytes=%s' work/system.raw >> work/system-format.txt
+      - name: Extract second-stage init and its direct system libraries
+        run: |
+          debugfs -R 'dump -p /bin/init work/system-root/bin/init' \
+            work/system.raw > work/debugfs.log 2>&1
+          test -s work/system-root/bin/init
+          readelf -dW work/system-root/bin/init > work/init-dynamic.txt
+          sed -n 's/.*Shared library: \[\(.*\)\].*/\1/p' work/init-dynamic.txt > work/needed-names.txt
+          printf '%s\n' 'libc++.so' >> work/needed-names.txt
+          sort -u work/needed-names.txt -o work/needed-names.txt
+          : > work/missing-libraries.txt
+          while IFS= read -r lib; do
+            test -n "$lib" || continue
+            test "$(basename "$lib")" = "$lib" || exit 1
+            debugfs -R "dump -p /lib64/$lib work/system-root/lib64/$lib" \
+              work/system.raw >> work/debugfs.log 2>&1 || true
+            if ! test -s "work/system-root/lib64/$lib"; then
+              printf '%s\n' "$lib" >> work/missing-libraries.txt
+            fi
+          done < work/needed-names.txt
+          rm -f work/system.raw
+          find work/system-root -type f -printf '%P %s bytes\n' | sort > work/system-files.txt
+          sha256sum work/system-root/bin/init work/system-root/lib64/* > work/system-sha256.txt
+          cat work/init-dynamic.txt work/system-files.txt
+      - name: Inventory second-stage staging and hook symbols
+        run: |
+          python3 scripts/inspect_hzh4_ramdisk.py scan work/system-root > work/system-elf.txt
+          readelf -WsW work/system-root/bin/init | grep -E \
+            '_ZNSt3__113basic_ostreamIcNS_11char_traitsIcEEE6sentryC1ERS3_|android4base|LogMessage|LogId|logd|logger' \
+            > work/init-selected-symbols.txt || true
+          cat work/system-elf.txt work/init-selected-symbols.txt
+      - name: Upload text-only system report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hzh4-system-text-report
+          path: |
+            work-disk-space.txt
+            work/download-summary.txt
+            work/firmware-sha256.txt
+            work/package-files.txt
+            work/ap-name.txt
+            work/system-format.txt
+            work/init-dynamic.txt
+            work/needed-names.txt
+            work/missing-libraries.txt
+            work/system-files.txt
+            work/system-sha256.txt
+            work/system-elf.txt
+            work/init-selected-symbols.txt
+          retention-days: 7
+      - name: Publish API-readable system report
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+
+          names = [
+              'work-disk-space.txt', 'download-summary.txt', 'firmware-sha256.txt',
+              'package-files.txt', 'ap-name.txt', 'system-format.txt',
+              'init-dynamic.txt', 'needed-names.txt', 'missing-libraries.txt',
+              'system-files.txt', 'system-sha256.txt', 'system-elf.txt',
+              'init-selected-symbols.txt',
+          ]
+          sections = []
+          for name in names:
+              path = Path(name) if name == 'work-disk-space.txt' else Path('work') / name
+              content = path.read_text(errors='replace') if path.is_file() else 'not produced\n'
+              sections.append(f'===== {name} =====\n{content}')
+          text = '\n'.join(sections)
+          if len(text) > 65000:
+              text = text[:64900] + '\n[truncated at API output limit]\n'
+          payload = {
+              'name': 'HZH4 system text report',
+              'head_sha': os.environ['GITHUB_SHA'],
+              'status': 'completed',
+              'conclusion': 'neutral',
+              'output': {
+                  'title': 'Read-only HZH4 second-stage inventory',
+                  'summary': 'Official-image text report; not a root or compatibility result.',
+                  'text': text,
+              },
+          }
+          subprocess.run(
+              ['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs",
+               '--method', 'POST', '--input', '-'],
+              input=json.dumps(payload), text=True, check=True,
+          )
+          PY
