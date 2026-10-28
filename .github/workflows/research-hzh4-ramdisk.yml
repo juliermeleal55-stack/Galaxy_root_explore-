@@ -69,10 +69,11 @@ jobs:
               print(f'latest query unavailable: {error}')
           try:
               client = fusclient.FUSClient()
-              path, filename, size = getbinaryfile(client, exact, model, region)
-              print(f'official_filename={filename}')
-              print(f'official_size={size}')
-              print(f'official_path={path}')
+              info = getbinaryfile(client, exact, model, region)
+              print(f"official_version={info['version']}")
+              print(f"official_filename={info['filename']}")
+              print(f"official_size={info['size']}")
+              print(f"official_path={info['path']}")
           except Exception as error:
               print(f'exact FUS metadata unavailable: {error}')
           PY
@@ -84,6 +85,7 @@ jobs:
             samloader_path="$(find work/samloader-rs -type f -name samloader | head -1)" &&
             chmod +x "$samloader_path" &&
             "$samloader_path" check-update -m SM-G990E -r ZTO --all
+            df -h /
           } > work/fus-metadata.txt 2>&1 || true
           cat work/fus-metadata.txt
       - name: Upload text-only inspection report
