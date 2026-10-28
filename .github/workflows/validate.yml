@@ -78,7 +78,23 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
       - name: Test and assemble Android
         working-directory: android
-        run: ./gradlew testDebugUnitTest assembleDebug
+        env:
+          BUILD_LOG: ${{ runner.temp }}/android-build.log
+        run: |
+          set +e
+          ./gradlew testDebugUnitTest assembleDebug > "$BUILD_LOG" 2>&1
+          status=$?
+          cat "$BUILD_LOG"
+          if [ "$status" -ne 0 ]; then
+            BUILD_LOG="$BUILD_LOG" python3 - <<'PY'
+          import os
+          from pathlib import Path
+          text = Path(os.environ["BUILD_LOG"]).read_text(errors="replace")[-3000:]
+          escaped = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print("::error title=Android build failure::" + escaped)
+          PY
+          fi
+          exit "$status"
       - uses: actions/upload-artifact@v7
         with:
           name: galaxy-root-explore-debug
