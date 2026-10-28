@@ -1,8 +1,8 @@
 # Galaxy Root Explore — S21 FE HZH4 V12
 
-`0.3.12-hzh4.3` · `versionCode 18` · **experimental; hzh4.3 aguarda validação física**
+`0.3.12-hzh4.3` · `versionCode 18` · **experimental; novo teste físico reiniciou na quiescência — não repetir**
 
-> **Aviso:** esta revisão executa uma cadeia real de exploração de kernel. Pode causar panic, reboot, encerramento de apps e perda de dados. A V11 reiniciou após o trigger, sem UID 0. A `hzh4.2` comprovou daemon e UID 0, mas reiniciou em `native_cleanup`, antes do KernelSU. A `hzh4.3` corrige a corrida de tráfego/restauração encontrada no código, porém sua eficácia ainda não foi validada no aparelho.
+> **Aviso:** esta revisão executa uma cadeia real de exploração de kernel. Pode causar panic, reboot, encerramento de apps e perda de dados. A V11 reiniciou após o trigger, sem UID 0. A `hzh4.2` comprovou daemon e UID 0, mas reiniciou em `native_cleanup`. A `hzh4.3` comprovou novamente UID 0 e restaurou/verificou o trampoline, mas reiniciou antes de `native_restore_quiesced`; não houve cleanup completo nem KernelSU. Não repita nenhuma dessas builds enquanto a causa estiver em diagnóstico.
 
 ## Alvo único
 

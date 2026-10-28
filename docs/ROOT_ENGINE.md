@@ -1,6 +1,6 @@
 # Engine HZH4 V12 — 0.3.12-hzh4.3
 
-Documento do executor para **SM-G990E / r9s / G990EXXSOHZH4**, Android **16/API 36**, patch **2026-08-05** e kernel **`5.4.242-32179049-abG990EXXSOHZH4`**. A `hzh4.2` comprovou daemon e UID 0, mas reiniciou em `native_cleanup`; a correção de restauração da `hzh4.3` ainda não foi validada fisicamente.
+Documento do executor para **SM-G990E / r9s / G990EXXSOHZH4**, Android **16/API 36**, patch **2026-08-05** e kernel **`5.4.242-32179049-abG990EXXSOHZH4`**. A `hzh4.3` comprovou novamente UID 0 e o readback do trampoline, mas o teste físico reiniciou antes de `native_restore_quiesced`. Cleanup e KernelSU não foram concluídos; a build não deve ser repetida durante o diagnóstico.
 
 ## Gates obrigatórios
 

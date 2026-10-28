@@ -134,7 +134,7 @@ jobs:
 
           Build exclusivo para **SM-G990E/r9s**, com DirtyFrag, serviço root inline, KernelSU pós-root e log privado recuperável. A interface mínima e o crédito `By:Julier` são preservados.
 
-          > **Risco:** esta cadeia executa exploração real de kernel e pode causar panic, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita. A correção de restauração `hzh4.3` ainda não tem validação física.
+          > **Risco:** esta cadeia executa exploração real de kernel e pode causar panic, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita. A `hzh4.3` reiniciou antes de `native_restore_quiesced` no teste físico e não deve ser repetida.
 
           ### Alvo obrigatório
 
@@ -158,7 +158,7 @@ jobs:
           - **root-only** quando UID 0 existe sem cleanup confirmado, **cleanup-only** quando root+cleanup existem sem KernelSU, e **complete** somente após todas as provas;
           - sem autoboot, com uma tentativa por boot e journal recuperável.
 
-          **A V11 reiniciou após o trigger, sem root. Não a repita.** A `hzh4.2` comprovou daemon e UID 0, mas reiniciou em `native_cleanup`, antes do KernelSU. A `hzh4.3` corrige a corrida de tráfego/restauração e ainda não demonstrou restauração ou KernelSU no aparelho. Compilação, hashes e testes estáticos não comprovam segurança física.
+          **A V11 reiniciou após o trigger, sem root. Não a repita.** A `hzh4.2` comprovou UID 0 e reiniciou em `native_cleanup`. A `hzh4.3` comprovou UID 0 e o trampoline restaurado/verificado, mas reiniciou antes de `native_restore_quiesced`. Não repita essas builds. Não houve cleanup completo ou KernelSU; compilação, hashes e testes estáticos não comprovam segurança física.
 
           ### Instalação, uso e recuperação
 

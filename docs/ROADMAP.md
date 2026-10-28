@@ -18,16 +18,18 @@
 
 - CI web, Android e release verdes na run `40786973085` do commit `8779612bec14c2e27fb59e4d9b2227462255eb18`, incluindo testes Android, compilação NDK e `assembleDebug`;
 - pré-release `v0.3.12-hzh4.3` publicada com APK debug e `SHA256SUMS.txt`;
-- a eficácia da correção de restauração ainda depende de teste físico controlado; CI não substitui essa evidência.
+- o teste físico da `hzh4.3` comprovou UID 0 e o readback do trampoline, mas reiniciou antes de `native_restore_quiesced`; CI não substitui evidência física nem comprova a correção.
 
 ## Evidência física concluída
 
-- [x] tentativa controlada na `hzh4.2`, com log privado recuperado após reboot;
-- [x] daemon/socket e primeiro `id -u = 0` com round trip e `dfROOTED` novo.
+- [x] tentativas controladas nas `hzh4.2`/`hzh4.3`, com logs privados recuperados após reboot;
+- [x] daemon/socket e primeiro `id -u = 0` com round trip e `dfROOTED` novo;
+- [x] trampoline restaurado e verificado na `hzh4.3`, sem conclusão da quiescência ou do cleanup.
 
 ## Validação física ainda pendente
 
-- [ ] restauração nativa com rc 0 na `hzh4.3`, antes do KernelSU;
+- [ ] diagnóstico do motivo do reboot e ciclo de vida do worker fora do estágio antes de restaurá-lo;
+- [ ] restauração nativa com rc 0 em uma revisão futura, antes do KernelSU;
 - [ ] `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e segundo UID 0;
 - [ ] comportamento do Manager, mounts/services e recuperação após reboot.
 

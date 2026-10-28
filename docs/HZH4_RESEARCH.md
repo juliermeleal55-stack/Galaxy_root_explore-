@@ -1,6 +1,6 @@
 # Pesquisa HZH4 — SM-G990E / Android 16
 
-Revisão: 28/10/2026. Este documento registra a evidência física de UID 0 da `hzh4.2` e os limites da `hzh4.3`; nada disso é evidência de KernelSU em hardware.
+Revisão: 28/10/2026. Este documento registra as evidências físicas de UID 0 das `hzh4.2`/`hzh4.3` e o reboot da `hzh4.3` antes de `native_restore_quiesced`; nada disso é evidência de cleanup completo ou KernelSU em hardware.
 
 ## Alvo confirmado
 
@@ -44,11 +44,15 @@ A preparação grava o estágio com trampoline desarmado, faz settling, arma exp
 
 O NDK rejeitou diferenças de rótulos em `.if` após o padding, tanto com símbolos globais quanto locais. A montagem usa agora guardas estruturais `.org 1160`/`.org 1168`; qualquer crescimento além do estágio falha, e o nativo repete a exigência 1160/1168 antes de escrever. Nenhum offset foi alterado por essa correção.
 
-## Resultado físico da `hzh4.2` e revisão da limpeza
+## Resultados físicos da `hzh4.2` e da `hzh4.3`
 
-O log recuperado após reboot mostrou `native_daemon_ready`, o comando de identidade concluído, saída exata `0` e `root identity confirmed` com `dfROOTED` novo. Portanto o root temporário funcionou naquele boot. Em seguida houve `window closed early` e `@phase native_cleanup`, sem `java_native_restored`, deploy ou qualquer RC de KernelSU. O reboot encerrou esse root temporário antes da carga do LKM; o journal sobreviveu e foi lido por ADB.
+Na `hzh4.2`, o log recuperado após reboot mostrou `native_daemon_ready`, o comando de identidade concluído, saída exata `0` e `root identity confirmed` com `dfROOTED` novo. Portanto o root temporário funcionou naquele boot. Em seguida houve `window closed early` e `@phase native_cleanup`, sem `java_native_restored`, deploy ou qualquer RC de KernelSU.
 
-A revisão encontrou tráfego de `SystemProperties` ainda ativo durante a restauração. A `hzh4.3` interrompe essa thread e aguarda seu término, restaura/verifica o trampoline, espera 250 ms já desarmada e só então restaura/verifica o estágio. Novos checkpoints separam trampoline, quiescência, estágio e cache drop. Essa corrida é um defeito concreto do código, mas não foi elevada a causa única comprovada do reboot; a eficácia da correção exige nova tentativa.
+A revisão encontrou tráfego de `SystemProperties` ainda ativo durante a restauração. A `hzh4.3` passou a interromper essa thread com `join()`, restaurar/verificar o trampoline e separar quiescência, estágio e cache drop em checkpoints.
+
+No novo teste físico, daemon e UID 0 voltaram a ser comprovados. A limpeza avançou até `native_restore_trampoline_verified`, com `0/1 bad` no readback. O log termina antes de `native_restore_quiesced`: o aparelho reiniciou durante a janela de 250 ms já desarmada, sem restauração do estágio, `native_cleanup_complete`, deploy ou KernelSU. A sincronização corrigiu um defeito real e mudou o último checkpoint, mas não evitou o reboot e não identifica sua causa.
+
+A revisão do assembly também constatou que o worker do serviço root continua executando o próprio estágio em `libbase`. Restaurar esse código sem retirar o worker dele pode destruir o daemon. Esse problema de ciclo de vida é relevante para a próxima correção, porém não explica sozinho o evento atual, que ocorreu antes da escrita de restauração do estágio. Nenhuma das duas builds deve ser repetida enquanto o motivo do reboot e o ciclo de vida do worker não forem tratados.
 
 ## Base e derivação
 
@@ -75,7 +79,7 @@ O inventário read-only do vendor HZH4 identificou `/vendor/lib64/libstagefright
 
 Alterar vermagic não comprova compatibilidade. Continuam pendentes no aparelho real:
 
-- restauração completa da `hzh4.3` sem reboot;
+- motivo do reboot da `hzh4.3`, worker fora do estágio e restauração completa sem reboot em uma revisão futura;
 - imports do `kko`, `insmod`, mounts/services e comportamento do Manager;
 - CFI/PAC, RKP, DEFEX e SELinux durante a etapa KernelSU;
 - segunda identidade UID 0 e estabilidade do serviço inline após mounts;

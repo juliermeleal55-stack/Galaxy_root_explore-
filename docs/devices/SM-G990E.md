@@ -20,10 +20,10 @@ SM-G990B/B2 (`r9q`, Snapdragon), G990U/U1/W, G991B e qualquer outro aparelho nã
 
 - **V11:** reiniciou após `native_dfself_broker_trigger`, sem daemon ou UID 0 demonstrados. Não repetir.
 - **V12 `hzh4.2`:** o log físico comprovou `native_daemon_ready`, round trip concluído, saída `id -u` exatamente `0` e `dfROOTED` novo. O aparelho reiniciou depois de `window closed early`, ao entrar em `native_cleanup`; não houve `java_native_restored` nem início do KernelSU.
-- **V12 `hzh4.3`:** interrompe e aguarda o tráfego de propriedades antes da restauração, exige readback e separa trampoline, quiescência desarmada e estágio em checkpoints. Essa revisão ainda não foi testada fisicamente.
-- **KernelSU:** continua condicionado a `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e segundo UID 0; nenhuma dessas provas ocorreu no teste da `hzh4.2`.
+- **V12 `hzh4.3`:** o segundo teste físico comprovou novamente UID 0 e chegou a `native_restore_trampoline_verified`, com `0/1 bad`. O aparelho reiniciou durante a quiescência desarmada, antes de `native_restore_quiesced`; não repetir essa build.
+- **KernelSU:** continua condicionado a `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e segundo UID 0; nenhuma dessas provas ocorreu nos testes da `hzh4.2`/`hzh4.3`.
 
-A análise da V11 confirmou uma colisão de staging em `libc++.so`, mas não estabeleceu essa colisão como única causa do reboot. Na `hzh4.2`, o UID 0 é evidência concluída; a corrida de restauração encontrada na revisão de código não é apresentada como causa única comprovada do reboot.
+A análise da V11 confirmou uma colisão de staging em `libc++.so`, mas não estabeleceu essa colisão como única causa do reboot. Nas V12, o UID 0 é evidência concluída. A `hzh4.3` reduziu a corrida de tráfego e avançou um checkpoint, mas isso não comprova a causa do reboot. O daemon ainda executa o estágio que a limpeza pretende restaurar; esse defeito de ciclo de vida precisa ser corrigido sem ser confundido com a causa já comprovada do reboot atual, que ocorreu antes da escrita do estágio.
 
 ## Critérios de uma tentativa válida
 
@@ -37,7 +37,7 @@ A análise da V11 confirmou uma colisão de staging em `libc++.so`, mas não est
 ## Checklist pendente
 
 - [x] daemon/socket e primeira identidade UID 0 — comprovados na `hzh4.2`;
-- [ ] restauração nativa com rc 0 na `hzh4.3`;
+- [ ] diagnóstico do reboot e worker fora do estágio; restauração nativa com rc 0 em revisão futura;
 - [ ] `insmod`, mounts/services e `debug info` HZH4;
 - [ ] segunda identidade UID 0;
 - [ ] Manager e permissões após a carga;
