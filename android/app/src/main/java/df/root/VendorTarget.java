@@ -1,24 +1,26 @@
 package df.root;
 
-/** Fixed E2S vendor path and conservative required capacity for the EZIF test. */
+/** Exact HZH4 vendor metadata, verified from the public G990EXXSOHZH4 image. */
 public final class VendorTarget {
-    public static final String EZIF_PATH = "/vendor/lib64/libstagefright_flacdec.so";
-    public static final long EZIF_REQUIRED_BYTES = 10_448L;
+    public static final String HZH4_PATH = "/vendor/lib64/libstagefright_flacdec.so";
+    public static final long HZH4_EXPECTED_BYTES = 106_120L;
+    public static final long DF_SELF_PADDED_BYTES = 10_448L;
+    public static final int NATIVE_PATH_BUFFER_BYTES = 48;
 
     private VendorTarget() {}
 
     /**
-     * No complete EZIF vendor inventory is claimed. Java stat may return zero
-     * when SELinux hides metadata, so zero selects only the minimum capacity
-     * required by the reviewed df_self payload. A visible undersized file is
-     * rejected. Native code independently probes the final required block and
-     * verifies every written block before allowing the load to continue.
+     * Java stat may return zero when SELinux hides vendor metadata from the app.
+     * Zero therefore means "unknown here", not an empty file. A nonzero size is
+     * authoritative and must exactly match the reviewed HZH4 vendor inventory.
+     * The native crash_dump bridge independently probes the expected last block
+     * before any write to this target.
      */
-    public static long requiredTargetSize(long observedBytes) {
+    public static long inventoryBackedSize(long observedBytes) {
         if (observedBytes < 0) throw new IllegalArgumentException("negative file size");
-        if (observedBytes > 0 && observedBytes < EZIF_REQUIRED_BYTES) {
-            throw new IllegalStateException("Alvo vendor EZIF menor que a capacidade mínima: " + observedBytes + "B");
+        if (observedBytes > 0 && observedBytes != HZH4_EXPECTED_BYTES) {
+            throw new IllegalStateException("Tamanho do alvo vendor diverge do inventário HZH4: " + observedBytes + "B");
         }
-        return EZIF_REQUIRED_BYTES;
+        return HZH4_EXPECTED_BYTES;
     }
 }

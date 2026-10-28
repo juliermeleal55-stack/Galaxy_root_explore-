@@ -24,14 +24,6 @@ export const S21_FE_EXYNOS_BASE: DeviceInfo = {
   abi: 'arm64-v8a',
 };
 
-export const S24_PLUS_E2S_BASE: DeviceInfo = {
-  ...EMPTY_DEVICE,
-  model: 'SM-S926B',
-  codename: 'e2s',
-  soc: 'Exynos 2400',
-  abi: 'arm64-v8a',
-};
-
 export const ESSENTIAL_FIELDS: DeviceField[] = [
   'model',
   'codename',
@@ -98,7 +90,6 @@ export function getDeviceCompleteness(device: DeviceInfo): { present: number; to
 
 export function getDeviceFamily(device: DeviceInfo): string {
   const model = normalizeModel(device.model);
-  if (model === 'SM-S926B') return 'Galaxy S24+ · Exynos 2400';
   if (model === 'SM-G990E') return 'Galaxy S21 FE 5G · Exynos';
   if (model === 'SM-G990B' || model === 'SM-G990B2') return 'Galaxy S21 FE 5G · Snapdragon';
   if (model) return model;
@@ -107,8 +98,4 @@ export function getDeviceFamily(device: DeviceInfo): string {
 
 export function isS21FeExynos(device: DeviceInfo): boolean {
   return normalizeModel(device.model) === 'SM-G990E' && normalizeCodename(device.codename) === 'r9s';
-}
-
-export function isS24PlusE2s(device: DeviceInfo): boolean {
-  return normalizeModel(device.model) === 'SM-S926B' && normalizeCodename(device.codename) === 'e2s';
 }

@@ -23,9 +23,10 @@ add_custom_target(splicehelper_bin DEPENDS "${SPLICEHELPER}")
 add_library(exp SHARED exp.c libcxx.S elf_parser.c module_vermagic.c)
 add_dependencies(exp splicehelper_bin)
 
-# Compile-time size/provenance check only. The HZH4 stage is deliberately not
-# linked into the S24 executor until its exact libbase hook is validated.
-add_library(hzh4_compact OBJECT libbase_hzh4.S)
+# HZH4 has a separate JNI library and a compact libbase stage. The S24 exp
+# target remains unchanged; this APK loads only exp_hzh4 through Java.
+add_library(exp_hzh4 SHARED exp_hzh4.c libbase_hzh4.S elf_parser.c)
+add_dependencies(exp_hzh4 splicehelper_bin)
 
 set_source_files_properties(exp.c PROPERTIES OBJECT_DEPENDS
     "${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android12-5.10.ko;\
@@ -38,5 +39,19 @@ ${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android16-6.12.ko;\
 ${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android17-6.18.ko;\
 ${CMAKE_SOURCE_DIR}/splicehelper")
 
+set_source_files_properties(exp_hzh4.c PROPERTIES OBJECT_DEPENDS
+    "${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android12-5.10.ko;\
+${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android13-5.10.ko;\
+${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android13-5.15.ko;\
+${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android14-5.15.ko;\
+${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android14-6.1.ko;\
+${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android15-6.6.ko;\
+${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android16-6.12.ko;\
+${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android17-6.18.ko;\
+${CMAKE_SOURCE_DIR}/ko/dirtyfrag-android16-5.4.ko;\
+${CMAKE_SOURCE_DIR}/splicehelper")
+
 target_link_libraries(exp log)
 target_link_options(exp PRIVATE -Wl,-z,max-page-size=16384)
+target_link_libraries(exp_hzh4 log)
+target_link_options(exp_hzh4 PRIVATE -Wl,-z,max-page-size=16384)

@@ -242,7 +242,7 @@ grandchild:
     str xzr, [sp, 16]
     mov x0, -100
     adr x1, err_file
-    movl x2, (O_WRONLY|O_CREAT|O_APPEND|O_CLOEXEC)
+    movl x2, (O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC)
     mov x3, #0644
     mov x8, #SYS_openat
     svc 0
@@ -274,6 +274,13 @@ return:
     ldp x4, x5, [sp], #16
     ldp x2, x3, [sp], #16
     ldp x0, x1, [sp], #16
+    b libbase_hzh4_first_inst_copy
+
+/* Keep the exact 1168-byte layout measured against the HZH4 libbase image.
+ * The branch above skips this unreachable zero fill. prepare_hook replaces
+ * the first word below with StringPrintf's original instruction and the last
+ * word with jmpback, so these must remain the final eight bytes. */
+    .org 1160, 0
 libbase_hzh4_first_inst_copy:
     stp x29, x30, [sp, #-32]!
     b end
@@ -285,6 +292,9 @@ libbase_hzh4_len:
 .if (ko_target_end - ko_target) != 48
 .error "HZH4 ko_target must remain a 48-byte bounded buffer"
 .endif
-.if (libbase_hzh4_end - libbase_hzh4_data) > 1168
-.error "HZH4 compact stage exceeds the validated 1168-byte budget"
+.if (libbase_hzh4_first_inst_copy - libbase_hzh4_data) != 1160
+.error "HZH4 return trampoline must begin at stage offset 1160"
+.endif
+.if (libbase_hzh4_end - libbase_hzh4_data) != 1168
+.error "HZH4 compact stage must match the validated 1168-byte layout"
 .endif
