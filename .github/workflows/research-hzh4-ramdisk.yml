@@ -54,7 +54,7 @@ jobs:
       - name: Query official Samsung HZH4 firmware metadata
         run: |
           {
-            python3 -m pip install --quiet 'git+https://github.com/samloader/samloader.git' &&
+            python3 -m pip install --quiet 'git+https://github.com/Azkali/samloader.git' &&
             python3 - <<'PY'
           from samloader import fusclient, versionfetch
           from samloader.main import getbinaryfile
@@ -76,6 +76,14 @@ jobs:
           except Exception as error:
               print(f'exact FUS metadata unavailable: {error}')
           PY
+            curl -fL --retry 3 \
+              'https://github.com/topjohnwu/samloader-rs/releases/download/2.2.0/samloader-v2.2.0-linux-x86_64.zip' \
+              -o work/samloader-rs.zip &&
+            mkdir -p work/samloader-rs &&
+            unzip -q work/samloader-rs.zip -d work/samloader-rs &&
+            samloader_path="$(find work/samloader-rs -type f -name samloader | head -1)" &&
+            chmod +x "$samloader_path" &&
+            "$samloader_path" check-update -m SM-G990E -r ZTO --all
           } > work/fus-metadata.txt 2>&1 || true
           cat work/fus-metadata.txt
       - name: Upload text-only inspection report
