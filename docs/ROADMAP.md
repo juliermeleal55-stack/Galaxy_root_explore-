@@ -16,9 +16,9 @@
 
 ## Validação automatizada
 
-- CI web e Android verdes na run `40782655708` do commit `8a487ad`, incluindo testes Android e `assembleDebug`;
-- APK debug gerado como artefato da CI. O workflow de release repetirá os testes e gerará `SHA256SUMS.txt` somente quando a publicação explícita for acionada;
-- a correção `hzh4.3` da corrida de restauração aguarda sua própria CI.
+- CI web, Android e release verdes na run `40786973085` do commit `8779612bec14c2e27fb59e4d9b2227462255eb18`, incluindo testes Android, compilação NDK e `assembleDebug`;
+- pré-release `v0.3.12-hzh4.3` publicada com APK debug e `SHA256SUMS.txt`;
+- a eficácia da correção de restauração ainda depende de teste físico controlado; CI não substitui essa evidência.
 
 ## Evidência física concluída
 
