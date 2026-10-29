@@ -1,6 +1,6 @@
 # Pesquisa HZH4 — SM-G990E / Android 16
 
-Revisão: 28/10/2026. Este documento registra as evidências físicas de UID 0 das `hzh4.2`/`hzh4.3` e o reboot da `hzh4.3` antes de `native_restore_quiesced`; nada disso é evidência de cleanup completo ou KernelSU em hardware.
+Revisão: 29/10/2026. Este documento registra as evidências físicas de UID 0 das `hzh4.2`/`hzh4.3`, o reboot da `hzh4.3` antes de `native_restore_quiesced` e o desenho ainda não validado da `hzh4.4`; nada disso é evidência de cleanup completo ou KernelSU em hardware.
 
 ## Alvo confirmado
 
@@ -54,6 +54,14 @@ No novo teste físico, daemon e UID 0 voltaram a ser comprovados. A limpeza avan
 
 A revisão do assembly também constatou que o worker do serviço root continua executando o próprio estágio em `libbase`. Restaurar esse código sem retirar o worker dele pode destruir o daemon. Esse problema de ciclo de vida é relevante para a próxima correção, porém não explica sozinho o evento atual, que ocorreu antes da escrita de restauração do estágio. Nenhuma das duas builds deve ser repetida enquanto o motivo do reboot e o ciclo de vida do worker não forem tratados.
 
+## Revisão `hzh4.4` — canal root fora do estágio
+
+O worker grava o próprio PID em quatro bytes little-endian em `/dev/dfWPID` depois de `listen` e antes de publicar `dfm0`. Após a primeira identidade UID 0, o Java usa o socket original uma última vez para iniciar `/system/bin/setsid /system/bin/sh` com o script extraído. O daemon usa `/system/bin/sh`, não um payload em memória anônima executável, e cria o FIFO `/dev/dfFC`. Um descriptor read-write próprio evita EOF entre escritores; readiness/RC antigos são removidos com rc 0, `/dev/dfFR` precisa conter exatamente `READY=1` novo, e o canal precisa repetir o round trip `id -u = 0` antes de ser autoritativo.
+
+Depois da transferência, o Java interrompe o tráfego de propriedades, envia SIGSTOP ao PID publicado e exige `State: ... T` no procfs. Só então chama `nativeMarkStageWorkerStopped()`. O nativo consulta o gate antes de qualquer escrita em `libbase`, inclusive no cleanup por timeout/erro. Sem confirmação, trampoline e estágio permanecem intactos e o cleanup retorna erro. Com o worker parado, o trampoline é restaurado/verificado, seguido da quiescência desarmada e do estágio. Após rc 0, o Java envia SIGKILL e exige que `/proc/<pid>` deixe de existir antes do deploy/loader KernelSU.
+
+A ordem evita duas operações perigosas: matar o worker enquanto sua morte ainda pode reentrar no hook armado e sobrescrever instruções que ele ainda executa. Os checkpoints `java_root_channel_ready`, `java_stage_worker_stopped`, `native_stage_worker_stopped` e `java_stage_worker_disposed` tornam a sequência recuperável. Essa é uma correção de defeito de ciclo de vida, **não uma causa comprovada do reboot da `hzh4.3` nem uma validação física da `hzh4.4`**.
+
 ## Base e derivação
 
 | Fonte | Uso |
@@ -79,10 +87,11 @@ O inventário read-only do vendor HZH4 identificou `/vendor/lib64/libstagefright
 
 Alterar vermagic não comprova compatibilidade. Continuam pendentes no aparelho real:
 
-- motivo do reboot da `hzh4.3`, worker fora do estágio e restauração completa sem reboot em uma revisão futura;
+- readiness/UID 0 pelo FIFO, SIGSTOP/`T`, gate nativo, descarte do worker e restauração completa sem reboot na `hzh4.4`;
+- motivo de qualquer reboot restante, sem inferir causalidade apenas do último checkpoint;
 - imports do `kko`, `insmod`, mounts/services e comportamento do Manager;
 - CFI/PAC, RKP, DEFEX e SELinux durante a etapa KernelSU;
-- segunda identidade UID 0 e estabilidade do serviço inline após mounts;
+- identidade UID 0 posterior à carga e estabilidade do daemon FIFO após mounts;
 - remoção de root/LKM no reboot e inventário dos arquivos remanescentes.
 
 A implementação é orientada por pesquisa e permanece **experimental-derived**. Nenhuma fase posterior deve ser descrita como validada antes de evidência física revisável.

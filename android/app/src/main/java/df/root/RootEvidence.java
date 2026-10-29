@@ -16,6 +16,10 @@ public final class RootEvidence {
         return value != null && "DFKSU_DEPLOY_RC=0".equals(value.trim());
     }
 
+    public static boolean isRootChannelReady(String value) {
+        return value != null && "READY=1".equals(value.trim());
+    }
+
     /** Require the pinned HZH4 kko to report 32601/UAPI 2 with the LKM flag. */
     public static boolean isKsuInfo(String value) {
         if (value == null) return false;

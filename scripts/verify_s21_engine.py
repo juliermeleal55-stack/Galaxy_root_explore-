@@ -118,12 +118,14 @@ def main() -> None:
         "SYS_finit_module", "kernelsu", "ksud",
     ], "compact stage")
     markers = set(re.findall(r'\.asciz\s+"(/dev/[^"\n]+)"', shell))
-    if markers != {"/dev/df", "/dev/dfm0", "/dev/dfws", "/dev/.sud"}:
+    if markers != {"/dev/df", "/dev/dfm0", "/dev/dfws", "/dev/.sud", "/dev/dfWPID"}:
         fail(f"compact stage marker set differs: {sorted(markers)}")
     ordered(shell, ["mov x8, SYS_getuid", "mov x8, SYS_gettid", "adr x1, mutex_file"],
             "uid/tid gate")
-    if shell.index("adr x1, mk_m0") < shell.index("mov x8, #SYS_listen"):
-        fail("dfm0 must be emitted only after listen")
+    ordered(shell, [
+        "mov x8, #SYS_listen", "mov x8, #SYS_getpid", "adr x1, worker_pid_file",
+        "mov x2, #4", "mov x8, #SYS_write", "cmp x11, #4", "adr x1, mk_m0",
+    ], "worker PID published before daemon-ready")
     if shell.index("b libbase_hzh4_first_inst_copy") > shell.index(".org 1160, 0"):
         fail("return path must branch over the unreachable stage padding")
     ordered(shell, [
@@ -150,7 +152,11 @@ def main() -> None:
         "@phase native_hook_armed", "@phase native_dfself_broker_trigger",
         "native_daemon_ready", "@phase native_cleanup",
         "@phase native_restore_trampoline", "@phase native_restore_trampoline_verified",
-        "@phase native_restore_quiesced", "@phase native_restore_shellcode",
+        "@phase native_restore_quiesced", "@phase native_stage_worker_guard",
+        "@phase native_stage_worker_stopped", "g_stage_worker_stopped",
+        "nativeMarkStageWorkerStopped", 'access("/dev/dfWPID", F_OK)',
+        'access("/dev/dfm0", F_OK)',
+        "@phase native_restore_shellcode",
         "@phase native_restore_shellcode_verified", "@phase native_cleanup_complete",
         "int cleanup_rc = restore_hook", "if (rc == 0) rc = 5",
         "report_insmod_error", "st.st_mtime < trigger_time",
@@ -193,7 +199,9 @@ def main() -> None:
         fail("marker polling must run once before sleeping")
     restoration = native[native.index("static int restore_hook"):native.index("static void fadvise_drop")]
     ordered(restoration, [
-        "@phase native_restore_trampoline", "patch_checked(r->lib, (char *)r->tramp_orig",
+        "@phase native_stage_worker_guard", "if (!g_stage_worker_stopped)",
+        "@phase native_stage_worker_stopped", "@phase native_restore_trampoline",
+        "patch_checked(r->lib, (char *)r->tramp_orig",
         "@phase native_restore_trampoline_verified", "usleep(250000)",
         "@phase native_restore_quiesced", "@phase native_restore_shellcode",
         "patch_checked(r->lib, r->shell_orig", "@phase native_restore_shellcode_verified",
@@ -213,6 +221,12 @@ def main() -> None:
         "VendorTarget.HZH4_PATH", "confirmRootUid", "sudShellExact",
         "RootEvidence.isZero(output)", 'new File("/dev/dfROOTED")',
         "markerBefore", "freshMarker", "RootSession.rootUidConfirmed = true",
+        "prepareRootChannelAndSuspendWorker", "disposeStageWorker", "writeRootCommand",
+        "RootSession.rootChannelReady", "RootSession.stageWorkerStopped",
+        "RootSession.stageWorkerDisposed", "nativeMarkStageWorkerStopped",
+        "hzh4-root-daemon.sh", "/system/bin/setsid /system/bin/sh", "android.system.Os.open",
+        "kill -STOP", "kill -KILL", "grep -q '^State:.*T'", "readStageWorkerPid",
+        "RootEvidence.isRootChannelReady",
         "id -u >/dev/dfOUT 2>&1&&[", "echo R>/dev/dfROOTED;echo D>/dev/dfD",
         "loadKsu", "stageAsset", "hzh4-ksu-load.sh", "CLEAR_KSU_EVIDENCE_COMMAND",
         "rm -f /dev/dfKsu*>/dev/dfOUT", "RootEvidence.isKsuDeployRcZero",
@@ -237,6 +251,22 @@ def main() -> None:
         "finally {\n            stopPropertyTrafficAndWait();\n            transform.close();",
     ], "traffic stopped before IPsec teardown")
     forbid(runner, ["stopTraffic["], "retired property-traffic flag")
+    prepare = runner[runner.index("public static boolean prepareRootChannelAndSuspendWorker"):
+                     runner.index("/** Called only after native cleanup rc=0", runner.index("public static boolean prepareRootChannelAndSuspendWorker"))]
+    ordered(prepare, [
+        "stageAsset", "exactZeroCommand", "rm -f /dev/dfFR /dev/dfFRC",
+        "sudShell(reporter, start", "RootEvidence.isRootChannelReady",
+        "RootSession.rootChannelReady = true", "confirmRootUid(reporter)",
+        "stopPropertyTrafficAndWait();", "readStageWorkerPid()", "kill -STOP",
+        "grep -q '^State:.*T'", "if (!stopped) return false;",
+        "nativeMarkStageWorkerStopped();", "RootSession.stageWorkerStopped = true",
+    ], "FIFO transfer and stopped-worker proof")
+    dispose = runner[runner.index("public static boolean disposeStageWorker"):
+                     runner.index("public static boolean loadKsu", runner.index("public static boolean disposeStageWorker"))]
+    ordered(dispose, [
+        "RootSession.stageWorkerStopped", "kill -KILL", "[ ! -d /proc/",
+        "if (!gone) return false;", "RootSession.stageWorkerDisposed = true",
+    ], "post-cleanup worker disposal")
     identity = re.search(r'ROOT_IDENTITY_COMMAND =\s*\n?\s*"([^"]*(?:\\"[^"]*)*)"', runner)
     if not identity:
         fail("identity command is missing")
@@ -248,6 +278,20 @@ def main() -> None:
         fail("KernelSU evidence cleanup command is missing")
     if len(cleanup.group(1).encode("utf-8")) > 95:
         fail("KernelSU cleanup command exceeds the 96-byte socket buffer")
+    app_dir = "/data/user_de/0/br.org.galaxyrootexplore"
+    channel_clear = "rm -f /dev/dfFR /dev/dfFRC >/dev/dfOUT 2>&1&&echo 0>>/dev/dfOUT;echo D>/dev/dfD"
+    channel_start = f"/system/bin/setsid /system/bin/sh {app_dir}/f >/dev/dfFL 2>&1&"
+    if len(channel_clear.encode("utf-8")) > 95 or len(channel_start.encode("utf-8")) > 95:
+        fail("FIFO clear/launch command exceeds the 96-byte socket buffer")
+    for pid in (99, 4194304):
+        worker_commands = [
+            f"kill -STOP {pid} >/dev/dfOUT 2>&1&&echo 0>>/dev/dfOUT;echo D>/dev/dfD",
+            f"grep -q '^State:.*T' /proc/{pid}/status>/dev/dfOUT 2>&1&&echo 0>>/dev/dfOUT;echo D>/dev/dfD",
+            f"kill -KILL {pid} >/dev/dfOUT 2>&1&&echo 0>>/dev/dfOUT;echo D>/dev/dfD",
+            f"[ ! -d /proc/{pid} ]>/dev/dfOUT 2>&1&&echo 0>>/dev/dfOUT;echo D>/dev/dfD",
+        ]
+        if any(len(command.encode("utf-8")) > 95 for command in worker_commands):
+            fail("worker lifecycle command exceeds the 96-byte command buffer")
     load = runner[runner.index("public static boolean loadKsu"):]
     ordered(load, [
         "if (!RootSession.rootUidConfirmed)", "stageAsset",
@@ -265,6 +309,7 @@ def main() -> None:
     require(evidence, [
         '"DFKSU_RC=0".equals(value.trim())',
         '"DFKSU_DEPLOY_RC=0".equals(value.trim())',
+        '"READY=1".equals(value.trim())',
         'value.split("\\\\R", -1)', 'line.equals("version: 32601")',
         'line.equals("uapi_version: 2")', 'line.equals("lkm: true")',
     ], "strict evidence parser")
@@ -275,6 +320,7 @@ def main() -> None:
         'new File("/dev/dfm0")', 'new File("/dev/.sud")',
         "ExploitRunner.confirmRootUid(reporter)", "java_root_identity",
         "java_root_confirmed", "java_native_restored", "java_kernelsu_confirmed",
+        "prepareRootChannelAndSuspendWorker", "disposeStageWorker",
         "java_cleanup_only", "java_complete", "AttemptJournal", "interruptedPhase",
         "requireForeground", "RootTarget.evaluate", "Build.VERSION.SECURITY_PATCH",
         "isCompatibleManagerInstalled", "MANAGER_VERSION", '"root-only"', '"cleanup-only"',
@@ -286,8 +332,10 @@ def main() -> None:
     ordered(plugin, [
         "ExploitRunner.confirmRootUid(reporter)",
         'ExploitRunner.checkpoint(reporter, "java_root_confirmed")',
+        "ExploitRunner.prepareRootChannelAndSuspendWorker(context, reporter)",
         "ExploitRunner.closeWindow()", "exploit.get(310, TimeUnit.SECONDS)",
         'ExploitRunner.checkpoint(reporter, "java_native_restored")',
+        "ExploitRunner.disposeStageWorker(reporter)",
         "ExploitRunner.loadKsu(context, reporter)",
     ], "root/restore/KernelSU order")
     final_start = plugin.index("if (chainCompleted) {", plugin.index("private void runChain"))
@@ -346,6 +394,14 @@ def main() -> None:
         "cmp \"$A/kko\" \"$D/kko\"", "cmp \"$A/ksud\" \"$D/bin/ksud\"",
     ], "KSU deploy")
     forbid(deploy, ["splicehelper", "e2s-load", "mrun.sh\" hint"], "KSU deploy")
+    root_daemon = text(ASSETS / "hzh4-root-daemon.sh")
+    require(root_daemon, [
+        "/system/bin/sh", "F=/dev/dfFC", "R=/dev/dfFR", "RC=/dev/dfFRC",
+        "mkfifo \"$F\"", "chmod 0666 \"$F\"", "exec 3<>\"$F\"",
+        "echo 'READY=1' > \"$R\"", "while IFS= read -r cmd <&3",
+        "/system/bin/sh -c \"$cmd\"", "DFROOT_CHANNEL_RC=",
+    ], "persistent root FIFO daemon")
+    forbid(root_daemon, ["mprotect", "mmap", "/data/local/tmp"], "persistent root FIFO daemon")
 
     journal = text(JAVA / "df/root/AttemptJournal.java")
     require(journal, [
@@ -364,10 +420,10 @@ def main() -> None:
            "Android manifest")
 
     package = json.loads(text(ROOT / "package.json"))
-    if package["version"] != "0.3.12-hzh4.3":
-        fail("package version is not the HZH4 V12 cleanup-race revision")
+    if package["version"] != "0.3.12-hzh4.4":
+        fail("package version is not the HZH4 V12 worker-lifecycle revision")
     require(text(ROOT / "android/app/build.gradle"),
-            ["versionCode 18", 'versionName "0.3.12-hzh4.3"'], "Android version")
+            ["versionCode 19", 'versionName "0.3.12-hzh4.4"'], "Android version")
     ui = text(ROOT / "src/pages/OneClickRootPage.tsx")
     require(ui, ["ROOT_MANAGER_URL", "KERNELSU NÃO CONFIRMADO", "32601/UAPI 2"],
             "minimal UI")
@@ -405,7 +461,7 @@ def main() -> None:
 
     print(f"HZH4 V12 static invariants verified with upstream {commit[:12]}.")
     print("KernelSU assets are pinned to 32601/UAPI 2; root and KernelSU have separate proof gates.")
-    print("Static checks add no physical evidence; hzh4.3 restoration and KernelSU remain unvalidated.")
+    print("Static checks add no physical evidence; hzh4.4 worker lifecycle, restoration and KernelSU remain unvalidated.")
 
 
 if __name__ == "__main__":

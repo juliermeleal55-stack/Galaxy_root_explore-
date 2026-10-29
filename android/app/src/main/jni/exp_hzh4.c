@@ -78,6 +78,7 @@ static int      g_icv_len;    /* auth truncation in bytes (128-bit → 16) */
 static uint32_t g_seq = 1;   /* monotonically increasing per-write */
 int             g_fast_mode;  /* boot: skip serve window + cleanup */
 volatile int    g_window_close; /* load flow bitti: pencereyi erken kapat */
+volatile int    g_stage_worker_stopped; /* Java proved SIGSTOP in /proc before restoration. */
 
 /* IV = AES256_ECB_DEC(key, old_content) XOR desired
  * When kernel CBC-decrypts: plaintext = AES_DEC(key, ciphertext) XOR IV
@@ -676,6 +677,19 @@ static int preflight_hook_staging(struct Reporter *reporter) {
 }
 
 static int restore_hook(struct PatchRestore *r, struct Reporter *reporter) {
+    /* Once the accept-loop worker exists, its program counter remains inside
+     * this stage. Never start libbase restoration until Java has transferred
+     * root commands to the FIFO daemon and proved the worker is in SIGSTOP.
+     * This also covers native timeout/error cleanup racing with Java setup. */
+    if (access("/dev/dfWPID", F_OK) == 0 || access("/dev/dfm0", F_OK) == 0) {
+        REPORTLN("@phase native_stage_worker_guard");
+        __sync_synchronize();
+        if (!g_stage_worker_stopped) {
+            REPORTLN("stage worker is not confirmed stopped; keeping libbase untouched");
+            return -1;
+        }
+        REPORTLN("@phase native_stage_worker_stopped");
+    }
     if (r->tramp_valid) {
         REPORTLN("@phase native_restore_trampoline");
         REPORTLN("* restore trampoline in %s", r->lib);
@@ -771,6 +785,14 @@ Java_df_root_ExploitRunner_nativeCloseWindow(JNIEnv *env __attribute__((unused))
     __sync_synchronize();
 }
 
+/* Called only after the FIFO channel repeats uid=0 and /proc confirms that
+ * the accept-loop worker is stopped. It never proves root or KernelSU. */
+JNIEXPORT void JNICALL
+Java_df_root_ExploitRunner_nativeMarkStageWorkerStopped(JNIEnv *env __attribute__((unused)), jclass clz __attribute__((unused))) {
+    g_stage_worker_stopped = 1;
+    __sync_synchronize();
+}
+
 JNIEXPORT jint JNICALL
 Java_df_root_ExploitRunner_nativeRunAll(JNIEnv *env, jclass clz __attribute__((unused)),
                                                jobject reporter_obj,
@@ -782,6 +804,8 @@ Java_df_root_ExploitRunner_nativeRunAll(JNIEnv *env, jclass clz __attribute__((u
                                                jboolean fastMode) {
     struct Reporter ro = {.env = env, .obj = reporter_obj}, *reporter = &ro;
 
+    g_stage_worker_stopped = 0;
+    __sync_synchronize();
     g_encap_port  = (int)encapPort;
     g_sender_port = (int)senderPort;
     g_spi         = (uint32_t)spi;

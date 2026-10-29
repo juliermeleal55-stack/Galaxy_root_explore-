@@ -11,6 +11,8 @@
 - [x] Manager 32601, carga pós-root e prova 32601/UAPI 2/LKM;
 - [x] restauração nativa concluída antes do `insmod` de KernelSU;
 - [x] tráfego de propriedades interrompido com `join()`, trampoline/estágio com readback e quiescência desarmada;
+- [x] daemon FIFO fora do estágio, nova prova UID 0, SIGSTOP/estado `T` antes da restauração e SIGKILL/ausência do PID após cleanup rc 0;
+- [x] gate nativo que mantém o estágio intacto quando o worker parado não foi confirmado;
 - [x] estados separados `root-only`, `cleanup-only` e root + KernelSU;
 - [x] guardas `.org` 1160/1168 e gate nativo equivalente, sem mudar offsets.
 
@@ -18,7 +20,8 @@
 
 - CI web, Android e release verdes na run `40786973085` do commit `8779612bec14c2e27fb59e4d9b2227462255eb18`, incluindo testes Android, compilação NDK e `assembleDebug`;
 - pré-release `v0.3.12-hzh4.3` publicada com APK debug e `SHA256SUMS.txt`;
-- o teste físico da `hzh4.3` comprovou UID 0 e o readback do trampoline, mas reiniciou antes de `native_restore_quiesced`; CI não substitui evidência física nem comprova a correção.
+- o teste físico da `hzh4.3` comprovou UID 0 e o readback do trampoline, mas reiniciou antes de `native_restore_quiesced`; CI não substitui evidência física nem comprova a correção;
+- a `hzh4.4`/`versionCode 19` ainda precisa passar pela compilação NDK/testes Android da CI e por validação física controlada.
 
 ## Evidência física concluída
 
@@ -28,8 +31,8 @@
 
 ## Validação física ainda pendente
 
-- [ ] diagnóstico do motivo do reboot e ciclo de vida do worker fora do estágio antes de restaurá-lo;
-- [ ] restauração nativa com rc 0 em uma revisão futura, antes do KernelSU;
+- [ ] validar fisicamente readiness do FIFO, nova identidade, SIGSTOP/`T`, gate nativo e descarte do worker na `hzh4.4`;
+- [ ] restauração nativa com rc 0 na `hzh4.4`, antes do KernelSU, e investigação de qualquer reboot restante;
 - [ ] `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e segundo UID 0;
 - [ ] comportamento do Manager, mounts/services e recuperação após reboot.
 

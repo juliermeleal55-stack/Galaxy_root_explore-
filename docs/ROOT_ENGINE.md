@@ -1,6 +1,6 @@
-# Engine HZH4 V12 — 0.3.12-hzh4.3
+# Engine HZH4 V12 — 0.3.12-hzh4.4
 
-Documento do executor para **SM-G990E / r9s / G990EXXSOHZH4**, Android **16/API 36**, patch **2026-08-05** e kernel **`5.4.242-32179049-abG990EXXSOHZH4`**. A `hzh4.3` comprovou novamente UID 0 e o readback do trampoline, mas o teste físico reiniciou antes de `native_restore_quiesced`. Cleanup e KernelSU não foram concluídos; a build não deve ser repetida durante o diagnóstico.
+Documento do executor para **SM-G990E / r9s / G990EXXSOHZH4**, Android **16/API 36**, patch **2026-08-05** e kernel **`5.4.242-32179049-abG990EXXSOHZH4`**. A `hzh4.3` comprovou novamente UID 0 e o readback do trampoline, mas o teste físico reiniciou antes de `native_restore_quiesced`; não a repita. A `hzh4.4` adiciona um canal root fora do estágio e o gate de SIGSTOP/SIGKILL do worker, ainda sem validação física e sem estabelecer a causa do reboot anterior.
 
 ## Gates obrigatórios
 
@@ -24,7 +24,9 @@ A V11 não é reutilizada: ela escrevia 1.328 bytes em uma região inválida da 
 
 O serviço inline cria `/dev/.sud` e `dfm0`, mas esses arquivos são apenas transporte. Cada verificação executa um comando de 89 bytes com `id -u`, exige saída exatamente `0`, completion marker novo e atualização de `dfROOTED`. `RootSession.rootUidConfirmed` só é definido após esse round trip.
 
-Depois da primeira identidade, `closeWindow()` interrompe o tráfego de propriedades e faz `join()` da thread antes de sinalizar o nativo. O callback de `@phase native_cleanup` repete essa barreira nos caminhos de falha que não passam por `closeWindow()`, antes de liberar a restauração nativa. A restauração usa `patch_checked`: primeiro o trampoline, depois uma quiescência de 250 ms **com o hook já desarmado**, e por fim o estágio original. Checkpoints separam cada etapa. O nativo só retorna rc 0 após `native_cleanup_complete`; qualquer falha de escrita/readback impede o KernelSU. O controller espera esse retorno antes de continuar.
+Depois da primeira identidade, o app extrai `hzh4-root-daemon.sh`, remove readiness/RC antigos com rc 0, inicia `/system/bin/setsid /system/bin/sh` pelo socket e exige `READY=1` novo antes de usar `/dev/dfFC`. O script mantém um descriptor FIFO read-write, executa uma linha por vez com `/system/bin/sh -c` e grava resultados novos em `/dev/dfOUT`/`/dev/dfD`. O canal repete `id -u = 0`; depois o tráfego de propriedades é interrompido com `join()`, o PID gravado pelo worker em `/dev/dfWPID` recebe SIGSTOP e `/proc/<pid>/status` precisa indicar `T`.
+
+`nativeMarkStageWorkerStopped()` é chamado somente após essa prova. O gate nativo fica no início do cleanup: se o worker existir sem parada comprovada, nenhum byte de `libbase` é restaurado e o retorno é diferente de zero, inclusive em timeout/erro. Com o gate aprovado, a restauração usa `patch_checked`: primeiro o trampoline, depois uma quiescência de 250 ms **com o hook já desarmado** e por fim o estágio original. O callback de `native_cleanup` preserva a barreira de tráfego nos caminhos de falha. Somente após `native_cleanup_complete` e rc 0 o Java envia SIGKILL ao worker, exige `/proc/<pid>` ausente e libera o KernelSU. Checkpoints separam readiness, parada, restauração e descarte.
 
 ## Carga e evidência de KernelSU
 

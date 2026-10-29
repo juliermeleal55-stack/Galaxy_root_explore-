@@ -1,6 +1,6 @@
 # Arquitetura ativa — HZH4 V12
 
-A revisão `0.3.12-hzh4.3` contém somente o executor experimental para **SM-G990E/r9s, Android 16/API 36, patch 2026-08-05, G990EXXSOHZH4 e kernel 5.4.242-32179049-abG990EXXSOHZH4**. Não há compatibilidade aproximada nem sucesso simulado.
+A revisão `0.3.12-hzh4.4` contém somente o executor experimental para **SM-G990E/r9s, Android 16/API 36, patch 2026-08-05, G990EXXSOHZH4 e kernel 5.4.242-32179049-abG990EXXSOHZH4**. Não há compatibilidade aproximada nem sucesso simulado. O novo ciclo de vida do worker ainda não foi validado fisicamente.
 
 ## Componentes
 
@@ -11,7 +11,8 @@ A revisão `0.3.12-hzh4.3` contém somente o executor experimental para **SM-G99
 | `RootEnginePlugin.java` | foreground, uma tentativa, ordem das fases e resultado |
 | `exp_hzh4.c` | DirtyFrag, preflight nativo, readback, preparação/arm/trigger e restauração |
 | `libbase_hzh4.S` | estágio compacto de 1.168 bytes e serviço root inline |
-| `ExploitRunner.java` | socket, identidade UID 0, staging pós-root e evidência KernelSU |
+| `ExploitRunner.java` | socket/FIFO, identidade UID 0, parada/descarte do worker e evidência KernelSU |
+| `hzh4-root-daemon.sh` | daemon independente com FIFO, readiness e execução sequencial |
 | `AttemptJournal.java` | log privado e fase recuperável por `boot_id` |
 | `deploy.sh` | cópia fail-closed dos assets após root |
 | `hzh4-ksu-load.sh` | LKM, mounts/services e `debug info` síncronos |
@@ -23,8 +24,8 @@ A revisão `0.3.12-hzh4.3` contém somente o executor experimental para **SM-G99
 3. O trampoline permanece desarmado no settling. O trigger é liberado uma única vez pelo `TriggerGate`.
 4. `dfm0` e `/dev/.sud` abrem somente a janela de verificação; não comprovam root.
 5. `id -u` precisa concluir com saída exatamente `0` e um `dfROOTED` novo.
-6. A thread de propriedades é interrompida e recebe `join()` antes de fechar a janela. O trampoline é restaurado/verificado, seguido de quiescência desarmada e restauração/verificação do estágio. O futuro nativo precisa terminar com rc 0 antes do KernelSU, evitando coincidência com `insmod`/mounts.
-7. Só então os assets são implantados e o loader HZH4 é chamado.
+6. Um daemon `/system/bin/sh` independente recebe comandos por FIFO e repete a prova UID 0. A thread de propriedades recebe `join()`; o PID do worker é lido de `/dev/dfWPID`, recebe SIGSTOP e precisa aparecer como `T` no procfs.
+7. O gate nativo de worker parado ocorre antes de qualquer restauração; sem ele, `libbase` permanece intacta. Depois o trampoline é restaurado/verificado, seguido de quiescência desarmada e restauração do estágio. O futuro nativo precisa terminar com rc 0; depois o worker recebe SIGKILL, `/proc/<pid>` precisa desaparecer e só então os assets/loader HZH4 são chamados.
 
 ## KernelSU pós-root
 
@@ -49,4 +50,4 @@ O CMake produz apenas `libexp_hzh4.so`. O executor incorpora somente `dirtyfrag-
 
 ## Limite da evidência
 
-A `hzh4.2` comprovou fisicamente o trigger, o daemon e o primeiro UID 0, mas reiniciou na entrada da restauração. A `hzh4.3` corrige a corrida de tráfego/restauração e ainda precisa ser testada. LKM, mounts, segunda identidade e Manager permanecem sem evidência física.
+A `hzh4.2` comprovou fisicamente o trigger, o daemon e o primeiro UID 0, mas reiniciou na entrada da restauração. A `hzh4.3` comprovou UID 0 e o trampoline restaurado/verificado, mas reiniciou antes de `native_restore_quiesced`; não a repita. A `hzh4.4` corrige o defeito de o worker executar o estágio durante sua restauração, porém isso não é causa comprovada do reboot anterior. FIFO, SIGSTOP, cleanup completo, LKM, mounts, identidade pós-carga e Manager permanecem sem evidência física.

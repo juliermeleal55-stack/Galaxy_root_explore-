@@ -37,6 +37,15 @@ public class RootEvidenceTest {
     }
 
     @Test
+    public void rootChannelReadinessIsExact() {
+        assertTrue(RootEvidence.isRootChannelReady("READY=1\n"));
+        assertFalse(RootEvidence.isRootChannelReady("READY=0"));
+        assertFalse(RootEvidence.isRootChannelReady("READY=1\nREADY=0"));
+        assertFalse(RootEvidence.isRootChannelReady("READY=1 extra"));
+        assertFalse(RootEvidence.isRootChannelReady(null));
+    }
+
+    @Test
     public void hzh4KsuInfoRequiresEveryExactLine() {
         assertTrue(RootEvidence.isKsuInfo(
                 "version: 32601\nuapi_version: 2\nlkm: true\n"));

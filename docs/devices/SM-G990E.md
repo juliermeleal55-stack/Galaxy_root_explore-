@@ -21,9 +21,10 @@ SM-G990B/B2 (`r9q`, Snapdragon), G990U/U1/W, G991B e qualquer outro aparelho nã
 - **V11:** reiniciou após `native_dfself_broker_trigger`, sem daemon ou UID 0 demonstrados. Não repetir.
 - **V12 `hzh4.2`:** o log físico comprovou `native_daemon_ready`, round trip concluído, saída `id -u` exatamente `0` e `dfROOTED` novo. O aparelho reiniciou depois de `window closed early`, ao entrar em `native_cleanup`; não houve `java_native_restored` nem início do KernelSU.
 - **V12 `hzh4.3`:** o segundo teste físico comprovou novamente UID 0 e chegou a `native_restore_trampoline_verified`, com `0/1 bad`. O aparelho reiniciou durante a quiescência desarmada, antes de `native_restore_quiesced`; não repetir essa build.
-- **KernelSU:** continua condicionado a `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e segundo UID 0; nenhuma dessas provas ocorreu nos testes da `hzh4.2`/`hzh4.3`.
+- **V12 `hzh4.4`:** implementa daemon FIFO independente, PID do worker, SIGSTOP com estado `T` antes da restauração e SIGKILL somente após cleanup rc 0. É uma revisão de código/CI, ainda sem evidência física e sem causa comprovada para o reboot da `hzh4.3`.
+- **KernelSU:** continua condicionado a `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e nova identidade UID 0 após a carga; nenhuma dessas provas ocorreu nos testes da `hzh4.2`/`hzh4.3`.
 
-A análise da V11 confirmou uma colisão de staging em `libc++.so`, mas não estabeleceu essa colisão como única causa do reboot. Nas V12, o UID 0 é evidência concluída. A `hzh4.3` reduziu a corrida de tráfego e avançou um checkpoint, mas isso não comprova a causa do reboot. O daemon ainda executa o estágio que a limpeza pretende restaurar; esse defeito de ciclo de vida precisa ser corrigido sem ser confundido com a causa já comprovada do reboot atual, que ocorreu antes da escrita do estágio.
+A análise da V11 confirmou uma colisão de staging em `libc++.so`, mas não estabeleceu essa colisão como única causa do reboot. Nas V12, o UID 0 é evidência concluída. A `hzh4.3` reduziu a corrida de tráfego e avançou um checkpoint, mas isso não comprova a causa do reboot. Nas `hzh4.2`/`hzh4.3`, o daemon ainda executava o estágio que a limpeza pretendia restaurar. A `hzh4.4` trata esse defeito com daemon externo e parada comprovada, sem confundi-lo com a causa do reboot anterior, que ocorreu antes da escrita do estágio.
 
 ## Critérios de uma tentativa válida
 
@@ -37,7 +38,9 @@ A análise da V11 confirmou uma colisão de staging em `libc++.so`, mas não est
 ## Checklist pendente
 
 - [x] daemon/socket e primeira identidade UID 0 — comprovados na `hzh4.2`;
-- [ ] diagnóstico do reboot e worker fora do estágio; restauração nativa com rc 0 em revisão futura;
+- [ ] FIFO/readiness e segunda prova de identidade antes do cleanup na `hzh4.4`;
+- [ ] SIGSTOP/`T`, gate nativo, cleanup rc 0, SIGKILL e ausência do worker;
+- [ ] investigação de qualquer reboot restante, sem atribuir causa sem call trace;
 - [ ] `insmod`, mounts/services e `debug info` HZH4;
 - [ ] segunda identidade UID 0;
 - [ ] Manager e permissões após a carga;

@@ -123,6 +123,10 @@ public class RootEnginePlugin extends Plugin {
         Context context = getContext();
         RootSession.rootUidConfirmed = false;
         RootSession.kernelSuConfirmed = false;
+        RootSession.rootChannelReady = false;
+        RootSession.stageWorkerStopped = false;
+        RootSession.stageWorkerDisposed = false;
+        RootSession.stageWorkerPid = -1;
         AttemptJournal.start(context);
         try {
             emitStage("preflight", "active", "Alvo HZH4 V12 e Manager 32601 confirmados; validando libbase e mantendo a tela aberta.");
@@ -165,16 +169,24 @@ public class RootEnginePlugin extends Plugin {
             }
             requireForeground("Root foi confirmado, mas o app saiu do primeiro plano antes da restauração.");
             ExploitRunner.checkpoint(reporter, "java_root_confirmed");
-            emitStage("root", "active", "Root temporário real confirmado por id -u = 0; restaurando o hook antes do KernelSU.");
+            emitStage("root", "active", "Root uid=0 confirmado; transferindo comandos para um daemon fora do estágio.");
+            if (!ExploitRunner.prepareRootChannelAndSuspendWorker(context, reporter)) {
+                throw new IllegalStateException("O daemon FIFO ou a parada do worker não foi comprovada; a restauração do estágio será bloqueada.");
+            }
+            requireForeground("Root foi confirmado, mas o app saiu do primeiro plano antes da restauração.");
+            emitStage("root", "active", "Root transferido e worker antigo parado; restaurando libbase antes do KernelSU.");
 
             // Do not let the 300-second native window expire during mrun/insmod.
-            // The inline service is independent; the second id check proves it.
+            // The independent FIFO service remains available for the post-load id check.
             ExploitRunner.closeWindow();
             int nativeRc = exploit.get(310, TimeUnit.SECONDS);
             if (nativeRc != 0) throw new IllegalStateException("Restauração nativa terminou com rc=" + nativeRc + ".");
             cleanupConfirmed = true;
             ExploitRunner.checkpoint(reporter, "java_native_restored");
-            requireForeground("Root foi confirmado, mas o app saiu do primeiro plano antes do KernelSU.");
+            if (!ExploitRunner.disposeStageWorker(reporter)) {
+                throw new IllegalStateException("Cleanup terminou, mas o worker antigo não foi descartado comprovadamente.");
+            }
+            requireForeground("Root e cleanup foram confirmados, mas o app saiu do primeiro plano antes do KernelSU.");
 
             emitStage("kernelsu", "active", "Root já confirmado; carregando o kko HZH4 e exigindo 32601/UAPI 2/LKM.");
             if (ExploitRunner.loadKsu(context, reporter)) {

@@ -2,14 +2,15 @@
 
 ## Escopo
 
-A versão `0.3.12-hzh4.3` contém um executor experimental exclusivo para SM-G990E/r9s/HZH4, Android 16/API 36. Problemas prioritários incluem:
+A versão `0.3.12-hzh4.4` contém um executor experimental exclusivo para SM-G990E/r9s/HZH4, Android 16/API 36. Problemas prioritários incluem:
 
 - correspondência incorreta de aparelho, firmware, patch ou kernel;
 - bypass de preflight, consentimento, foreground ou tentativa única;
 - root reportado sem round trip e `id -u` exatamente `0`;
 - KernelSU reportado sem RC novo, `debug info` 32601/UAPI 2/LKM e segunda identidade;
 - confusão entre root-only e sucesso completo;
-- restauração nativa concorrendo com `StringPrintf`, tráfego de propriedades ou `insmod`/mounts;
+- restauração nativa concorrendo com `StringPrintf`, tráfego de propriedades, worker não parado ou `insmod`/mounts;
+- SIGSTOP/SIGKILL sem prova de estado/PID, ou KernelSU antes do descarte do worker;
 - truncamento de comandos, timeout falso ou reutilização de resultados antigos;
 - autoboot, execução oculta ou payloads sem origem, hash e licença;
 - coleta de identificadores/dados pessoais ou importação fora da allowlist;
