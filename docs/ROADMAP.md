@@ -18,10 +18,10 @@
 
 ## Validação automatizada
 
-- CI web, Android e release verdes na run `40786973085` do commit `8779612bec14c2e27fb59e4d9b2227462255eb18`, incluindo testes Android, compilação NDK e `assembleDebug`;
-- pré-release `v0.3.12-hzh4.3` publicada com APK debug e `SHA256SUMS.txt`;
-- o teste físico da `hzh4.3` comprovou UID 0 e o readback do trampoline, mas reiniciou antes de `native_restore_quiesced`; CI não substitui evidência física nem comprova a correção;
-- a `hzh4.4`/`versionCode 19` ainda precisa passar pela compilação NDK/testes Android da CI e por validação física controlada.
+- a `hzh4.3` teve CI/release verdes, mas o teste físico reiniciou antes de `native_restore_quiesced` e não deve ser repetida;
+- a run `40909464753` da `hzh4.4` falhou na montagem porque uma tentativa de publicar PID ampliou o estágio para 1.208 bytes; a release foi pulada e a adição foi removida, sem alterar offsets;
+- CI web, Android e release verdes na run `40910497226` do commit `9cad554a65a5caabc765059047bfdb5a73e94d84`, incluindo testes Android, compilação NDK e `assembleDebug` com o estágio original de 1.168 bytes;
+- pré-release `v0.3.12-hzh4.4` publicada com APK debug de 8.499.724 bytes e `SHA256SUMS.txt`; CI não substitui a validação física da nova sequência.
 
 ## Evidência física concluída
 
