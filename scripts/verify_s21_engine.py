@@ -171,14 +171,16 @@ def main() -> None:
         "external FIFO root service ready; id still unproven",
         "worker entered direct exec; external uid still unproven", "native_worker_exec",
         "libbase uid/tid gate passed; mutex acquired",
-        "window_abort_requested", "createOrphanProcess",
+        "g_round0_bad = 0", "g_round0_bad != 0",
+        "round-0 divergence: vendor df_self", "crash_dump + vendor + libbase",
+        "hook remains disarmed", "window_abort_requested", "createOrphanProcess",
     ], "native executor")
     forbid(native, [
         "strncpy(libbase_hzh4_ko_target", "libbase_hzh4_ko_target[63]",
         "native_sud_exec", "native_fullclone", "jstring sudPath",
         "nativeMarkStageWorkerStopped", "g_stage_worker_stopped",
         "native_stage_worker_guard", "native_stage_worker_stopped", "/dev/.sud",
-        "SIGSTOP", "SIGKILL", "module_vermagic", "loadKsu", "ksud", "kko",
+        "SIGSTOP", "SIGKILL", "g_round0_bad > 150", "module_vermagic", "loadKsu", "ksud", "kko",
     ], "native executor")
     images = re.findall(r'\.incbin \\"ko/([^\"]+)\\"', native)
     if images != ["dirtyfrag-android16-5.4.ko"]:
@@ -194,6 +196,27 @@ def main() -> None:
         'REPORTLN("@phase native_hook_armed")',
         'REPORTLN("@phase native_dfself_broker_trigger")',
     ], "native preflight/arm")
+    if native.count("g_round0_bad += (int)bad;") != 2:
+        fail("both the generic and vendor readback paths must feed the round-0 gate")
+    generic_patch = native[native.index("static int patch_checked"):
+                           native.index("static int patch_ko")]
+    vendor_patch = native[native.index("static int patch_ko"):
+                          native.index("static int prepare_hook")]
+    for name, section in (("generic", generic_patch), ("vendor", vendor_patch)):
+        ordered(section, [
+            "if (round == 0) {", "g_round0_bad += (int)bad;", "if (!bad)",
+        ], f"{name} first-round-only divergence accounting")
+    ordered(native, [
+        'REPORTLN("@phase native_libbase_hzh4_prepared")',
+        'REPORTLN("@phase native_stray_check")',
+        "crash_dump + vendor + libbase", "if (g_round0_bad != 0)",
+        'REPORTLN("@phase native_settle_pages")', 'REPORTLN("@phase native_arm_hook")',
+    ], "strict pre-arm divergence gate")
+    strict_gate = native[native.index('REPORTLN("@phase native_stray_check")'):
+                         native.index('REPORTLN("@phase native_settle_pages")')]
+    ordered(strict_gate, [
+        "if (g_round0_bad != 0)", "hook remains disarmed", "goto done;",
+    ], "fail-closed divergence abort")
     arm = native.index('REPORTLN("@phase native_arm_hook")')
     trigger = native.index('REPORTLN("@phase native_dfself_broker_trigger")')
     if "usleep(" in native[arm:trigger]:
@@ -244,8 +267,10 @@ def main() -> None:
         "nativeMarkRootServiceExternal", 'stageAsset(ctx, reporter, "hzh4-root-daemon.sh", "f", false)',
         'ROOT_FIFO = "/dev/dfFC"', 'ROOT_FIFO_READY = "/dev/dfFR"',
         "android.system.Os.open", "RootEvidence.isRootChannelReady",
-        "lastShellOutput", "exactZeroCommand", 'cat /sys/fs/selinux/enforce',
-        'cat /proc/sys/vm/swappiness', '[ -e /dev/dfWB ]',
+        "lastShellOutput", "exactZeroCommand", "DF_SELF_DMESG_COMMAND",
+        "java_dfself_dmesg", "java_dfself_selinux", "java_dfself_swappiness",
+        "java_dfself_writeback", "diagnostic only; gates remain mandatory",
+        'cat /sys/fs/selinux/enforce', 'cat /proc/sys/vm/swappiness', '[ -e /dev/dfWB ]',
         "id -u >/dev/dfOUT 2>&1&&[", "echo R>/dev/dfROOTED;echo D>/dev/dfD",
         "loadKsu", "stageAsset", "hzh4-ksu-load.sh", "CLEAR_KSU_EVIDENCE_COMMAND",
         "rm -f /dev/dfKsu*>/dev/dfOUT", "RootEvidence.isKsuDeployRcZero",
@@ -291,8 +316,10 @@ def main() -> None:
         "if (!RootSession.foreground)", "stopPropertyTrafficAndWait();",
         "nativeMarkRootServiceExternal();",
         "RootSession.rootServiceExternal = true", "java_root_service_external",
-        '"[ -e /dev/dfWB ]', '"cat /sys/fs/selinux/enforce',
-        '"cat /proc/sys/vm/swappiness',
+        "java_dfself_dmesg", "sudShellExact(reporter, DF_SELF_DMESG_COMMAND, 15)",
+        "diagnostic only; gates remain mandatory", "java_dfself_selinux",
+        '"cat /sys/fs/selinux/enforce', "java_dfself_swappiness",
+        '"cat /proc/sys/vm/swappiness', "java_dfself_writeback", '"[ -e /dev/dfWB ]',
         "if (!writebackClosed || !selinuxPermissive || !swappinessZero) return false;",
         "java_root_environment",
     ], "external root proof and df_self environment gates")
@@ -313,6 +340,9 @@ def main() -> None:
         fail("KernelSU evidence cleanup command is missing")
     if len(cleanup.group(1).encode("utf-8")) > 95:
         fail("KernelSU cleanup command exceeds the reviewed compact-command budget")
+    dmesg_command = "dmesg 2>&1|grep -E 'dfs:|denied'|tail -n 40>/dev/dfOUT 2>&1;echo D>/dev/dfD"
+    if dmesg_command not in runner or len(dmesg_command.encode("utf-8")) > 95:
+        fail("df_self dmesg diagnostic is absent or exceeds the command budget")
     load = runner[runner.index("public static boolean loadKsu"):]
     ordered(load, [
         "if (!RootSession.rootUidConfirmed || !RootSession.rootServiceExternal)", "stageAsset",
@@ -458,14 +488,14 @@ def main() -> None:
            "Android manifest")
 
     package = json.loads(text(ROOT / "package.json"))
-    if package["version"] != "0.3.12-hzh4.5":
-        fail("package version is not the HZH4 V12 direct-exec revision")
+    if package["version"] != "0.3.12-hzh4.6":
+        fail("package version is not the HZH4 V12 strict-divergence revision")
     require(text(ROOT / "android/app/build.gradle"),
-            ["versionCode 20", 'versionName "0.3.12-hzh4.5"'], "Android version")
+            ["versionCode 21", 'versionName "0.3.12-hzh4.6"'], "Android version")
     workflow = text(ROOT / ".github/workflows/validate.yml")
     require(workflow, [
-        "RELEASE_TAG: v0.3.12-hzh4.5", "Galaxy-Root-Explore-0.3.12-hzh4.5-debug.apk",
-        'execve("/system/bin/sh", ...)', "`dfWB`, SELinux `0` e swappiness `0`",
+        "RELEASE_TAG: v0.3.12-hzh4.6", "Galaxy-Root-Explore-0.3.12-hzh4.6-debug.apk",
+        'execve("/system/bin/sh", ...)', "SELinux `0`, swappiness `0` e `dfWB`",
         "não a repita", "ainda não foi validada fisicamente",
     ], "release version and experimental warning")
     lock = json.loads(text(ROOT / "package-lock.json"))
@@ -474,8 +504,10 @@ def main() -> None:
     ui = text(ROOT / "src/pages/OneClickRootPage.tsx")
     require(ui, [
         "ROOT_MANAGER_URL", "KERNELSU NÃO CONFIRMADO", "32601/UAPI 2",
-        "0.3.12-hzh4.5", "java_daemon_fifo", "java_root_service_external",
-        "java_root_environment", "java_cleanup_root_confirmed", "native_root_service_guard",
+        "0.3.12-hzh4.6", "java_daemon_fifo", "java_root_service_external",
+        "java_dfself_dmesg", "java_dfself_selinux", "java_dfself_swappiness",
+        "java_dfself_writeback", "java_root_environment",
+        "java_cleanup_root_confirmed", "native_root_service_guard",
     ], "minimal UI")
     forbid(ui, [
         "java_daemon_socket", "java_stage_worker", "native_stage_worker", "SIGSTOP", "SIGKILL",
@@ -514,7 +546,7 @@ def main() -> None:
 
     print(f"HZH4 V12 static invariants verified with upstream {commit[:12]}.")
     print("KernelSU assets are pinned to 32601/UAPI 2; root and KernelSU have separate proof gates.")
-    print("Static checks add no physical evidence; hzh4.5 direct exec, restoration and KernelSU remain unvalidated.")
+    print("Static checks add no physical evidence; hzh4.6 strict gates, restoration and KernelSU remain unvalidated.")
 
 
 if __name__ == "__main__":

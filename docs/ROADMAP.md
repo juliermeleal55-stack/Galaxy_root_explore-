@@ -1,9 +1,11 @@
 # Roadmap — HZH4 V12
 
-## Implementado na `0.3.12-hzh4.5`
+## Implementado na `0.3.12-hzh4.6`
 
 - [x] alvo único SM-G990E/r9s, Android 16/API 36, patch 2026-08-05 e HZH4 exato;
 - [x] preflight Java/nativo, backup, readback e trigger único em foreground;
+- [x] crash_dump, vendor e libbase no gate comum: qualquer divergência de rodada 0 aborta antes de armar;
+- [x] diagnóstico `dfs:`/`denied` e checkpoints separados para SELinux, swappiness e writeback, sem substituir os gates;
 - [x] staging `libbase::StringPrintf` de 1.168 bytes, sem alterar hook/staging/offsets;
 - [x] script posicionado antes do trigger e worker que cria `dfEX` e sai de `libbase` por `execve`;
 - [x] FIFO `/dev/dfFC`, readiness antes de `dfm0` e primeira identidade UID 0 já pelo canal externo;
@@ -14,7 +16,16 @@
 - [x] estados separados `root-only`, `cleanup-only` e root + KernelSU;
 - [x] `kko` HZH4, Manager 32601 e provas 32601/UAPI 2/LKM mantidos por hash e readback.
 
-## Validação local desta revisão
+## Validação local da `hzh4.6`
+
+- [x] 29 testes web, 12 testes Python e build TypeScript/Vite;
+- [x] derivações `df_self`/`kko` por hash, verificador estrutural e `sh -n`;
+- [x] `npx cap sync android` e `git diff --check`;
+- [ ] montagem AArch64/JNI, testes Android e `assembleDebug` na CI desta revisão.
+
+Esses resultados locais não são evidência física. A toolchain Android/AArch64 não está instalada neste ambiente; a montagem real depende da CI.
+
+## Validação e publicação histórica da `hzh4.5`
 
 - [x] 29 testes web e build TypeScript/Vite;
 - [x] 12 testes Python e derivações `df_self`/`kko` por hash;
@@ -22,19 +33,20 @@
 - [x] CI `40917000177` verde: sincronização Capacitor, montagem AArch64/JNI, testes Android e `assembleDebug`;
 - [x] pré-release `v0.3.12-hzh4.5` publicada no commit `91959c65e6542206e14933495b2e7352bc0f4006`, com APK de 8.498.200 bytes e `SHA256SUMS.txt`, somente após os gates verdes.
 
-Esses resultados não são evidência física de root, cleanup ou KernelSU na `hzh4.5`. O SHA-256 do APK está no arquivo `SHA256SUMS.txt` da própria release.
+Esses resultados comprovam somente build/testes. A tentativa física posterior comprovou root temporário na `hzh4.5`, mas não cleanup ou KernelSU; o SHA-256 do APK está no arquivo `SHA256SUMS.txt` da própria release. A build foi marcada **não repetir**.
 
 ## Histórico físico que não deve ser repetido
 
 - **V11:** reboot após `native_dfself_broker_trigger`, sem root;
 - **`hzh4.2`:** UID 0 real, reboot em `native_cleanup`;
 - **`hzh4.3`:** UID 0 e trampoline verificado, reboot antes de `native_restore_quiesced`;
-- **`hzh4.4`:** CI `40910497226` verde e APK publicado, mas journal físico `state=running`, `phase=java_root_confirmed`; UID 0/`dfROOTED` novo e reboot antes de `java_root_channel_ready`, sem exercitar FIFO externo, cleanup ou KernelSU.
+- **`hzh4.4`:** UID 0/`dfROOTED` novo e reboot antes de `java_root_channel_ready`, sem exercitar FIFO externo, cleanup ou KernelSU;
+- **`hzh4.5`:** exec direto, FIFO/readiness, UID 0 e `java_root_service_external` comprovados; vendor 2/653 bad na rodada 0, reboot após o gate `dfWB` sem retorno conclusivo, cleanup ou KernelSU. Não repetir.
 
-## Validação física pendente na `hzh4.5`
+## Validação física pendente na `hzh4.6`
 
-- [ ] `dfEX`, exec direto, FIFO/readiness e primeira identidade UID 0 pelo canal externo;
-- [ ] gate de serviço externo e evidências `dfWB`/SELinux/swappiness;
+- [ ] gate estrito de divergências, diagnóstico `dfs:` e checkpoints de SELinux/swappiness/writeback;
+- [ ] evidências `dfWB`/SELinux/swappiness concluídas;
 - [ ] trampoline/estágio restaurados, cleanup rc 0 e nova identidade UID 0 sem reboot;
 - [ ] `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e identidade posterior à carga;
 - [ ] Manager, mounts/services, recuperação após reboot e inventário de arquivos remanescentes.

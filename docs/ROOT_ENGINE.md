@@ -1,6 +1,6 @@
-# Engine HZH4 V12 — 0.3.12-hzh4.5
+# Engine HZH4 V12 — 0.3.12-hzh4.6
 
-Documento do executor para **SM-G990E / r9s / G990EXXSOHZH4**, Android **16/API 36**, patch **2026-08-05** e kernel **`5.4.242-32179049-abG990EXXSOHZH4`**. A `hzh4.4` comprovou UID 0, mas o teste físico reiniciou depois de `java_root_confirmed` e antes de `java_root_channel_ready`; não a repita. A `hzh4.5` faz o worker deixar `libbase` por `execve` antes do primeiro FIFO, ainda sem validação física e sem estabelecer a causa dos reboots.
+Documento do executor para **SM-G990E / r9s / G990EXXSOHZH4**, Android **16/API 36**, patch **2026-08-05** e kernel **`5.4.242-32179049-abG990EXXSOHZH4`**. A `hzh4.5` comprovou exec direto, FIFO e UID 0, mas reiniciou após o primeiro gate `dfWB`, sem cleanup ou KernelSU; não a repita. A `hzh4.6` bloqueia qualquer divergência de primeira rodada e recupera `dfs:` com checkpoints separados, ainda sem validação física ou causa comprovada dos reboots.
 
 ## Gates obrigatórios
 
@@ -20,13 +20,15 @@ O hook usa `android::base::StringPrintf` (`_ZN7android4base12StringPrintfEPKcz`)
 
 A V11 não é reutilizada: ela escrevia 1.328 bytes em uma região inválida da `libc++` e reiniciou após o trigger. Na V12, staging e trampoline são separados, o settling ocorre desarmado e o backup/readback são exigidos.
 
+Na `hzh4.6`, o vendor passa a alimentar o medidor que antes cobria somente os caminhos `patch_checked`. Crash_dump, vendor e libbase precisam ter zero divergências de primeira rodada antes da armação. Uma retry limpa comprova o conteúdo final do alvo, mas não onde uma escrita anterior possa ter chegado; por isso o antigo limite de 150 foi removido.
+
 ## Evidência de root e saída do estágio
 
 O app posiciona `hzh4-root-daemon.sh` antes do trigger. Depois que o loader confiável termina, o worker cria `/dev/dfEX` e executa diretamente `/system/bin/sh` com o script. Não existe socket, lançamento em background ou loop de comandos que continue executando o estágio. O daemon cria `/dev/dfFC`, mantém um descriptor FIFO read-write, publica `/dev/dfFR` com `READY=1` e só então cria `/dev/dfm0`.
 
 Cada verificação executa uma linha com `/system/bin/sh -c`, exige completion novo, saída `id -u` exatamente `0` e atualização de `dfROOTED`. `RootSession.rootUidConfirmed` só é definido após esse round trip pelo FIFO externo. Em seguida o tráfego de propriedades é interrompido com `join()` e `nativeMarkRootServiceExternal()` libera somente o gate de saída do estágio.
 
-O gate nativo fica no início do cleanup e observa `df`, `dfEX` e `dfm0`: qualquer worker ou transição sem a prova externa impede a restauração e produz retorno diferente de zero, inclusive em timeout/erro. Antes de permitir KernelSU, o Java também exige `/dev/dfWB`, SELinux `0` e swappiness `0`; falha nesses gates preserva o UID 0 e impede a carga. Com o gate aprovado, a restauração usa `patch_checked`: primeiro o trampoline, depois uma quiescência de 250 ms **com o hook já desarmado** e por fim o estágio original. Após `native_cleanup_complete` e rc 0, o Java repete a identidade UID 0 antes do deploy/loader.
+O gate nativo fica no início do cleanup e observa `df`, `dfEX` e `dfm0`: qualquer worker ou transição sem a prova externa impede a restauração e produz retorno diferente de zero, inclusive em timeout/erro. Antes dos gates `df_self`, o Java captura as últimas 40 linhas de `dmesg | grep -E 'dfs:|denied'` como diagnóstico auxiliar; isso não aceita root nem deslocamento de zram sem os comandos exatos. SELinux `0`, swappiness `0` e `/dev/dfWB` são verificados em checkpoints separados; falha preserva o UID 0 e impede a carga. Com o gate aprovado, a restauração usa `patch_checked`: primeiro o trampoline, depois uma quiescência de 250 ms **com o hook já desarmado** e por fim o estágio original. Após `native_cleanup_complete` e rc 0, o Java repete a identidade UID 0 antes do deploy/loader.
 
 ## Carga e evidência de KernelSU
 

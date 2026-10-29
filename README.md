@@ -1,8 +1,8 @@
 # Galaxy Root Explore — S21 FE HZH4 V12
 
-`0.3.12-hzh4.5` · `versionCode 20` · **experimental; exec direto implementado no código, ainda sem validação física**
+`0.3.12-hzh4.6` · `versionCode 21` · **experimental; divergência estrita e diagnóstico `df_self`, ainda sem validação física**
 
-> **Aviso:** esta revisão executa uma cadeia real de exploração de kernel. Pode causar panic, reboot, encerramento de apps e perda de dados. A V11 reiniciou após o trigger, sem UID 0. A `hzh4.2` comprovou UID 0 e reiniciou em `native_cleanup`. A `hzh4.3` reiniciou antes de `native_restore_quiesced`. A `hzh4.4` comprovou UID 0, mas reiniciou depois de `java_root_confirmed` e antes de `java_root_channel_ready`, sem cleanup ou KernelSU. **Não repita essas builds.** A `hzh4.5` elimina o serviço residente no estágio, mas não comprova a causa dos reboots nem estabelece que eles foram corrigidos.
+> **Aviso:** esta revisão executa uma cadeia real de exploração de kernel. Pode causar panic, reboot, encerramento de apps e perda de dados. A `hzh4.5` comprovou exec direto, FIFO, UID 0 e `java_root_service_external`, mas reiniciou após o primeiro gate `dfWB`, com saída vazia e sem cleanup ou KernelSU. **Não repita essa build nem as anteriores.** A `hzh4.6` bloqueia divergências iniciais e melhora o diagnóstico, mas não comprova a causa dos reboots nem estabelece que foram corrigidos.
 
 ## Alvo único
 
@@ -26,11 +26,11 @@ Instale o [KernelSU Manager 32601 do port S21](https://github.com/kurtulusakyuz/
 1. Repete os gates exatos em Java e no nativo antes da primeira escrita.
 2. Usa somente o `df_self` Android 16/5.4 derivado para HZH4 e o alvo vendor fixo `/vendor/lib64/libstagefright_flacdec.so`, com leitura de capacidade e readback obrigatório.
 3. Prepara um estágio de **1.168 bytes** em `/system/lib64/libbase.so`: hook `android::base::StringPrintf` em `0x17e20`, staging em `0x2bb60` e primeira instrução `0xd104c3ff`.
-4. Mantém o trampoline desarmado durante o settling; arma e dispara somente depois dos preflights e em foreground. A tentativa é única por boot.
+4. Inclui crash_dump, vendor e libbase no mesmo medidor de primeira rodada e bloqueia a armação diante de **qualquer** divergência. Uma rodada posterior limpa comprova o alvo final, não a ausência de efeitos colaterais da escrita anterior. O trampoline permanece desarmado no settling e a tentativa é única por boot.
 5. Posiciona o script antes do trigger. Depois do loader confiável, o próprio worker cria `/dev/dfEX` e executa `execve("/system/bin/sh", ...)` com esse script; não há socket, lançamento em background nem loop de comandos residente em `libbase`.
 6. O daemon cria `/dev/dfFC`, mantém um descritor read-write, publica readiness exato e só então cria `/dev/dfm0`. O primeiro root exige round trip, `id -u` exatamente `0` e `dfROOTED` novo por esse FIFO externo.
 7. Após o UID 0, o Java interrompe o tráfego com `join()` e libera o gate de serviço externo. Desde qualquer marcador `df`, `dfEX` ou `dfm0`, o nativo bloqueia a restauração sem essa prova, inclusive em timeout, perda de foreground ou `execve` parcial/falho.
-8. Antes do cleanup, comandos pelo FIFO precisam comprovar `/dev/dfWB`, SELinux `0` e swappiness `0`. Falha nesses gates bloqueia KernelSU sem apagar o UID 0 já confirmado.
+8. Recupera as linhas `dfs:` do `dmesg` somente para diagnóstico e grava checkpoints antes de cada gate. Antes do cleanup, comandos pelo FIFO precisam comprovar SELinux `0`, swappiness `0` e `/dev/dfWB`. Falha nesses gates bloqueia KernelSU sem apagar o UID 0 já confirmado.
 9. O nativo restaura e verifica trampoline/estágio; o Java repete UID 0 após cleanup rc 0. Só então remove evidências KSU antigas, implanta os assets com `DFKSU_DEPLOY_RC=0` e carrega o `kko` HZH4 com `nokprobe=1 allow_shell=1 nopolicy=1 dpolicy_inject=1`, seguido de `mrun mounts/services`.
 10. Exige `debug info` com `version: 32601`, `uapi_version: 2` e `lkm: true`, além de `DFKSU_RC=0` e outra prova `id -u = 0` posterior à carga.
 

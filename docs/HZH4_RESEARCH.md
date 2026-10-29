@@ -1,6 +1,6 @@
 # Pesquisa HZH4 — SM-G990E / Android 16
 
-Revisão: 29/10/2026. Este documento registra as evidências físicas de UID 0 das `hzh4.2`/`hzh4.3`/`hzh4.4`, os três reboots e o desenho ainda não validado da `hzh4.5`; nada disso é evidência de cleanup completo ou KernelSU em hardware.
+Revisão: 29/10/2026. Este documento registra as evidências físicas de UID 0 das `hzh4.2`/`hzh4.3`/`hzh4.4`/`hzh4.5`, os quatro reboots e o desenho ainda não validado da `hzh4.6`; nada disso é evidência de cleanup completo ou KernelSU em hardware.
 
 ## Alvo confirmado
 
@@ -68,7 +68,21 @@ O daemon cria `/dev/dfFC`, mantém um descriptor read-write, publica `/dev/dfFR`
 
 Antes do cleanup, o FIFO precisa comprovar `/dev/dfWB`, SELinux `0` e swappiness `0`; o `df_self` retorna sucesso mesmo quando essas mitigações não terminam, portanto UID 0 e rc do `insmod` não bastam. Falha nos gates bloqueia KernelSU sem apagar a prova UID 0. Após restauração rc 0, o Java repete UID 0 antes de permitir o deploy/loader.
 
-A sucessora preserva os guardas `.org` 1160/1168 e os offsets HZH4. A CI `40917000177` concluiu testes, montagem NDK e `assembleDebug`, publicando a `v0.3.12-hzh4.5` no commit `91959c65e6542206e14933495b2e7352bc0f4006`. Isso não comprova que o reboot foi corrigido; a arquitetura permanece sem validação física até uma tentativa controlada.
+A sucessora preserva os guardas `.org` 1160/1168 e os offsets HZH4. A CI `40917000177` concluiu testes, montagem NDK e `assembleDebug`, publicando a `v0.3.12-hzh4.5` no commit `91959c65e6542206e14933495b2e7352bc0f4006`. A CI comprovou build, não correção física.
+
+### Resultado físico da `hzh4.5`
+
+A tentativa comprovou staging de 1.168 bytes, readback de libbase, hook armado, `dfEX`, exec direto, FIFO/readiness e round trip com `id -u` exatamente `0` e `dfROOTED` fresco. O journal ficou em `state=running`, `phase=java_root_service_external`, boot `3f2d41cc-b1ab-42ac-a87b-86eeb9ab5da1`. Portanto o transporte externo e o gate de serviço foram exercitados, ao contrário da `hzh4.4`.
+
+O aparelho então reiniciou. O log termina após o gate `/dev/dfWB`, sem saída comprobatória, e não contém SELinux `0`, swappiness `0`, cleanup ou KernelSU. O vendor apresentou **2/653 divergências na rodada 0** e zero na rodada 1; o antigo `stray meter: 0` não incluía esse caminho. Isso é uma divergência real de readback, não uma causa de reboot demonstrada. O resultado é **root-only/interrompido**, e a `hzh4.5` não deve ser repetida.
+
+Leitura ADB posterior, sem nova exploração, confirmou `/sys/block/zram0/backing_dev`, `writeback_limit` e `writeback_limit_enable`. Assim, pathname inexistente não explica a falta de `dfWB`. `/proc/swaps` e `/proc/sys/vm/swappiness` foram negados sem root; SELinux retornou `1` depois do reboot, valor que não descreve a tentativa. A existência dos arquivos tampouco comprova `filp_open`, resolução de símbolos ou escritas durante o `df_self`.
+
+## Revisão `hzh4.6` — divergência fail-closed e diagnóstico interno
+
+O readback do vendor passa a alimentar o medidor comum de divergências de primeira rodada. Qualquer valor diferente de zero em crash_dump, vendor ou libbase aborta antes de `native_arm_hook`, sem permitir que uma retry posterior apague a incerteza. Nenhum offset, tamanho do estágio ou byte do assembly muda.
+
+Depois de UID 0, o app captura pelo FIFO as últimas 40 linhas de `dmesg 2>&1 | grep -E 'dfs:|denied'`, apenas como diagnóstico. O `df_self` imprime etapas com prefixo `dfs:` e tem várias saídas antecipadas que ainda retornam zero; essas linhas podem localizar uma saída sem substituir os gates. SELinux `0`, swappiness `0` e `/dev/dfWB` são então verificados nessa ordem, cada um com checkpoint próprio. Falha continua fail-closed e preserva a prova UID 0. Não há evidência física de que essa revisão evite o reboot.
 
 ## Base e derivação
 
@@ -95,8 +109,8 @@ O inventário read-only do vendor HZH4 identificou `/vendor/lib64/libstagefright
 
 Alterar vermagic não comprova compatibilidade. Continuam pendentes no aparelho real:
 
-- `dfEX`, exec direto, readiness e primeiro UID 0 pelo FIFO externo na `hzh4.5`;
-- gate nativo de serviço externo, evidências `dfWB`/SELinux/swappiness e restauração completa sem reboot;
+- gate estrito de divergências, diagnóstico `dfs:` e ordem separada dos gates na `hzh4.6`;
+- evidências `dfWB`/SELinux/swappiness concluídas e restauração completa sem reboot;
 - nova identidade UID 0 após cleanup e motivo de qualquer reboot restante, sem inferir causalidade apenas do último checkpoint;
 - imports do `kko`, `insmod`, mounts/services e comportamento do Manager;
 - CFI/PAC, RKP, DEFEX e SELinux durante a etapa KernelSU;
