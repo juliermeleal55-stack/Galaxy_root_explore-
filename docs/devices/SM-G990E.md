@@ -21,10 +21,11 @@ SM-G990B/B2 (`r9q`, Snapdragon), G990U/U1/W, G991B e qualquer outro aparelho nã
 - **V11:** reiniciou após `native_dfself_broker_trigger`, sem daemon ou UID 0 demonstrados. Não repetir.
 - **V12 `hzh4.2`:** o log físico comprovou `native_daemon_ready`, round trip concluído, saída `id -u` exatamente `0` e `dfROOTED` novo. O aparelho reiniciou depois de `window closed early`, ao entrar em `native_cleanup`; não houve `java_native_restored` nem início do KernelSU.
 - **V12 `hzh4.3`:** o segundo teste físico comprovou novamente UID 0 e chegou a `native_restore_trampoline_verified`, com `0/1 bad`. O aparelho reiniciou durante a quiescência desarmada, antes de `native_restore_quiesced`; não repetir essa build.
-- **V12 `hzh4.4`:** implementa daemon FIFO independente, PID por peer credentials, SIGSTOP com estado `T` antes da restauração e SIGKILL somente após cleanup rc 0. A CI `40910497226` passou e publicou o APK, mas ainda não há evidência física nem causa comprovada para o reboot da `hzh4.3`.
-- **KernelSU:** continua condicionado a `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e nova identidade UID 0 após a carga; nenhuma dessas provas ocorreu nos testes da `hzh4.2`/`hzh4.3`.
+- **V12 `hzh4.4`:** a CI `40910497226` passou, mas o teste físico terminou em `state=running`, `phase=java_root_confirmed`. Houve UID 0/`dfROOTED` novo e reboot antes de `java_root_channel_ready`; FIFO externo, parada/descarte, cleanup e KernelSU não foram exercitados. Não repetir.
+- **V12 `hzh4.5`:** o worker cria `dfEX` e faz `execve` direto para `/system/bin/sh` antes do primeiro FIFO. Não há socket, `setsid`, SIGSTOP/SIGKILL ou restauração sob loop residente. O gate nativo bloqueia `df`/`dfEX`/`dfm0` sem prova externa; `dfWB`, SELinux `0` e swappiness `0` são exigidos antes do cleanup. Ainda sem validação física.
+- **KernelSU:** continua condicionado a cleanup rc 0, nova identidade UID 0, `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e identidade após a carga; nenhuma dessas provas de KernelSU ocorreu nos testes anteriores.
 
-A análise da V11 confirmou uma colisão de staging em `libc++.so`, mas não estabeleceu essa colisão como única causa do reboot. Nas V12, o UID 0 é evidência concluída. A `hzh4.3` reduziu a corrida de tráfego e avançou um checkpoint, mas isso não comprova a causa do reboot. Nas `hzh4.2`/`hzh4.3`, o daemon ainda executava o estágio que a limpeza pretendia restaurar. A `hzh4.4` trata esse defeito com daemon externo e parada comprovada, sem confundi-lo com a causa do reboot anterior, que ocorreu antes da escrita do estágio.
+A análise da V11 confirmou uma colisão de staging em `libc++.so`, mas não estabeleceu essa colisão como única causa do reboot. Nas V12, o UID 0 é evidência concluída. O bootreason `reboot`, o crash buffer vazio e o último checkpoint não identificam a causa. A `hzh4.4` não chegou a exercitar seu mecanismo de parada; portanto seu reboot também não valida nem refuta essa hipótese. A `hzh4.5` elimina por construção a residência do worker no estágio, sem apresentar isso como correção fisicamente comprovada.
 
 ## Critérios de uma tentativa válida
 
@@ -37,13 +38,13 @@ A análise da V11 confirmou uma colisão de staging em `libc++.so`, mas não est
 
 ## Checklist pendente
 
-- [x] daemon/socket e primeira identidade UID 0 — comprovados na `hzh4.2`;
-- [ ] FIFO/readiness e segunda prova de identidade antes do cleanup na `hzh4.4`;
-- [ ] SIGSTOP/`T`, gate nativo, cleanup rc 0, SIGKILL e ausência do worker;
-- [ ] investigação de qualquer reboot restante, sem atribuir causa sem call trace;
+- [x] daemon e identidade UID 0 — comprovados nas builds anteriores;
+- [ ] `dfEX`, exec direto, FIFO/readiness e primeira identidade pelo canal externo na `hzh4.5`;
+- [ ] gate nativo de serviço externo, evidências `dfWB`/SELinux/swappiness e cleanup rc 0;
+- [ ] nova identidade UID 0 após cleanup, antes do KernelSU;
+- [ ] investigação de qualquer reboot restante, sem atribuir causa apenas ao último checkpoint;
 - [ ] `insmod`, mounts/services e `debug info` HZH4;
-- [ ] segunda identidade UID 0;
-- [ ] Manager e permissões após a carga;
+- [ ] identidade UID 0 posterior à carga, Manager e permissões;
 - [ ] remoção de root/LKM no reboot e inventário de arquivos remanescentes em `/data/adb`.
 
 Não compartilhe IMEI, serial, contas, localização ou identificadores de rede nos logs.

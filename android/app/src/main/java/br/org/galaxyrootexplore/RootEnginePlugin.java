@@ -124,9 +124,7 @@ public class RootEnginePlugin extends Plugin {
         RootSession.rootUidConfirmed = false;
         RootSession.kernelSuConfirmed = false;
         RootSession.rootChannelReady = false;
-        RootSession.stageWorkerStopped = false;
-        RootSession.stageWorkerDisposed = false;
-        RootSession.stageWorkerPid = -1;
+        RootSession.rootServiceExternal = false;
         AttemptJournal.start(context);
         try {
             emitStage("preflight", "active", "Alvo HZH4 V12 e Manager 32601 confirmados; validando libbase e mantendo a tela aberta.");
@@ -141,51 +139,41 @@ public class RootEnginePlugin extends Plugin {
                 if (daemonReady) break;
                 if (exploit.isDone()) {
                     int rc = exploit.get();
-                    throw new IllegalStateException("DirtyFrag terminou antes do serviço root inline ficar pronto (rc=" + rc + ").");
+                    throw new IllegalStateException("DirtyFrag terminou antes do FIFO root externo ficar pronto (rc=" + rc + ").");
                 }
                 requireForeground("App saiu do primeiro plano; a tentativa foi interrompida antes do daemon.");
                 Thread.sleep(250L);
             }
-            if (!daemonReady) throw new IllegalStateException("Tempo esgotado aguardando o serviço root inline.");
+            if (!daemonReady) throw new IllegalStateException("Tempo esgotado aguardando o FIFO root externo.");
 
-            ExploitRunner.checkpoint(reporter, "java_daemon_socket");
-            deadline = System.currentTimeMillis() + 60_000L;
-            boolean socketReady = false;
-            while (System.currentTimeMillis() < deadline) {
-                socketReady = new File("/dev/.sud").exists();
-                if (socketReady) break;
-                if (exploit.isDone()) {
-                    int rc = exploit.get();
-                    throw new IllegalStateException("A janela nativa fechou antes do socket root inline (rc=" + rc + ").");
-                }
-                requireForeground("App saiu do primeiro plano enquanto o socket root inline era aguardado.");
-                Thread.sleep(100L);
+            ExploitRunner.checkpoint(reporter, "java_daemon_fifo");
+            if (!ExploitRunner.attachRootChannel(reporter)) {
+                throw new IllegalStateException("O worker publicou dfm0, mas o FIFO externo não tem readiness exato.");
             }
-            if (!socketReady) throw new IllegalStateException("O serviço inline iniciou, mas /dev/.sud não apareceu.");
 
             ExploitRunner.checkpoint(reporter, "java_root_identity");
             if (!ExploitRunner.confirmRootUid(reporter)) {
                 throw new IllegalStateException("O shell não concluiu id -u = 0 com dfROOTED novo; root não será declarado.");
             }
-            requireForeground("Root foi confirmado, mas o app saiu do primeiro plano antes da restauração.");
             ExploitRunner.checkpoint(reporter, "java_root_confirmed");
-            emitStage("root", "active", "Root uid=0 confirmado; transferindo comandos para um daemon fora do estágio.");
-            if (!ExploitRunner.prepareRootChannelAndSuspendWorker(context, reporter)) {
-                throw new IllegalStateException("O daemon FIFO ou a parada do worker não foi comprovada; a restauração do estágio será bloqueada.");
+            emitStage("root", "active", "Root uid=0 confirmado; validando o ambiente df_self antes da restauração.");
+            if (!ExploitRunner.completeRootBootstrap(reporter)) {
+                throw new IllegalStateException("O canal externo ou as evidências dfWB/SELinux/swappiness não foram confirmados.");
             }
             requireForeground("Root foi confirmado, mas o app saiu do primeiro plano antes da restauração.");
-            emitStage("root", "active", "Root transferido e worker antigo parado; restaurando libbase antes do KernelSU.");
+            emitStage("root", "active", "Daemon fora do estágio e ambiente confirmados; restaurando libbase antes do KernelSU.");
 
             // Do not let the 300-second native window expire during mrun/insmod.
-            // The independent FIFO service remains available for the post-load id check.
+            // The exec'd FIFO service remains available across restoration.
             ExploitRunner.closeWindow();
             int nativeRc = exploit.get(310, TimeUnit.SECONDS);
             if (nativeRc != 0) throw new IllegalStateException("Restauração nativa terminou com rc=" + nativeRc + ".");
             cleanupConfirmed = true;
             ExploitRunner.checkpoint(reporter, "java_native_restored");
-            if (!ExploitRunner.disposeStageWorker(reporter)) {
-                throw new IllegalStateException("Cleanup terminou, mas o worker antigo não foi descartado comprovadamente.");
+            if (!ExploitRunner.confirmRootUid(reporter)) {
+                throw new IllegalStateException("O daemon externo não confirmou uid=0 depois da restauração.");
             }
+            ExploitRunner.checkpoint(reporter, "java_cleanup_root_confirmed");
             requireForeground("Root e cleanup foram confirmados, mas o app saiu do primeiro plano antes do KernelSU.");
 
             emitStage("kernelsu", "active", "Root já confirmado; carregando o kko HZH4 e exigindo 32601/UAPI 2/LKM.");
@@ -323,8 +311,9 @@ public class RootEnginePlugin extends Plugin {
         String[] markers = {"/dev/dfP0", "/dev/df", "/dev/dfH", "/dev/dfC1",
                 "/dev/dfC2", "/dev/dfG0", "/dev/dfX0", "/dev/dfE1",
                 "/dev/dfr0", "/dev/dfr1", "/dev/dfWB", "/dev/dfSK",
-                "/dev/dfBT", "/dev/dfLI", "/dev/dfm0", "/dev/dfROOTED",
-                "/dev/dfKsuRc", "/dev/.sud"};
+                "/dev/dfBT", "/dev/dfLI", "/dev/dfEX", "/dev/dfm0",
+                "/dev/dfFC", "/dev/dfFR", "/dev/dfFRC", "/dev/dfFL",
+                "/dev/dfROOTED", "/dev/dfKsuRc"};
         for (String marker : markers) {
             if (new File(marker).exists()) return true;
         }

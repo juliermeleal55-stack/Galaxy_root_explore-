@@ -1,6 +1,6 @@
 # Pesquisa HZH4 — SM-G990E / Android 16
 
-Revisão: 29/10/2026. Este documento registra as evidências físicas de UID 0 das `hzh4.2`/`hzh4.3`, o reboot da `hzh4.3` antes de `native_restore_quiesced` e o desenho ainda não validado da `hzh4.4`; nada disso é evidência de cleanup completo ou KernelSU em hardware.
+Revisão: 29/10/2026. Este documento registra as evidências físicas de UID 0 das `hzh4.2`/`hzh4.3`/`hzh4.4`, os três reboots e o desenho ainda não validado da `hzh4.5`; nada disso é evidência de cleanup completo ou KernelSU em hardware.
 
 ## Alvo confirmado
 
@@ -40,7 +40,7 @@ A V12 usa outra biblioteca e outro hook, medidos na imagem HZH4:
 - primeira instrução `0xd104c3ff` (`sub sp, sp, #0x130`);
 - estágio compacto de 1.168 bytes.
 
-A preparação grava o estágio com trampoline desarmado, faz settling, arma explicitamente e dispara uma vez. O serviço inline usa gate UID/TID e mutex por boot. `dfm0` não é prova de root; a identidade UID 0 é independente.
+A preparação grava o estágio com trampoline desarmado, faz settling, arma explicitamente e dispara uma vez. O estágio usa gate UID/TID e mutex por boot. Na `hzh4.5`, o worker sai desse código por `execve` antes de publicar o serviço. `dfEX`/`dfm0` não são prova de root; a identidade UID 0 pelo FIFO é independente.
 
 O NDK rejeitou diferenças de rótulos em `.if` após o padding, tanto com símbolos globais quanto locais. A montagem usa agora guardas estruturais `.org 1160`/`.org 1168`; qualquer crescimento além do estágio falha, e o nativo repete a exigência 1160/1168 antes de escrever. Nenhum offset foi alterado por essa correção.
 
@@ -54,15 +54,21 @@ No novo teste físico, daemon e UID 0 voltaram a ser comprovados. A limpeza avan
 
 A revisão do assembly também constatou que o worker do serviço root continua executando o próprio estágio em `libbase`. Restaurar esse código sem retirar o worker dele pode destruir o daemon. Esse problema de ciclo de vida é relevante para a próxima correção, porém não explica sozinho o evento atual, que ocorreu antes da escrita de restauração do estágio. Nenhuma das duas builds deve ser repetida enquanto o motivo do reboot e o ciclo de vida do worker não forem tratados.
 
-## Revisão `hzh4.4` — canal root fora do estágio
+## Resultado físico da `hzh4.4`
 
-O Java obtém o PID do worker pela API pública `LocalSocket.getPeerCredentials()` no socket já existente, sem aumentar o estágio. A run `40909464753` rejeitou a tentativa anterior de publicar o PID em assembly porque o código chegou a 1.208 bytes; a release foi pulada. A correção remove integralmente essa adição e preserva o layout original de 1.168 bytes, sem mover `.org` ou offsets. Após a primeira identidade UID 0, o Java usa o socket original para iniciar `/system/bin/setsid /system/bin/sh` com o script extraído. O daemon usa `/system/bin/sh`, não um payload em memória anônima executável, e cria o FIFO `/dev/dfFC`. Um descriptor read-write próprio evita EOF entre escritores; readiness/RC antigos são removidos com rc 0, `/dev/dfFR` precisa conter exatamente `READY=1` novo, e o canal precisa repetir o round trip `id -u = 0` antes de ser autoritativo.
+A run `40909464753` rejeitou uma tentativa de publicar PID em assembly porque o estágio chegou a 1.208 bytes. A run `40910497226` depois passou com 1.168 bytes e publicou `v0.3.12-hzh4.4` no commit `9cad554a65a5caabc765059047bfdb5a73e94d84`. Isso comprovou build, não segurança física.
 
-Depois da transferência, o Java interrompe o tráfego de propriedades, envia SIGSTOP ao PID obtido por peer credentials e exige `State: ... T` no procfs. Só então chama `nativeMarkStageWorkerStopped()`. O nativo consulta o gate antes de qualquer escrita em `libbase`, inclusive no cleanup por timeout/erro. Sem confirmação, trampoline e estágio permanecem intactos e o cleanup retorna erro. Com o worker parado, o trampoline é restaurado/verificado, seguido da quiescência desarmada e do estágio. Após rc 0, o Java envia SIGKILL e exige que `/proc/<pid>` deixe de existir antes do deploy/loader KernelSU.
+No teste real, o journal ficou em `state=running`, `phase=java_root_confirmed`. Houve UID 0 e `dfROOTED` novo, mas o aparelho reiniciou antes de `java_root_channel_ready`. O socket chegou a fornecer a primeira identidade; o FIFO externo, SIGSTOP/SIGKILL, cleanup e KernelSU não foram exercitados. Portanto o resultado é **root-only/interrompido**, e essa build não deve ser repetida. O reboot não comprova nem refuta a hipótese de ciclo de vida que ela pretendia testar.
 
-A ordem evita duas operações perigosas: matar o worker enquanto sua morte ainda pode reentrar no hook armado e sobrescrever instruções que ele ainda executa. Os checkpoints `java_root_channel_ready`, `java_stage_worker_stopped`, `native_stage_worker_stopped` e `java_stage_worker_disposed` tornam a sequência recuperável. Essa é uma correção de defeito de ciclo de vida, **não uma causa comprovada do reboot da `hzh4.3` nem uma validação física da `hzh4.4`**.
+## Revisão `hzh4.5` — exec direto para o daemon externo
 
-A run `40910497226` passou nos testes web/Android, montagem NDK e `assembleDebug` e publicou `v0.3.12-hzh4.4` no commit `9cad554a65a5caabc765059047bfdb5a73e94d84`. Isso comprova build e empacotamento, não execução segura no aparelho.
+O script passa a ser posicionado antes de `nativeRunAll`. Depois do `wait4` do loader confiável, o próprio worker cria `/dev/dfEX` e executa `execve("/system/bin/sh", [sh, script, NULL], NULL)`. O estágio não contém mais socket, accept-loop, `sh -c` ou publicação de `dfm0`; não existem launch `setsid ... &`, peer credentials, SIGSTOP ou SIGKILL no caminho ativo.
+
+O daemon cria `/dev/dfFC`, mantém um descriptor read-write, publica `/dev/dfFR` com `READY=1` e só então cria `/dev/dfm0`. Assim, a primeira prova UID 0 já usa um processo que deixou `libbase`. O Java então interrompe o tráfego com `join()` e chama `nativeMarkRootServiceExternal()`. O nativo bloqueia qualquer restauração na presença de `df`, `dfEX` ou `dfm0` sem essa prova, cobrindo worker antes do exec, exec falho, timeout e perda de foreground.
+
+Antes do cleanup, o FIFO precisa comprovar `/dev/dfWB`, SELinux `0` e swappiness `0`; o `df_self` retorna sucesso mesmo quando essas mitigações não terminam, portanto UID 0 e rc do `insmod` não bastam. Falha nos gates bloqueia KernelSU sem apagar a prova UID 0. Após restauração rc 0, o Java repete UID 0 antes de permitir o deploy/loader.
+
+A sucessora preserva os guardas `.org` 1160/1168 e os offsets HZH4. Testes estáticos e compilação NDK são necessários, mas mesmo uma CI verde não comprovará que o reboot foi corrigido. A arquitetura permanece sem validação física até uma tentativa controlada.
 
 ## Base e derivação
 
@@ -89,8 +95,9 @@ O inventário read-only do vendor HZH4 identificou `/vendor/lib64/libstagefright
 
 Alterar vermagic não comprova compatibilidade. Continuam pendentes no aparelho real:
 
-- readiness/UID 0 pelo FIFO, SIGSTOP/`T`, gate nativo, descarte do worker e restauração completa sem reboot na `hzh4.4`;
-- motivo de qualquer reboot restante, sem inferir causalidade apenas do último checkpoint;
+- `dfEX`, exec direto, readiness e primeiro UID 0 pelo FIFO externo na `hzh4.5`;
+- gate nativo de serviço externo, evidências `dfWB`/SELinux/swappiness e restauração completa sem reboot;
+- nova identidade UID 0 após cleanup e motivo de qualquer reboot restante, sem inferir causalidade apenas do último checkpoint;
 - imports do `kko`, `insmod`, mounts/services e comportamento do Manager;
 - CFI/PAC, RKP, DEFEX e SELinux durante a etapa KernelSU;
 - identidade UID 0 posterior à carga e estabilidade do daemon FIFO após mounts;

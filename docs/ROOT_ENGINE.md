@@ -1,6 +1,6 @@
-# Engine HZH4 V12 — 0.3.12-hzh4.4
+# Engine HZH4 V12 — 0.3.12-hzh4.5
 
-Documento do executor para **SM-G990E / r9s / G990EXXSOHZH4**, Android **16/API 36**, patch **2026-08-05** e kernel **`5.4.242-32179049-abG990EXXSOHZH4`**. A `hzh4.3` comprovou novamente UID 0 e o readback do trampoline, mas o teste físico reiniciou antes de `native_restore_quiesced`; não a repita. A `hzh4.4` adiciona um canal root fora do estágio e o gate de SIGSTOP/SIGKILL do worker, ainda sem validação física e sem estabelecer a causa do reboot anterior.
+Documento do executor para **SM-G990E / r9s / G990EXXSOHZH4**, Android **16/API 36**, patch **2026-08-05** e kernel **`5.4.242-32179049-abG990EXXSOHZH4`**. A `hzh4.4` comprovou UID 0, mas o teste físico reiniciou depois de `java_root_confirmed` e antes de `java_root_channel_ready`; não a repita. A `hzh4.5` faz o worker deixar `libbase` por `execve` antes do primeiro FIFO, ainda sem validação física e sem estabelecer a causa dos reboots.
 
 ## Gates obrigatórios
 
@@ -20,13 +20,13 @@ O hook usa `android::base::StringPrintf` (`_ZN7android4base12StringPrintfEPKcz`)
 
 A V11 não é reutilizada: ela escrevia 1.328 bytes em uma região inválida da `libc++` e reiniciou após o trigger. Na V12, staging e trampoline são separados, o settling ocorre desarmado e o backup/readback são exigidos.
 
-## Evidência de root
+## Evidência de root e saída do estágio
 
-O serviço inline cria `/dev/.sud` e `dfm0`, mas esses arquivos são apenas transporte. Cada verificação executa um comando de 89 bytes com `id -u`, exige saída exatamente `0`, completion marker novo e atualização de `dfROOTED`. `RootSession.rootUidConfirmed` só é definido após esse round trip.
+O app posiciona `hzh4-root-daemon.sh` antes do trigger. Depois que o loader confiável termina, o worker cria `/dev/dfEX` e executa diretamente `/system/bin/sh` com o script. Não existe socket, lançamento em background ou loop de comandos que continue executando o estágio. O daemon cria `/dev/dfFC`, mantém um descriptor FIFO read-write, publica `/dev/dfFR` com `READY=1` e só então cria `/dev/dfm0`.
 
-Depois da primeira identidade, o app extrai `hzh4-root-daemon.sh`, remove readiness/RC antigos com rc 0, inicia `/system/bin/setsid /system/bin/sh` pelo socket e exige `READY=1` novo antes de usar `/dev/dfFC`. O script mantém um descriptor FIFO read-write, executa uma linha por vez com `/system/bin/sh -c` e grava resultados novos em `/dev/dfOUT`/`/dev/dfD`. O canal repete `id -u = 0`; depois o tráfego de propriedades é interrompido com `join()`, o PID do worker é obtido pela API pública `LocalSocket.getPeerCredentials()` e recebe SIGSTOP e `/proc/<pid>/status` precisa indicar `T`.
+Cada verificação executa uma linha com `/system/bin/sh -c`, exige completion novo, saída `id -u` exatamente `0` e atualização de `dfROOTED`. `RootSession.rootUidConfirmed` só é definido após esse round trip pelo FIFO externo. Em seguida o tráfego de propriedades é interrompido com `join()` e `nativeMarkRootServiceExternal()` libera somente o gate de saída do estágio.
 
-`nativeMarkStageWorkerStopped()` é chamado somente após essa prova. O gate nativo fica no início do cleanup: se o worker existir sem parada comprovada, nenhum byte de `libbase` é restaurado e o retorno é diferente de zero, inclusive em timeout/erro. Com o gate aprovado, a restauração usa `patch_checked`: primeiro o trampoline, depois uma quiescência de 250 ms **com o hook já desarmado** e por fim o estágio original. O callback de `native_cleanup` preserva a barreira de tráfego nos caminhos de falha. Somente após `native_cleanup_complete` e rc 0 o Java envia SIGKILL ao worker, exige `/proc/<pid>` ausente e libera o KernelSU. Checkpoints separam readiness, parada, restauração e descarte.
+O gate nativo fica no início do cleanup e observa `df`, `dfEX` e `dfm0`: qualquer worker ou transição sem a prova externa impede a restauração e produz retorno diferente de zero, inclusive em timeout/erro. Antes de permitir KernelSU, o Java também exige `/dev/dfWB`, SELinux `0` e swappiness `0`; falha nesses gates preserva o UID 0 e impede a carga. Com o gate aprovado, a restauração usa `patch_checked`: primeiro o trampoline, depois uma quiescência de 250 ms **com o hook já desarmado** e por fim o estágio original. Após `native_cleanup_complete` e rc 0, o Java repete a identidade UID 0 antes do deploy/loader.
 
 ## Carga e evidência de KernelSU
 
@@ -65,4 +65,4 @@ O log `hzh4-attempt.log` é privado, anexado continuamente e sincronizado nas fa
 
 ## Verificação automatizada
 
-`npm run verify:engine` exige hashes, assets byte-idênticos, derivação determinística, gates Android 16, executor único, layout do assembly, ordem root→restauração→KernelSU, parser estrito, journal `root-only`/`cleanup-only` e ausência de autoboot. A CI também compila o APK e executa os testes Android. Nada disso substitui uma tentativa controlada no aparelho exato.
+`npm run verify:engine` exige hashes, assets byte-idênticos, derivação determinística, gates Android 16, executor único, layout do assembly, `execve` direto, FIFO desde a primeira identidade, gates `df_self`, ordem root→restauração→nova identidade→KernelSU, parser estrito, journal `root-only`/`cleanup-only` e ausência de autoboot. A CI também compila o APK e executa os testes Android. Nada disso substitui uma tentativa controlada no aparelho exato.

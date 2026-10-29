@@ -7,12 +7,10 @@ public final class RootSession {
     public static volatile boolean rootUidConfirmed = false;
     /** Set only after validated ksud evidence and a fresh post-load id -u = 0. */
     public static volatile boolean kernelSuConfirmed = false;
-    /** Independent /system/bin/sh FIFO daemon, proven by another uid=0. */
+    /** FIFO/readiness published by the worker after it execs /system/bin/sh. */
     public static volatile boolean rootChannelReady = false;
-    /** The old accept-loop worker can no longer execute the libbase stage. */
-    public static volatile boolean stageWorkerStopped = false;
-    public static volatile boolean stageWorkerDisposed = false;
-    public static volatile int stageWorkerPid = -1;
+    /** Set only after UID 0 proves the external channel; releases native restoration. */
+    public static volatile boolean rootServiceExternal = false;
 
     private RootSession() {}
 }

@@ -1,6 +1,6 @@
 import type { RootMethod } from '../types';
 
-export const CATALOG_SNAPSHOT_DATE = '2026-10-28';
+export const CATALOG_SNAPSHOT_DATE = '2026-10-29';
 
 /**
  * Catálogo deliberadamente pequeno e auditável. Um modelo semelhante nunca é
@@ -16,7 +16,7 @@ export const ROOT_METHODS: RootMethod[] = [
     maturity: 'research',
     summary: 'Port experimental derivado somente para o firmware HZH4.',
     description:
-      'A cadeia V12 é derivada do DFRoot for S21 e integra KernelSU somente depois de uma prova independente de uid=0. Ela usa DirtyFrag, df_self Android 16/5.4 com vermagic HZH4 exato, hook libbase::StringPrintf em 0x17e20 e estágio de 1168 bytes em 0x2bb60. O preflight read-only e os offsets exatos abortam antes do primeiro patch; o trampoline permanece desarmado no settling e é restaurado antes do kko. A V11 reiniciou após o trigger e não obteve root. A hzh4.2 comprovou daemon e UID 0, mas reiniciou em native_cleanup antes do KernelSU. A hzh4.3 comprovou novamente UID 0 e o readback do trampoline, mas reiniciou antes de native_restore_quiesced, sem cleanup ou KernelSU. Não a repita. A hzh4.4 adiciona daemon FIFO, SIGSTOP antes da restauração do estágio e SIGKILL após cleanup; ainda não foi validada fisicamente nem estabelece a causa do reboot. Outras builds permanecem bloqueadas.',
+      'A cadeia V12 é derivada do DFRoot for S21 e integra KernelSU somente depois de uma prova independente de uid=0. Ela usa DirtyFrag, df_self Android 16/5.4 com vermagic HZH4 exato, hook libbase::StringPrintf em 0x17e20 e estágio de 1168 bytes em 0x2bb60. O preflight read-only e os offsets exatos abortam antes do primeiro patch; o trampoline permanece desarmado no settling e é restaurado antes do kko. A V11 reiniciou após o trigger e não obteve root. A hzh4.2 comprovou daemon e UID 0, mas reiniciou em native_cleanup antes do KernelSU. A hzh4.3 comprovou novamente UID 0 e o readback do trampoline, mas reiniciou antes de native_restore_quiesced, sem cleanup ou KernelSU. Não a repita. A hzh4.4 comprovou UID 0, mas reiniciou antes do FIFO externo e não deve ser repetida. A hzh4.5 faz o worker sair de libbase por execve antes de publicar o FIFO e bloqueia cleanup durante qualquer transição sem prova externa; ainda não foi validada fisicamente nem estabelece a causa do reboot. Outras builds permanecem bloqueadas.',
     sourceUrl: 'https://github.com/kurtulusakyuz/dfroot-s21',
     sourceLabel: 'kurtulusakyuz/dfroot-s21',
     supportedModels: ['SM-G990E'],
@@ -46,7 +46,7 @@ export const ROOT_METHODS: RootMethod[] = [
       'Falha de kernel, reinicialização, perda de dados ou encerramento de apps',
       'SELinux pode permanecer permissivo até o reboot',
       'Root temporário não equivale a bootloader desbloqueado',
-      'A V12 ainda não foi executada no aparelho; não repetir a V11',
+      'A hzh4.5 ainda não foi executada no aparelho; não repetir as builds anteriores',
     ],
     persistence: 'Root e KernelSU temporários até o reboot, cada um com evidência própria; arquivos de suporte em /data/adb podem permanecer',
     snapshotDate: CATALOG_SNAPSHOT_DATE,

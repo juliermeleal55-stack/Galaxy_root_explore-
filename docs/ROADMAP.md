@@ -1,39 +1,42 @@
 # Roadmap — HZH4 V12
 
-## Implementado nesta revisão
+## Implementado na `0.3.12-hzh4.5`
 
 - [x] alvo único SM-G990E/r9s, Android 16/API 36, patch 2026-08-05 e HZH4 exato;
 - [x] preflight Java/nativo, backup, readback e trigger único em foreground;
-- [x] staging `libbase::StringPrintf` de 1.168 bytes, separado do caminho V11;
-- [x] identidade UID 0 rigorosa e journal recuperável;
-- [x] somente o `df_self` HZH4 no executor nativo;
-- [x] `kko` HZH4 derivado por vermagic e assets de suporte fixados por hash;
-- [x] Manager 32601, carga pós-root e prova 32601/UAPI 2/LKM;
-- [x] restauração nativa concluída antes do `insmod` de KernelSU;
-- [x] tráfego de propriedades interrompido com `join()`, trampoline/estágio com readback e quiescência desarmada;
-- [x] daemon FIFO fora do estágio, nova prova UID 0, SIGSTOP/estado `T` antes da restauração e SIGKILL/ausência do PID após cleanup rc 0;
-- [x] PID obtido por peer credentials, sem ampliar o estágio, e gate nativo que mantém `libbase` intacta quando o worker parado não foi confirmado;
+- [x] staging `libbase::StringPrintf` de 1.168 bytes, sem alterar hook/staging/offsets;
+- [x] script posicionado antes do trigger e worker que cria `dfEX` e sai de `libbase` por `execve`;
+- [x] FIFO `/dev/dfFC`, readiness antes de `dfm0` e primeira identidade UID 0 já pelo canal externo;
+- [x] ausência de socket, launch em background, peer credentials, SIGSTOP e SIGKILL no caminho ativo;
+- [x] tráfego interrompido com `join()` e gate nativo `df`/`dfEX`/`dfm0` que bloqueia restauração sem prova externa;
+- [x] gates `/dev/dfWB`, SELinux `0` e swappiness `0`, com KernelSU bloqueado sem apagar UID 0 quando falharem;
+- [x] restauração antes do KernelSU e nova identidade UID 0 após cleanup rc 0;
 - [x] estados separados `root-only`, `cleanup-only` e root + KernelSU;
-- [x] guardas `.org` 1160/1168 e gate nativo equivalente, sem mudar offsets.
+- [x] `kko` HZH4, Manager 32601 e provas 32601/UAPI 2/LKM mantidos por hash e readback.
 
-## Validação automatizada
+## Validação local desta revisão
 
-- a `hzh4.3` teve CI/release verdes, mas o teste físico reiniciou antes de `native_restore_quiesced` e não deve ser repetida;
-- a run `40909464753` da `hzh4.4` falhou na montagem porque uma tentativa de publicar PID ampliou o estágio para 1.208 bytes; a release foi pulada e a adição foi removida, sem alterar offsets;
-- CI web, Android e release verdes na run `40910497226` do commit `9cad554a65a5caabc765059047bfdb5a73e94d84`, incluindo testes Android, compilação NDK e `assembleDebug` com o estágio original de 1.168 bytes;
-- pré-release `v0.3.12-hzh4.4` publicada com APK debug de 8.499.724 bytes e `SHA256SUMS.txt`; CI não substitui a validação física da nova sequência.
+- [x] 29 testes web e build TypeScript/Vite;
+- [x] 12 testes Python e derivações `df_self`/`kko` por hash;
+- [x] verificador estrutural, `sh -n` dos scripts e `git diff --check`;
+- [ ] sincronização Capacitor, montagem AArch64/JNI, testes Android e `assembleDebug` na CI;
+- [ ] inspeção do artefato da CI e publicação somente depois de todos os gates verdes.
 
-## Evidência física concluída
+Esses resultados não são evidência física de root, cleanup ou KernelSU na `hzh4.5`.
 
-- [x] tentativas controladas nas `hzh4.2`/`hzh4.3`, com logs privados recuperados após reboot;
-- [x] daemon/socket e primeiro `id -u = 0` com round trip e `dfROOTED` novo;
-- [x] trampoline restaurado e verificado na `hzh4.3`, sem conclusão da quiescência ou do cleanup.
+## Histórico físico que não deve ser repetido
 
-## Validação física ainda pendente
+- **V11:** reboot após `native_dfself_broker_trigger`, sem root;
+- **`hzh4.2`:** UID 0 real, reboot em `native_cleanup`;
+- **`hzh4.3`:** UID 0 e trampoline verificado, reboot antes de `native_restore_quiesced`;
+- **`hzh4.4`:** CI `40910497226` verde e APK publicado, mas journal físico `state=running`, `phase=java_root_confirmed`; UID 0/`dfROOTED` novo e reboot antes de `java_root_channel_ready`, sem exercitar FIFO externo, cleanup ou KernelSU.
 
-- [ ] validar fisicamente readiness do FIFO, nova identidade, SIGSTOP/`T`, gate nativo e descarte do worker na `hzh4.4`;
-- [ ] restauração nativa com rc 0 na `hzh4.4`, antes do KernelSU, e investigação de qualquer reboot restante;
-- [ ] `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e segundo UID 0;
-- [ ] comportamento do Manager, mounts/services e recuperação após reboot.
+## Validação física pendente na `hzh4.5`
+
+- [ ] `dfEX`, exec direto, FIFO/readiness e primeira identidade UID 0 pelo canal externo;
+- [ ] gate de serviço externo e evidências `dfWB`/SELinux/swappiness;
+- [ ] trampoline/estágio restaurados, cleanup rc 0 e nova identidade UID 0 sem reboot;
+- [ ] `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e identidade posterior à carga;
+- [ ] Manager, mounts/services, recuperação após reboot e inventário de arquivos remanescentes.
 
 Até esses itens existirem, a V12 permanece **experimental-derived**. Falha de cleanup depois de UID 0 é `root-only`; falha de KernelSU depois de cleanup confirmado é `cleanup-only`. Nenhuma das duas apaga a prova de root nem vira sucesso completo.

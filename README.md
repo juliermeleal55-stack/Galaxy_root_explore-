@@ -1,8 +1,8 @@
 # Galaxy Root Explore — S21 FE HZH4 V12
 
-`0.3.12-hzh4.4` · `versionCode 19` · **experimental; ciclo de vida do worker corrigido no código, ainda sem validação física**
+`0.3.12-hzh4.5` · `versionCode 20` · **experimental; exec direto implementado no código, ainda sem validação física**
 
-> **Aviso:** esta revisão executa uma cadeia real de exploração de kernel. Pode causar panic, reboot, encerramento de apps e perda de dados. A V11 reiniciou após o trigger, sem UID 0. A `hzh4.2` comprovou daemon e UID 0, mas reiniciou em `native_cleanup`. A `hzh4.3` comprovou novamente UID 0 e restaurou/verificou o trampoline, mas reiniciou antes de `native_restore_quiesced`; não houve cleanup completo nem KernelSU. **Não repita essas builds.** A `hzh4.4` transfere o shell para um daemon independente e exige SIGSTOP do worker antes de restaurar o estágio, mas não comprova a causa dos reboots anteriores nem elimina o risco de outro reboot.
+> **Aviso:** esta revisão executa uma cadeia real de exploração de kernel. Pode causar panic, reboot, encerramento de apps e perda de dados. A V11 reiniciou após o trigger, sem UID 0. A `hzh4.2` comprovou UID 0 e reiniciou em `native_cleanup`. A `hzh4.3` reiniciou antes de `native_restore_quiesced`. A `hzh4.4` comprovou UID 0, mas reiniciou depois de `java_root_confirmed` e antes de `java_root_channel_ready`, sem cleanup ou KernelSU. **Não repita essas builds.** A `hzh4.5` elimina o serviço residente no estágio, mas não comprova a causa dos reboots nem estabelece que eles foram corrigidos.
 
 ## Alvo único
 
@@ -27,11 +27,12 @@ Instale o [KernelSU Manager 32601 do port S21](https://github.com/kurtulusakyuz/
 2. Usa somente o `df_self` Android 16/5.4 derivado para HZH4 e o alvo vendor fixo `/vendor/lib64/libstagefright_flacdec.so`, com leitura de capacidade e readback obrigatório.
 3. Prepara um estágio de **1.168 bytes** em `/system/lib64/libbase.so`: hook `android::base::StringPrintf` em `0x17e20`, staging em `0x2bb60` e primeira instrução `0xd104c3ff`.
 4. Mantém o trampoline desarmado durante o settling; arma e dispara somente depois dos preflights e em foreground. A tentativa é única por boot.
-5. Espera o serviço root inline, mas não o trata como root. Um comando com round trip precisa concluir, imprimir `id -u` exatamente `0` e atualizar `dfROOTED`.
-6. Inicia pelo socket um daemon `/system/bin/sh` independente, com FIFO `/dev/dfFC` e readiness exato, repete a prova UID 0 por esse canal, interrompe o tráfego de propriedades e envia SIGSTOP ao worker que ainda executa o estágio. O estado `T` em `/proc/<pid>/status` é obrigatório.
-7. O nativo só inicia a restauração depois do gate Java de worker parado. Se essa prova faltar, mantém `libbase` intacta e falha, inclusive no cleanup por timeout/erro. Após cleanup rc 0, o Java envia SIGKILL, exige a ausência de `/proc/<pid>` e só então permite KernelSU.
-8. Remove evidências KSU antigas com rc comprovado, implanta os assets com `DFKSU_DEPLOY_RC=0`, carrega o `kko` HZH4 com `nokprobe=1 allow_shell=1 nopolicy=1 dpolicy_inject=1`, executa `mrun mounts/services` e rejeita `FAIL`/`WARNING`.
-9. Exige `debug info` com `version: 32601`, `uapi_version: 2` e `lkm: true`, além de `DFKSU_RC=0` e uma nova prova `id -u = 0` posterior à carga.
+5. Posiciona o script antes do trigger. Depois do loader confiável, o próprio worker cria `/dev/dfEX` e executa `execve("/system/bin/sh", ...)` com esse script; não há socket, lançamento em background nem loop de comandos residente em `libbase`.
+6. O daemon cria `/dev/dfFC`, mantém um descritor read-write, publica readiness exato e só então cria `/dev/dfm0`. O primeiro root exige round trip, `id -u` exatamente `0` e `dfROOTED` novo por esse FIFO externo.
+7. Após o UID 0, o Java interrompe o tráfego com `join()` e libera o gate de serviço externo. Desde qualquer marcador `df`, `dfEX` ou `dfm0`, o nativo bloqueia a restauração sem essa prova, inclusive em timeout, perda de foreground ou `execve` parcial/falho.
+8. Antes do cleanup, comandos pelo FIFO precisam comprovar `/dev/dfWB`, SELinux `0` e swappiness `0`. Falha nesses gates bloqueia KernelSU sem apagar o UID 0 já confirmado.
+9. O nativo restaura e verifica trampoline/estágio; o Java repete UID 0 após cleanup rc 0. Só então remove evidências KSU antigas, implanta os assets com `DFKSU_DEPLOY_RC=0` e carrega o `kko` HZH4 com `nokprobe=1 allow_shell=1 nopolicy=1 dpolicy_inject=1`, seguido de `mrun mounts/services`.
+10. Exige `debug info` com `version: 32601`, `uapi_version: 2` e `lkm: true`, além de `DFKSU_RC=0` e outra prova `id -u = 0` posterior à carga.
 
 `/proc/modules` é apenas um sinal preliminar. Nenhum marcador, fase, pacote instalado ou arquivo em `/data` ativa sozinho o estado de sucesso.
 
@@ -40,7 +41,7 @@ Instale o [KernelSU Manager 32601 do port S21](https://github.com/kurtulusakyuz/
 - **Falha antes do root:** nenhum root é declarado; a fase persistida ajuda a localizar um reboot.
 - **Root-only:** UID 0 foi confirmado, mas a restauração não foi confirmada. A prova de root permanece no journal e o KernelSU não é iniciado.
 - **Cleanup-only:** UID 0 e a restauração foram confirmados, mas o deploy, o LKM, os mounts, o `debug info` ou a segunda identidade falharam. A tela usa estado de atenção e informa **KernelSU não confirmado**.
-- **Root + KernelSU:** as identidades UID 0 exigidas, o descarte do worker e a tupla 32601/UAPI 2/LKM foram confirmados no processo.
+- **Root + KernelSU:** as identidades UID 0 exigidas, a restauração e a tupla 32601/UAPI 2/LKM foram confirmados no processo.
 
 Após morte/reinício do processo, marcadores antigos não reativam esses estados. Não repita a cadeia no mesmo boot.
 
@@ -82,7 +83,8 @@ Arquivos principais:
 
 ```text
 android/app/src/main/jni/exp_hzh4.c          executor nativo HZH4
-android/app/src/main/jni/libbase_hzh4.S      estágio compacto de 1168 bytes
+android/app/src/main/jni/libbase_hzh4.S      estágio compacto com exec direto
+android/app/src/main/assets/hzh4-root-daemon.sh daemon FIFO fora do estágio
 android/app/src/main/assets/hzh4-ksu-load.sh loader pós-root com prova rigorosa
 android/app/src/main/java/df/root/           transporte, evidência e journal
 scripts/build_hzh4_port.py                   derivação vermagic-only

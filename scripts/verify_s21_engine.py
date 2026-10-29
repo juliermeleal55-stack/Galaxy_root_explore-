@@ -108,23 +108,32 @@ def main() -> None:
         "/vendor/bin/insmod", "u:r:vendor_modprobe:s0",
         "O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC", "SYS_getuid", "SYS_gettid",
         "CLONE_CHILD_SETTID | CLONE_CHILD_CLEARTID | SIGCHLD",
-        "SYS_socket", "SYS_bind", "SYS_listen", "SYS_execve",
-    ], "compact stage")
+        'exec_marker:      .asciz "/dev/dfEX"',
+        'sh_path:          .asciz "/system/bin/sh"',
+        'daemon_path:      .asciz "/data/user_de/0/br.org.galaxyrootexplore/f"',
+        "mov x8, #SYS_wait4", "mov x8, #SYS_execve",
+    ], "compact direct-exec stage")
     forbid(shell, [
         "/dev/dfP0", "/dev/dfH", "/dev/dfPROBE", "/dev/dfROOTED",
         "/dev/dfr0", "/dev/dfr1", "/dev/dfC1", "/dev/dfC2",
         "/dev/dfG0", "/dev/dfX0", "/dev/dfE1", "/dev/dfWB",
-        "/dev/dfSK", "/dev/dfBT", "/dev/dfLI", "SYS_init_module",
-        "SYS_finit_module", "kernelsu", "ksud",
-    ], "compact stage")
+        "/dev/dfSK", "/dev/dfBT", "/dev/dfLI", "/dev/dfm0", "/dev/dfws",
+        "/dev/.sud", "SYS_init_module", "SYS_finit_module", "kernelsu", "ksud",
+        "SYS_socket", "SYS_bind", "SYS_listen", "SYS_accept", "SYS_connect",
+        "SYS_setsid", "dash_c", "sh -c", "worker_pid_file", "/dev/dfWPID",
+    ], "compact direct-exec stage")
     markers = set(re.findall(r'\.asciz\s+"(/dev/[^"\n]+)"', shell))
-    if markers != {"/dev/df", "/dev/dfm0", "/dev/dfws", "/dev/.sud"}:
+    if markers != {"/dev/df", "/dev/dfEX"}:
         fail(f"compact stage marker set differs: {sorted(markers)}")
     ordered(shell, ["mov x8, SYS_getuid", "mov x8, SYS_gettid", "adr x1, mutex_file"],
             "uid/tid gate")
-    if shell.index("adr x1, mk_m0") < shell.index("mov x8, #SYS_listen"):
-        fail("dfm0 must be emitted only after listen")
-    forbid(shell, ["worker_pid_file", "/dev/dfWPID"], "fixed-size stage without PID publication")
+    ordered(shell, [
+        "mov x8, #SYS_wait4", "ldr w1, [sp, 20]", "cbnz w1, worker_cleanup",
+        "adr x1, exec_marker", "adr x0, sh_path", "adr x0, daemon_path",
+        "mov x8, #SYS_execve", "mov x0, #127",
+    ], "worker direct exec after trusted loader")
+    if shell.count("mov x8, #SYS_execve") != 2:
+        fail("stage must contain only the trusted-loader and worker-daemon execve calls")
     if shell.index("b libbase_hzh4_first_inst_copy") > shell.index(".org 1160, 0"):
         fail("return path must branch over the unreachable stage padding")
     ordered(shell, [
@@ -151,22 +160,25 @@ def main() -> None:
         "@phase native_hook_armed", "@phase native_dfself_broker_trigger",
         "native_daemon_ready", "@phase native_cleanup",
         "@phase native_restore_trampoline", "@phase native_restore_trampoline_verified",
-        "@phase native_restore_quiesced", "@phase native_stage_worker_guard",
-        "@phase native_stage_worker_stopped", "g_stage_worker_stopped",
-        "nativeMarkStageWorkerStopped", 'access("/dev/dfm0", F_OK)',
-        'access("/dev/.sud", F_OK)',
+        "@phase native_restore_quiesced", "@phase native_root_service_guard",
+        "@phase native_root_service_external", "g_root_service_external",
+        "nativeMarkRootServiceExternal", 'access("/dev/df", F_OK)',
+        'access("/dev/dfEX", F_OK)', 'access("/dev/dfm0", F_OK)',
         "@phase native_restore_shellcode",
         "@phase native_restore_shellcode_verified", "@phase native_cleanup_complete",
         "int cleanup_rc = restore_hook", "if (rc == 0) rc = 5",
         "report_insmod_error", "st.st_mtime < trigger_time",
-        "inline root service listening; id still unproven",
+        "external FIFO root service ready; id still unproven",
+        "worker entered direct exec; external uid still unproven", "native_worker_exec",
         "libbase uid/tid gate passed; mutex acquired",
         "window_abort_requested", "createOrphanProcess",
     ], "native executor")
     forbid(native, [
         "strncpy(libbase_hzh4_ko_target", "libbase_hzh4_ko_target[63]",
         "native_sud_exec", "native_fullclone", "jstring sudPath",
-        "module_vermagic", "loadKsu", "ksud", "kko",
+        "nativeMarkStageWorkerStopped", "g_stage_worker_stopped",
+        "native_stage_worker_guard", "native_stage_worker_stopped", "/dev/.sud",
+        "SIGSTOP", "SIGKILL", "module_vermagic", "loadKsu", "ksud", "kko",
     ], "native executor")
     images = re.findall(r'\.incbin \\"ko/([^\"]+)\\"', native)
     if images != ["dirtyfrag-android16-5.4.ko"]:
@@ -191,20 +203,27 @@ def main() -> None:
     marker_array = native[native.index("} markers[] = {"):native.index("int seen[", native.index("} markers[] = {"))]
     forbid(marker_array, ["dfP0", "dfH", "dfr0", "dfr1", "dfSK", "dfBT", "dfLI"],
            "compact marker polling")
-    require(marker_array, ['"/dev/dfm0"', '"/dev/df"'], "compact marker polling")
+    require(marker_array, ['"/dev/dfm0"', '"/dev/dfEX"', '"/dev/df"'],
+            "compact marker polling")
+    require(native, [
+        'int early_external_exec = has_marker("/dev/dfEX")',
+        "|| early_external_exec || early_daemon || early_rooted",
+    ], "same-boot direct-exec marker guard")
     poll = native[native.index("for (int elapsed = 0; elapsed < 30000;"):]
     marker_loop = poll.index("for (size_t j")
     if "usleep(" in poll[:marker_loop]:
         fail("marker polling must run once before sleeping")
     restoration = native[native.index("static int restore_hook"):native.index("static void fadvise_drop")]
     ordered(restoration, [
-        "@phase native_stage_worker_guard", "if (!g_stage_worker_stopped)",
-        "@phase native_stage_worker_stopped", "@phase native_restore_trampoline",
+        'access("/dev/df", F_OK)', 'access("/dev/dfEX", F_OK)',
+        'access("/dev/dfm0", F_OK)', "@phase native_root_service_guard",
+        "if (!g_root_service_external)", "keeping libbase untouched", "return -1",
+        "@phase native_root_service_external", "@phase native_restore_trampoline",
         "patch_checked(r->lib, (char *)r->tramp_orig",
         "@phase native_restore_trampoline_verified", "usleep(250000)",
         "@phase native_restore_quiesced", "@phase native_restore_shellcode",
         "patch_checked(r->lib, r->shell_orig", "@phase native_restore_shellcode_verified",
-    ], "disarmed native restoration")
+    ], "external-service native restoration")
     if "patch_file_cbc" in restoration:
         fail("native restoration must use verified patch_checked writes")
     ordered(native, [
@@ -220,12 +239,13 @@ def main() -> None:
         "VendorTarget.HZH4_PATH", "confirmRootUid", "sudShellExact",
         "RootEvidence.isZero(output)", 'new File("/dev/dfROOTED")',
         "markerBefore", "freshMarker", "RootSession.rootUidConfirmed = true",
-        "prepareRootChannelAndSuspendWorker", "disposeStageWorker", "writeRootCommand",
-        "RootSession.rootChannelReady", "RootSession.stageWorkerStopped",
-        "RootSession.stageWorkerDisposed", "nativeMarkStageWorkerStopped",
-        "hzh4-root-daemon.sh", "/system/bin/setsid /system/bin/sh", "android.system.Os.open",
-        "kill -STOP", "kill -KILL", "grep -q '^State:.*T'", "readStageWorkerPid",
-        "getPeerCredentials()", "android.net.Credentials", "RootEvidence.isRootChannelReady",
+        "attachRootChannel", "completeRootBootstrap", "writeRootCommand",
+        "RootSession.rootChannelReady", "RootSession.rootServiceExternal",
+        "nativeMarkRootServiceExternal", 'stageAsset(ctx, reporter, "hzh4-root-daemon.sh", "f", false)',
+        'ROOT_FIFO = "/dev/dfFC"', 'ROOT_FIFO_READY = "/dev/dfFR"',
+        "android.system.Os.open", "RootEvidence.isRootChannelReady",
+        "lastShellOutput", "exactZeroCommand", 'cat /sys/fs/selinux/enforce',
+        'cat /proc/sys/vm/swappiness', '[ -e /dev/dfWB ]',
         "id -u >/dev/dfOUT 2>&1&&[", "echo R>/dev/dfROOTED;echo D>/dev/dfD",
         "loadKsu", "stageAsset", "hzh4-ksu-load.sh", "CLEAR_KSU_EVIDENCE_COMMAND",
         "rm -f /dev/dfKsu*>/dev/dfOUT", "RootEvidence.isKsuDeployRcZero",
@@ -234,6 +254,10 @@ def main() -> None:
     ], "Java runner")
     forbid(runner, [
         "probeSud", "readSudrc", 'System.loadLibrary("exp")', "/proc/modules",
+        "prepareRootChannelAndSuspendWorker", "disposeStageWorker", "stageWorkerStopped",
+        "stageWorkerDisposed", "nativeMarkStageWorkerStopped", "setsid", "kill -STOP",
+        "kill -KILL", "readStageWorkerPid", "getPeerCredentials", "android.net.Credentials",
+        "LocalSocket", "SocketChannel", "/dev/.sud", "stopTraffic[",
     ], "Java runner")
     if runner.count("traffic.start()") != 1:
         fail("property traffic must have exactly one gated start")
@@ -249,53 +273,51 @@ def main() -> None:
     require(runner, [
         "finally {\n            stopPropertyTrafficAndWait();\n            transform.close();",
     ], "traffic stopped before IPsec teardown")
-    forbid(runner, ["stopTraffic["], "retired property-traffic flag")
-    prepare = runner[runner.index("public static boolean prepareRootChannelAndSuspendWorker"):
-                     runner.index("/** Called only after native cleanup rc=0", runner.index("public static boolean prepareRootChannelAndSuspendWorker"))]
-    ordered(prepare, [
-        "stageAsset", "exactZeroCommand", "rm -f /dev/dfFR /dev/dfFRC",
-        "sudShell(reporter, start", "RootEvidence.isRootChannelReady",
-        "RootSession.rootChannelReady = true", "confirmRootUid(reporter)",
-        "stopPropertyTrafficAndWait();", "readStageWorkerPid()", "kill -STOP",
-        "grep -q '^State:.*T'", "if (!stopped) return false;",
-        "nativeMarkStageWorkerStopped();", "RootSession.stageWorkerStopped = true",
-    ], "FIFO transfer and stopped-worker proof")
-    dispose = runner[runner.index("public static boolean disposeStageWorker"):
-                     runner.index("public static boolean loadKsu", runner.index("public static boolean disposeStageWorker"))]
-    ordered(dispose, [
-        "RootSession.stageWorkerStopped", "kill -KILL", "[ ! -d /proc/",
-        "if (!gone) return false;", "RootSession.stageWorkerDisposed = true",
-    ], "post-cleanup worker disposal")
+    ordered(runner, [
+        'stageAsset(ctx, reporter, "hzh4-root-daemon.sh", "f", false)',
+        "nativeRunAll(gatedReporter",
+    ], "stage trusted FIFO script before arming the native chain")
+    attach = runner[runner.index("public static boolean attachRootChannel"):
+                    runner.index("public static boolean completeRootBootstrap")]
+    ordered(attach, [
+        "RootSession.rootChannelReady = false", "RootSession.rootServiceExternal = false",
+        "RootSession.foreground", "RootEvidence.isRootChannelReady(readDeviceText(ROOT_FIFO_READY))",
+        "if (!ready)", "RootSession.rootChannelReady = true", "java_root_channel_ready",
+    ], "external FIFO attach")
+    bootstrap = runner[runner.index("public static boolean completeRootBootstrap"):
+                       runner.index("public static boolean loadKsu")]
+    ordered(bootstrap, [
+        "if (!RootSession.rootChannelReady || !RootSession.rootUidConfirmed)",
+        "if (!RootSession.foreground)", "stopPropertyTrafficAndWait();",
+        "nativeMarkRootServiceExternal();",
+        "RootSession.rootServiceExternal = true", "java_root_service_external",
+        '"[ -e /dev/dfWB ]', '"cat /sys/fs/selinux/enforce',
+        '"cat /proc/sys/vm/swappiness',
+        "if (!writebackClosed || !selinuxPermissive || !swappinessZero) return false;",
+        "java_root_environment",
+    ], "external root proof and df_self environment gates")
+    write_command = runner[runner.index("private static void writeRootCommand"):
+                           runner.index("private static boolean sudShellInternal")]
+    ordered(write_command, [
+        "if (!RootSession.rootChannelReady)", "android.system.Os.open",
+        "ROOT_FIFO", "android.system.OsConstants.O_WRONLY",
+    ], "FIFO-only root command transport")
     identity = re.search(r'ROOT_IDENTITY_COMMAND =\s*\n?\s*"([^"]*(?:\\"[^"]*)*)"', runner)
     if not identity:
         fail("identity command is missing")
     identity_command = identity.group(1).replace('\\"', '"')
     if len(identity_command.encode("utf-8")) > 95:
-        fail("identity command exceeds the 96-byte socket buffer")
+        fail("identity command exceeds the reviewed compact-command budget")
     cleanup = re.search(r'CLEAR_KSU_EVIDENCE_COMMAND =\s*\n?\s*"([^"]+)"', runner)
     if not cleanup:
         fail("KernelSU evidence cleanup command is missing")
     if len(cleanup.group(1).encode("utf-8")) > 95:
-        fail("KernelSU cleanup command exceeds the 96-byte socket buffer")
-    app_dir = "/data/user_de/0/br.org.galaxyrootexplore"
-    channel_clear = "rm -f /dev/dfFR /dev/dfFRC >/dev/dfOUT 2>&1&&echo 0>>/dev/dfOUT;echo D>/dev/dfD"
-    channel_start = f"/system/bin/setsid /system/bin/sh {app_dir}/f >/dev/dfFL 2>&1&"
-    if len(channel_clear.encode("utf-8")) > 95 or len(channel_start.encode("utf-8")) > 95:
-        fail("FIFO clear/launch command exceeds the 96-byte socket buffer")
-    for pid in (99, 4194304):
-        worker_commands = [
-            f"kill -STOP {pid} >/dev/dfOUT 2>&1&&echo 0>>/dev/dfOUT;echo D>/dev/dfD",
-            f"grep -q '^State:.*T' /proc/{pid}/status>/dev/dfOUT 2>&1&&echo 0>>/dev/dfOUT;echo D>/dev/dfD",
-            f"kill -KILL {pid} >/dev/dfOUT 2>&1&&echo 0>>/dev/dfOUT;echo D>/dev/dfD",
-            f"[ ! -d /proc/{pid} ]>/dev/dfOUT 2>&1&&echo 0>>/dev/dfOUT;echo D>/dev/dfD",
-        ]
-        if any(len(command.encode("utf-8")) > 95 for command in worker_commands):
-            fail("worker lifecycle command exceeds the 96-byte command buffer")
+        fail("KernelSU cleanup command exceeds the reviewed compact-command budget")
     load = runner[runner.index("public static boolean loadKsu"):]
     ordered(load, [
-        "if (!RootSession.rootUidConfirmed)", "stageAsset",
+        "if (!RootSession.rootUidConfirmed || !RootSession.rootServiceExternal)", "stageAsset",
         "sudShellExact(reporter, CLEAR_KSU_EVIDENCE_COMMAND",
-        "RootEvidence.isZero(readDeviceText", 'sudShell(reporter, "sh " + appDir + "/deploy.sh"',
+        "RootEvidence.isZero(lastShellOutput)", 'sudShell(reporter, "sh " + appDir + "/deploy.sh"',
         "RootEvidence.isKsuDeployRcZero", "RootSession.foreground",
         'sudShell(reporter, "sh /data/adb/ksu/hzh4-ksu-load.sh"',
         "RootEvidence.isKsuRcZero", "RootEvidence.isKsuInfo",
@@ -316,27 +338,36 @@ def main() -> None:
 
     plugin = text(JAVA / "br/org/galaxyrootexplore/RootEnginePlugin.java")
     require(plugin, [
-        'new File("/dev/dfm0")', 'new File("/dev/.sud")',
+        'new File("/dev/dfm0")', '"/dev/dfEX"', '"/dev/dfFC"', '"/dev/dfFR"',
+        "ExploitRunner.attachRootChannel(reporter)", "java_daemon_fifo",
         "ExploitRunner.confirmRootUid(reporter)", "java_root_identity",
-        "java_root_confirmed", "java_native_restored", "java_kernelsu_confirmed",
-        "prepareRootChannelAndSuspendWorker", "disposeStageWorker",
+        "java_root_confirmed", "java_native_restored", "java_cleanup_root_confirmed",
+        "java_kernelsu_confirmed",
+        "ExploitRunner.completeRootBootstrap(reporter)",
         "java_cleanup_only", "java_complete", "AttemptJournal", "interruptedPhase",
         "requireForeground", "RootTarget.evaluate", "Build.VERSION.SECURITY_PATCH",
         "isCompatibleManagerInstalled", "MANAGER_VERSION", '"root-only"', '"cleanup-only"',
-        "RootSession.rootUidConfirmed",
+        "RootSession.rootUidConfirmed", "RootSession.rootServiceExternal = false",
         "RootSession.kernelSuConfirmed",
     ], "Java controller")
-    forbid(plugin, ["startShizuku", "moe.shizuku", "probeSud"],
-           "Java controller")
+    forbid(plugin, [
+        "startShizuku", "moe.shizuku", "probeSud", "prepareRootChannelAndSuspendWorker",
+        "disposeStageWorker", "stageWorkerStopped", "stageWorkerDisposed", "/dev/.sud",
+    ], "Java controller")
     ordered(plugin, [
+        "ExploitRunner.attachRootChannel(reporter)",
+        'ExploitRunner.checkpoint(reporter, "java_root_identity")',
         "ExploitRunner.confirmRootUid(reporter)",
         'ExploitRunner.checkpoint(reporter, "java_root_confirmed")',
-        "ExploitRunner.prepareRootChannelAndSuspendWorker(context, reporter)",
+        "ExploitRunner.completeRootBootstrap(reporter)",
         "ExploitRunner.closeWindow()", "exploit.get(310, TimeUnit.SECONDS)",
         'ExploitRunner.checkpoint(reporter, "java_native_restored")',
-        "ExploitRunner.disposeStageWorker(reporter)",
+        "O daemon externo não confirmou uid=0 depois da restauração.",
+        'ExploitRunner.checkpoint(reporter, "java_cleanup_root_confirmed")',
         "ExploitRunner.loadKsu(context, reporter)",
-    ], "root/restore/KernelSU order")
+    ], "external root/restore/post-cleanup/KernelSU order")
+    if plugin.count("ExploitRunner.confirmRootUid(reporter)") != 2:
+        fail("controller must prove uid=0 before restoration and again after cleanup")
     final_start = plugin.index("if (chainCompleted) {", plugin.index("private void runChain"))
     final_result = plugin[final_start:plugin.index("running = false;", final_start)]
     ordered(final_result, [
@@ -396,11 +427,19 @@ def main() -> None:
     root_daemon = text(ASSETS / "hzh4-root-daemon.sh")
     require(root_daemon, [
         "/system/bin/sh", "F=/dev/dfFC", "R=/dev/dfFR", "RC=/dev/dfFRC",
-        "mkfifo \"$F\"", "chmod 0666 \"$F\"", "exec 3<>\"$F\"",
-        "echo 'READY=1' > \"$R\"", "while IFS= read -r cmd <&3",
-        "/system/bin/sh -c \"$cmd\"", "DFROOT_CHANNEL_RC=",
+        "M=/dev/dfm0", "L=/dev/dfFL", "mkfifo \"$F\"", "chmod 0666 \"$F\"",
+        "exec 3<>\"$F\"", "echo 'READY=1' > \"$R\"", "echo 1 > \"$M\"",
+        "while IFS= read -r cmd <&3", "/system/bin/sh -c \"$cmd\"",
+        "DFROOT_CHANNEL_RC=", 'rm -f "$R" "$M"',
     ], "persistent root FIFO daemon")
-    forbid(root_daemon, ["mprotect", "mmap", "/data/local/tmp"], "persistent root FIFO daemon")
+    forbid(root_daemon, [
+        "mprotect", "mmap", "/data/local/tmp", "setsid", "nohup", "/dev/.sud",
+    ], "persistent root FIFO daemon")
+    ordered(root_daemon, [
+        'rm -f "$F" "$R" "$RC" "$M"', 'mkfifo "$F"', 'chmod 0666 "$F"',
+        'exec 3<>"$F"', 'echo \'READY=1\' > "$R"', 'echo 1 > "$M"',
+        'while IFS= read -r cmd <&3',
+    ], "FIFO readiness before daemon-ready publication")
 
     journal = text(JAVA / "df/root/AttemptJournal.java")
     require(journal, [
@@ -419,13 +458,28 @@ def main() -> None:
            "Android manifest")
 
     package = json.loads(text(ROOT / "package.json"))
-    if package["version"] != "0.3.12-hzh4.4":
-        fail("package version is not the HZH4 V12 worker-lifecycle revision")
+    if package["version"] != "0.3.12-hzh4.5":
+        fail("package version is not the HZH4 V12 direct-exec revision")
     require(text(ROOT / "android/app/build.gradle"),
-            ["versionCode 19", 'versionName "0.3.12-hzh4.4"'], "Android version")
+            ["versionCode 20", 'versionName "0.3.12-hzh4.5"'], "Android version")
+    workflow = text(ROOT / ".github/workflows/validate.yml")
+    require(workflow, [
+        "RELEASE_TAG: v0.3.12-hzh4.5", "Galaxy-Root-Explore-0.3.12-hzh4.5-debug.apk",
+        'execve("/system/bin/sh", ...)', "`dfWB`, SELinux `0` e swappiness `0`",
+        "não a repita", "ainda não foi validada fisicamente",
+    ], "release version and experimental warning")
+    lock = json.loads(text(ROOT / "package-lock.json"))
+    if lock["version"] != package["version"] or lock["packages"][""]["version"] != package["version"]:
+        fail("package-lock version differs from package.json")
     ui = text(ROOT / "src/pages/OneClickRootPage.tsx")
-    require(ui, ["ROOT_MANAGER_URL", "KERNELSU NÃO CONFIRMADO", "32601/UAPI 2"],
-            "minimal UI")
+    require(ui, [
+        "ROOT_MANAGER_URL", "KERNELSU NÃO CONFIRMADO", "32601/UAPI 2",
+        "0.3.12-hzh4.5", "java_daemon_fifo", "java_root_service_external",
+        "java_root_environment", "java_cleanup_root_confirmed", "native_root_service_guard",
+    ], "minimal UI")
+    forbid(ui, [
+        "java_daemon_socket", "java_stage_worker", "native_stage_worker", "SIGSTOP", "SIGKILL",
+    ], "minimal UI")
     catalog = text(ROOT / "src/data/methods.ts")
     require(catalog, [
         "supportedModels: ['SM-G990E']", "supportedCodenames: ['r9s']",
@@ -460,7 +514,7 @@ def main() -> None:
 
     print(f"HZH4 V12 static invariants verified with upstream {commit[:12]}.")
     print("KernelSU assets are pinned to 32601/UAPI 2; root and KernelSU have separate proof gates.")
-    print("Static checks add no physical evidence; hzh4.4 worker lifecycle, restoration and KernelSU remain unvalidated.")
+    print("Static checks add no physical evidence; hzh4.5 direct exec, restoration and KernelSU remain unvalidated.")
 
 
 if __name__ == "__main__":

@@ -111,9 +111,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: v0.3.12-hzh4.4
-      RELEASE_TITLE: 'Galaxy Root Explore 0.3.12-hzh4.4 — S21 FE HZH4 V12'
-      APK_NAME: Galaxy-Root-Explore-0.3.12-hzh4.4-debug.apk
+      RELEASE_TAG: v0.3.12-hzh4.5
+      RELEASE_TITLE: 'Galaxy Root Explore 0.3.12-hzh4.5 — S21 FE HZH4 V12'
+      APK_NAME: Galaxy-Root-Explore-0.3.12-hzh4.5-debug.apk
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -132,9 +132,9 @@ jobs:
           cat > notes.md <<'EOF'
           ## Galaxy S21 FE HZH4 V12 — pré-lançamento experimental
 
-          Build exclusivo para **SM-G990E/r9s**, com DirtyFrag, serviço root inline, KernelSU pós-root e log privado recuperável. A interface mínima e o crédito `By:Julier` são preservados.
+          Build exclusivo para **SM-G990E/r9s**, com DirtyFrag, worker que sai de `libbase` por `execve`, daemon FIFO, KernelSU pós-root e log privado recuperável. A interface mínima e o crédito `By:Julier` são preservados.
 
-          > **Risco:** esta cadeia executa exploração real de kernel e pode causar panic, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita. A `hzh4.3` reiniciou antes de `native_restore_quiesced` e não deve ser repetida. A `hzh4.4` altera o ciclo de vida do worker, mas ainda não foi validada fisicamente nem comprova a causa desse reboot.
+          > **Risco:** esta cadeia executa exploração real de kernel e pode causar panic, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita. A `hzh4.4` comprovou UID 0, mas reiniciou depois de `java_root_confirmed` e antes de `java_root_channel_ready`; não a repita. A `hzh4.5` muda a arquitetura, porém ainda não foi validada fisicamente nem comprova correção do reboot.
 
           ### Alvo obrigatório
 
@@ -151,16 +151,17 @@ jobs:
 
           - staging `libbase::StringPrintf` de 1.168 bytes, com preflight, backup, readback, settling desarmado e trigger único;
           - somente o `df_self` Android 16/5.4 HZH4 no executor;
-          - root declarado somente após round trip e `id -u` exatamente `0`;
-          - daemon `/system/bin/sh` independente, FIFO com readiness exato e nova prova UID 0 antes do cleanup;
-          - tráfego de propriedades interrompido com `join()`, SIGSTOP e estado `T` do worker antes da restauração; sem esse gate, o estágio permanece intacto e o nativo falha;
-          - trampoline restaurado/verificado, quiescência de 250 ms desarmada e estágio restaurado/verificado; SIGKILL e ausência de `/proc/<pid>` somente depois de cleanup rc 0, antes do KernelSU;
+          - script posicionado antes do trigger; após o loader, o worker cria `/dev/dfEX` e faz `execve("/system/bin/sh", ...)`, sem socket, lançamento em background ou loop residente no estágio;
+          - FIFO `/dev/dfFC` e readiness exato são publicados antes de `/dev/dfm0`; root é declarado somente após round trip e `id -u` exatamente `0` por esse canal externo;
+          - tráfego de propriedades interrompido com `join()` após o primeiro UID 0; o gate nativo exige a prova externa desde qualquer estado `df`/`dfEX`/`dfm0`, mantendo `libbase` intacta em transição parcial;
+          - `dfWB`, SELinux `0` e swappiness `0` são obrigatórios antes do cleanup; falha nesses gates bloqueia KernelSU sem apagar a prova UID 0;
+          - trampoline e estágio restaurados/verificados, nova identidade UID 0 após cleanup rc 0 e só então tentativa de KernelSU;
           - `kko` HZH4 derivado somente por vermagic, com SHA-256 `3fdc5c2d9e3e06ea0911d4452e9741d63f9883cb2dd4dbf731e9563b86fec4ae`;
           - deploy com RC próprio zero, mounts/services e `debug info` com **32601/UAPI 2/LKM**, RC novo zero e segunda identidade UID 0;
           - **root-only** quando UID 0 existe sem cleanup confirmado, **cleanup-only** quando root+cleanup existem sem KernelSU, e **complete** somente após todas as provas;
           - sem autoboot, com uma tentativa por boot e journal recuperável.
 
-          **A V11 reiniciou após o trigger, sem root. Não a repita.** A `hzh4.2` comprovou UID 0 e reiniciou em `native_cleanup`. A `hzh4.3` comprovou UID 0 e o trampoline restaurado/verificado, mas reiniciou antes de `native_restore_quiesced`. Não repita essas builds. A `hzh4.4` ainda não comprovou FIFO, parada/descarte, cleanup ou KernelSU em hardware. Compilação, hashes e testes estáticos não comprovam segurança física.
+          **A V11 reiniciou após o trigger, sem root. Não a repita.** A `hzh4.2` comprovou UID 0 e reiniciou em `native_cleanup`. A `hzh4.3` comprovou UID 0 e o trampoline restaurado/verificado, mas reiniciou antes de `native_restore_quiesced`. A `hzh4.4` comprovou UID 0 e reiniciou antes do FIFO externo, sem cleanup ou KernelSU. Não repita essas builds. Compilação, hashes e testes estáticos da `hzh4.5` não comprovam segurança física.
 
           ### Instalação, uso e recuperação
 
