@@ -1,6 +1,6 @@
-# Engine HZH4 V12 — 0.3.12-hzh4.6
+# Engine HZH4 V12 — 0.3.12-hzh4.7
 
-Documento do executor para **SM-G990E / r9s / G990EXXSOHZH4**, Android **16/API 36**, patch **2026-08-05** e kernel **`5.4.242-32179049-abG990EXXSOHZH4`**. A `hzh4.5` comprovou exec direto, FIFO e UID 0, mas reiniciou após o primeiro gate `dfWB`, sem cleanup ou KernelSU; não a repita. A `hzh4.6` bloqueia qualquer divergência de primeira rodada e recupera `dfs:` com checkpoints separados, ainda sem validação física ou causa comprovada dos reboots.
+Documento do executor para **SM-G990E / r9s / G990EXXSOHZH4**, Android **16/API 36**, patch **2026-08-05** e kernel **`5.4.242-32179049-abG990EXXSOHZH4`**. A `hzh4.6` comprovou readbacks limpos, exec direto, FIFO e UID 0, mas travou em tela azul com último checkpoint `java_dfself_selinux`, antes do cleanup, e exigiu reset manual (`MP/PINRESET`); não a repita. A `hzh4.7` antecipa a restauração para logo depois da primeira identidade e mantém os gates `df_self` somente após cleanup, ainda sem validação física ou causa comprovada do travamento.
 
 ## Gates obrigatórios
 
@@ -28,7 +28,9 @@ O app posiciona `hzh4-root-daemon.sh` antes do trigger. Depois que o loader conf
 
 Cada verificação executa uma linha com `/system/bin/sh -c`, exige completion novo, saída `id -u` exatamente `0` e atualização de `dfROOTED`. `RootSession.rootUidConfirmed` só é definido após esse round trip pelo FIFO externo. Em seguida o tráfego de propriedades é interrompido com `join()` e `nativeMarkRootServiceExternal()` libera somente o gate de saída do estágio.
 
-O gate nativo fica no início do cleanup e observa `df`, `dfEX` e `dfm0`: qualquer worker ou transição sem a prova externa impede a restauração e produz retorno diferente de zero, inclusive em timeout/erro. Antes dos gates `df_self`, o Java captura as últimas 40 linhas de `dmesg | grep -E 'dfs:|denied'` como diagnóstico auxiliar; isso não aceita root nem deslocamento de zram sem os comandos exatos. SELinux `0`, swappiness `0` e `/dev/dfWB` são verificados em checkpoints separados; falha preserva o UID 0 e impede a carga. Com o gate aprovado, a restauração usa `patch_checked`: primeiro o trampoline, depois uma quiescência de 250 ms **com o hook já desarmado** e por fim o estágio original. Após `native_cleanup_complete` e rc 0, o Java repete a identidade UID 0 antes do deploy/loader.
+O gate nativo fica no início do cleanup e observa `df`, `dfEX` e `dfm0`: qualquer worker ou transição sem a prova externa impede a restauração e produz retorno diferente de zero, inclusive em timeout/erro. Na `hzh4.7`, o primeiro UID 0 chama `prepareRootRestoration`, interrompe o tráfego e fecha imediatamente a janela nativa; nenhum `dmesg` ou gate é executado nesse intervalo. A restauração usa `patch_checked`: primeiro o trampoline, depois uma quiescência de 250 ms **com o hook já desarmado** e por fim o estágio original. Após `native_cleanup_complete` e rc 0, o Java repete a identidade UID 0.
+
+Somente depois dessa segunda identidade, `verifyRootEnvironment` captura as últimas 40 linhas de `dmesg | grep -E 'dfs:|denied'` como diagnóstico auxiliar. SELinux `0`, swappiness `0` e `/dev/dfWB` são então verificados em checkpoints separados e continuam obrigatórios antes do KernelSU; falha preserva as provas anteriores e impede a carga. O verificador estático rejeita comandos `df_self` entre `java_root_confirmed` e `java_native_restored`, impedindo regressão à ordem da hzh4.6.
 
 ## Carga e evidência de KernelSU
 
@@ -67,4 +69,4 @@ O log `hzh4-attempt.log` é privado, anexado continuamente e sincronizado nas fa
 
 ## Verificação automatizada
 
-`npm run verify:engine` exige hashes, assets byte-idênticos, derivação determinística, gates Android 16, executor único, layout do assembly, `execve` direto, FIFO desde a primeira identidade, gates `df_self`, ordem root→restauração→nova identidade→KernelSU, parser estrito, journal `root-only`/`cleanup-only` e ausência de autoboot. A CI também compila o APK e executa os testes Android. Nada disso substitui uma tentativa controlada no aparelho exato.
+`npm run verify:engine` exige hashes, assets byte-idênticos, derivação determinística, gates Android 16, executor único, layout do assembly, `execve` direto, FIFO desde a primeira identidade, ordem root→restauração→nova identidade→gates `df_self`→KernelSU, parser estrito, journal `root-only`/`cleanup-only` e ausência de autoboot. A CI também compila o APK e executa os testes Android. Nada disso substitui uma tentativa controlada no aparelho exato.

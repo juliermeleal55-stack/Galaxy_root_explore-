@@ -1,8 +1,8 @@
 # Galaxy Root Explore — S21 FE HZH4 V12
 
-`0.3.12-hzh4.6` · `versionCode 21` · **experimental; divergência estrita e diagnóstico `df_self`, ainda sem validação física**
+`0.3.12-hzh4.7` · `versionCode 22` · **experimental; restauração imediata após UID 0, ainda sem validação física**
 
-> **Aviso:** esta revisão executa uma cadeia real de exploração de kernel. Pode causar panic, reboot, encerramento de apps e perda de dados. A `hzh4.5` comprovou exec direto, FIFO, UID 0 e `java_root_service_external`, mas reiniciou após o primeiro gate `dfWB`, com saída vazia e sem cleanup ou KernelSU. **Não repita essa build nem as anteriores.** A `hzh4.6` bloqueia divergências iniciais e melhora o diagnóstico, mas não comprova a causa dos reboots nem estabelece que foram corrigidos.
+> **Aviso:** esta revisão executa uma cadeia real de exploração de kernel. Pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. A `hzh4.6` comprovou readbacks limpos, exec direto, FIFO, UID 0 e `java_root_service_external`, mas travou em tela azul com último checkpoint `java_dfself_selinux`, antes do cleanup, e exigiu reset manual. **Não repita essa build nem as anteriores.** A `hzh4.7` restaura `libbase` antes dos comandos de diagnóstico/gates, mas ainda não comprova a causa do travamento nem estabelece que foi corrigido.
 
 ## Alvo único
 
@@ -29,9 +29,9 @@ Instale o [KernelSU Manager 32601 do port S21](https://github.com/kurtulusakyuz/
 4. Inclui crash_dump, vendor e libbase no mesmo medidor de primeira rodada e bloqueia a armação diante de **qualquer** divergência. Uma rodada posterior limpa comprova o alvo final, não a ausência de efeitos colaterais da escrita anterior. O trampoline permanece desarmado no settling e a tentativa é única por boot.
 5. Posiciona o script antes do trigger. Depois do loader confiável, o próprio worker cria `/dev/dfEX` e executa `execve("/system/bin/sh", ...)` com esse script; não há socket, lançamento em background nem loop de comandos residente em `libbase`.
 6. O daemon cria `/dev/dfFC`, mantém um descritor read-write, publica readiness exato e só então cria `/dev/dfm0`. O primeiro root exige round trip, `id -u` exatamente `0` e `dfROOTED` novo por esse FIFO externo.
-7. Após o UID 0, o Java interrompe o tráfego com `join()` e libera o gate de serviço externo. Desde qualquer marcador `df`, `dfEX` ou `dfm0`, o nativo bloqueia a restauração sem essa prova, inclusive em timeout, perda de foreground ou `execve` parcial/falho.
-8. Recupera as linhas `dfs:` do `dmesg` somente para diagnóstico e grava checkpoints antes de cada gate. Antes do cleanup, comandos pelo FIFO precisam comprovar SELinux `0`, swappiness `0` e `/dev/dfWB`. Falha nesses gates bloqueia KernelSU sem apagar o UID 0 já confirmado.
-9. O nativo restaura e verifica trampoline/estágio; o Java repete UID 0 após cleanup rc 0. Só então remove evidências KSU antigas, implanta os assets com `DFKSU_DEPLOY_RC=0` e carrega o `kko` HZH4 com `nokprobe=1 allow_shell=1 nopolicy=1 dpolicy_inject=1`, seguido de `mrun mounts/services`.
+7. Imediatamente após o primeiro UID 0, o Java interrompe o tráfego com `join()` e libera o gate de serviço externo. Nenhum comando `dmesg` ou gate consome essa janela: o nativo restaura e verifica trampoline/estágio, e o Java repete UID 0 após cleanup rc 0. Desde qualquer marcador `df`, `dfEX` ou `dfm0`, a restauração continua bloqueada sem a prova externa.
+8. Somente depois da restauração e da segunda identidade, o app recupera as linhas `dfs:` para diagnóstico e grava checkpoints antes de cada gate. SELinux `0`, swappiness `0` e `/dev/dfWB` continuam obrigatórios, nessa ordem; falha bloqueia KernelSU sem apagar as provas de UID 0 e cleanup.
+9. Depois dos gates, o app remove evidências KSU antigas, implanta os assets com `DFKSU_DEPLOY_RC=0` e carrega o `kko` HZH4 com `nokprobe=1 allow_shell=1 nopolicy=1 dpolicy_inject=1`, seguido de `mrun mounts/services`.
 10. Exige `debug info` com `version: 32601`, `uapi_version: 2` e `lkm: true`, além de `DFKSU_RC=0` e outra prova `id -u = 0` posterior à carga.
 
 `/proc/modules` é apenas um sinal preliminar. Nenhum marcador, fase, pacote instalado ou arquivo em `/data` ativa sozinho o estado de sucesso.

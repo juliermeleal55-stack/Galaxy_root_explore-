@@ -1,6 +1,6 @@
 # Arquitetura ativa — HZH4 V12
 
-A revisão `0.3.12-hzh4.6` contém somente o executor experimental para **SM-G990E/r9s, Android 16/API 36, patch 2026-08-05, G990EXXSOHZH4 e kernel 5.4.242-32179049-abG990EXXSOHZH4**. Não há compatibilidade aproximada nem sucesso simulado. Os gates estritos e o diagnóstico adicional ainda não foram validados fisicamente.
+A revisão `0.3.12-hzh4.7` contém somente o executor experimental para **SM-G990E/r9s, Android 16/API 36, patch 2026-08-05, G990EXXSOHZH4 e kernel 5.4.242-32179049-abG990EXXSOHZH4**. Não há compatibilidade aproximada nem sucesso simulado. A restauração imediata e os gates pós-cleanup ainda não foram validados fisicamente.
 
 ## Componentes
 
@@ -24,10 +24,10 @@ A revisão `0.3.12-hzh4.6` contém somente o executor experimental para **SM-G99
 3. O Java posiciona `hzh4-root-daemon.sh` no armazenamento device-protected **antes** de `nativeRunAll`. O trigger é liberado uma única vez pelo `TriggerGate`.
 4. Após o `wait4` do loader `/vendor/bin/insmod`, o worker cria `/dev/dfEX` e faz `execve("/system/bin/sh", [sh, script, NULL], NULL)`. O estágio não contém socket, `sh -c`, loop de comandos ou publicação de `dfm0`.
 5. O script cria `/dev/dfFC`, abre um descriptor read-write, publica `/dev/dfFR` com `READY=1` e só depois cria `/dev/dfm0`. Marcadores e exec não comprovam root.
-6. O primeiro comando pelo FIFO precisa concluir com `id -u` exatamente `0` e um `dfROOTED` novo. Só então o Java interrompe o tráfego com `join()` e chama `nativeMarkRootServiceExternal()`.
-7. Se existir `df`, `dfEX` ou `dfm0`, o nativo exige esse gate antes de qualquer restauração. Assim, worker bloqueado antes do exec, exec parcial/falho, timeout e perda de foreground mantêm `libbase` intacta quando não há prova externa.
-8. O Java recupera linhas `dfs:` do `dmesg` apenas para diagnóstico e grava checkpoints separados. SELinux `0`, swappiness `0` e `/dev/dfWB` continuam obrigatórios pelo FIFO. Falha nesses gates bloqueia KernelSU sem apagar a prova UID 0. A restauração usa `patch_checked`, com trampoline/readback, quiescência desarmada e estágio/readback.
-9. Depois de cleanup rc 0, uma nova identidade UID 0 é obrigatória. Só então os assets e o loader HZH4 podem ser chamados.
+6. O primeiro comando pelo FIFO precisa concluir com `id -u` exatamente `0` e um `dfROOTED` novo. `prepareRootRestoration` então interrompe o tráfego com `join()` e chama `nativeMarkRootServiceExternal()` sem executar qualquer outro comando root.
+7. Se existir `df`, `dfEX` ou `dfm0`, o nativo exige esse gate antes de qualquer restauração. Assim, worker bloqueado antes do exec, exec parcial/falho, timeout e perda de foreground mantêm `libbase` intacta quando não há prova externa. Com a prova presente, `closeWindow` é chamado imediatamente; a restauração usa `patch_checked`, com trampoline/readback, quiescência desarmada e estágio/readback.
+8. Depois de cleanup rc 0, uma nova identidade UID 0 é obrigatória. Somente então `verifyRootEnvironment` recupera linhas `dfs:` para diagnóstico e exige SELinux `0`, swappiness `0` e `/dev/dfWB`, com checkpoints separados. Nenhum desses comandos pode permanecer na janela do hook.
+9. Depois dos gates pós-cleanup, os assets e o loader HZH4 podem ser chamados. Falha nos gates bloqueia KernelSU sem apagar as provas de UID 0 e restauração.
 
 ## KernelSU pós-root
 
@@ -52,4 +52,4 @@ O CMake produz apenas `libexp_hzh4.so`. O executor incorpora somente `dirtyfrag-
 
 ## Limite da evidência
 
-A `hzh4.4` reiniciou antes do FIFO externo. A `hzh4.5` comprovou `dfEX`, exec direto, FIFO/readiness, UID 0 e `java_root_service_external`, mas reiniciou após o primeiro gate `dfWB`, com saída vazia; SELinux/swappiness, cleanup e KernelSU não foram concluídos. **Não repita essas builds.** O HZH4 possui `zram0` e os arquivos de writeback exigidos, portanto a ausência do marcador não é explicada por caminho inexistente. A `hzh4.6` torna a divergência fail-closed e captura `dfs:` para investigar a etapa interna, sem estabelecer a causa dos reboots nem comprovar cleanup, LKM, mounts ou Manager em hardware.
+A `hzh4.6` comprovou readbacks limpos, `dfEX`, exec direto, FIFO/readiness, UID 0 e `java_root_service_external`, mas travou em tela azul com último checkpoint `java_dfself_selinux`, antes do cleanup, e exigiu reset manual `MP/PINRESET`. **Não repita essa build nem as anteriores.** O KP anterior `Attempted to kill init` não pertence a esse horário e não é apresentado como causa da hzh4.6. A `hzh4.7` remove os comandos de ambiente da janela do hook, mas ainda não comprova cleanup, estabilidade, LKM, mounts ou Manager em hardware.

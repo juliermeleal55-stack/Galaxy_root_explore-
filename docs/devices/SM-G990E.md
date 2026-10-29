@@ -23,10 +23,11 @@ SM-G990B/B2 (`r9q`, Snapdragon), G990U/U1/W, G991B e qualquer outro aparelho nã
 - **V12 `hzh4.3`:** o segundo teste físico comprovou novamente UID 0 e chegou a `native_restore_trampoline_verified`, com `0/1 bad`. O aparelho reiniciou durante a quiescência desarmada, antes de `native_restore_quiesced`; não repetir essa build.
 - **V12 `hzh4.4`:** a CI `40910497226` passou, mas o teste físico terminou em `state=running`, `phase=java_root_confirmed`. Houve UID 0/`dfROOTED` novo e reboot antes de `java_root_channel_ready`; FIFO externo, parada/descarte, cleanup e KernelSU não foram exercitados. Não repetir.
 - **V12 `hzh4.5`:** comprovou `dfEX`, exec direto, FIFO/readiness, UID 0 e `java_root_service_external`. O aparelho reiniciou após o gate `dfWB`, sem retorno conclusivo, SELinux/swappiness, cleanup ou KernelSU. Vendor teve 2/653 divergências na rodada 0 e zero na retry. Não repetir.
-- **V12 `hzh4.6`:** inclui o vendor no medidor comum e bloqueia qualquer divergência de rodada 0 antes de armar; captura `dfs:`/`denied` para diagnóstico e separa os checkpoints SELinux → swappiness → writeback. Ainda sem validação física e sem causa comprovada dos reboots.
+- **V12 `hzh4.6`:** comprovou readbacks limpos, exec direto, FIFO/readiness, UID 0 e mensagens `dfs:`. Travou em tela azul com último checkpoint `java_dfself_selinux`, antes do cleanup; o usuário forçou o reboot e o reset foi registrado como `MP/PINRESET`. Não repetir.
+- **V12 `hzh4.7`:** restaura `libbase` imediatamente após o primeiro UID 0, repete a identidade e executa os gates `df_self` somente após cleanup. Mudança estática/estrutural ainda sem validação física.
 - **KernelSU:** continua condicionado a cleanup rc 0, nova identidade UID 0, `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e identidade após a carga; nenhuma dessas provas de KernelSU ocorreu nos testes anteriores.
 
-A análise da V11 confirmou uma colisão de staging em `libc++.so`, mas não estabeleceu essa colisão como única causa do reboot. Nas V12, o UID 0 é evidência concluída. O bootreason `reboot`, o crash buffer vazio e o último checkpoint não identificam a causa. A `hzh4.5` retirou o worker do estágio e avançou além do FIFO externo, mas ainda reiniciou; isso não atribui o evento ao `dfWB`. Os arquivos de writeback de `zram0` existem no HZH4, portanto sua existência não explica a ausência do marcador nem comprova as operações internas do módulo.
+A análise da V11 confirmou uma colisão de staging em `libc++.so`, mas não estabeleceu essa colisão como única causa do reboot. Nas V12, o UID 0 é evidência concluída. O último checkpoint não identifica a causa. Na `hzh4.6`, o journal foi atualizado às 14:32:09 e o reset manual às 14:32:54; não houve um novo KP nesse horário. O KP anterior `Attempted to kill init! exitcode=0x00000600` não deve ser atribuído a essa tentativa. O `lastkmsg` do pacote MP continha somente o bootloader e não forneceu call trace. Zram, KDP/RKP e SELinux continuam sem causalidade comprovada para a tela azul.
 
 ## Critérios de uma tentativa válida
 
@@ -40,10 +41,10 @@ A análise da V11 confirmou uma colisão de staging em `libc++.so`, mas não est
 ## Checklist pendente
 
 - [x] daemon, exec direto, FIFO/readiness e identidade UID 0 pelo canal externo — comprovados na `hzh4.5`;
-- [x] gate nativo de serviço externo — `java_root_service_external` persistido na `hzh4.5`;
-- [ ] gate estrito de divergências e diagnóstico `dfs:` na `hzh4.6`;
-- [ ] evidências `dfWB`/SELinux/swappiness concluídas e cleanup rc 0;
-- [ ] nova identidade UID 0 após cleanup, antes do KernelSU;
+- [x] gate nativo de serviço externo — `java_root_service_external` persistido nas `hzh4.5`/`hzh4.6`;
+- [x] gate estrito de divergências e diagnóstico `dfs:` — readbacks limpos e mensagens recuperadas na `hzh4.6`;
+- [ ] ordem da `hzh4.7`: cleanup rc 0 e nova identidade UID 0 antes dos gates;
+- [ ] evidências `dfWB`/SELinux/swappiness concluídas após cleanup;
 - [ ] investigação de qualquer reboot restante, sem atribuir causa apenas ao último checkpoint;
 - [ ] `insmod`, mounts/services e `debug info` HZH4;
 - [ ] identidade UID 0 posterior à carga, Manager e permissões;

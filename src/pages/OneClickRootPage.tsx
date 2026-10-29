@@ -36,10 +36,10 @@ const PHASE_LABELS: Record<string, string> = {
   java_root_confirmed: 'uid=0 confirmado pelo canal fora do estágio',
   java_root_channel_ready: 'FIFO externo pronto; prova de uid=0 ainda pendente',
   java_root_service_external: 'serviço externo com uid=0; restauração liberada',
-  java_dfself_dmesg: 'recuperando mensagens dfs: do kernel para diagnóstico',
-  java_dfself_selinux: 'verificando SELinux permissivo depois do df_self',
-  java_dfself_swappiness: 'verificando swappiness 0 depois do df_self',
-  java_dfself_writeback: 'verificando o marcador dfWB de writeback',
+  java_dfself_dmesg: 'recuperando mensagens dfs: do kernel após cleanup',
+  java_dfself_selinux: 'verificando SELinux permissivo após cleanup',
+  java_dfself_swappiness: 'verificando swappiness 0 após cleanup',
+  java_dfself_writeback: 'verificando o marcador dfWB após cleanup',
   java_root_environment: 'dfWB, SELinux 0 e swappiness 0 confirmados',
   java_cleanup_root_confirmed: 'uid=0 confirmado novamente após cleanup',
   java_native_restored: 'hook nativo restaurado; serviço root segue independente',
@@ -175,7 +175,7 @@ export function OneClickRootPage() {
   const disabled = !isNative || active || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.12-hzh4.6',
+    '* app version: 0.3.12-hzh4.7',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,

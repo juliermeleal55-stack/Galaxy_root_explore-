@@ -111,9 +111,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: v0.3.12-hzh4.6
-      RELEASE_TITLE: 'Galaxy Root Explore 0.3.12-hzh4.6 — S21 FE HZH4 V12'
-      APK_NAME: Galaxy-Root-Explore-0.3.12-hzh4.6-debug.apk
+      RELEASE_TAG: v0.3.12-hzh4.7
+      RELEASE_TITLE: 'Galaxy Root Explore 0.3.12-hzh4.7 — S21 FE HZH4 V12'
+      APK_NAME: Galaxy-Root-Explore-0.3.12-hzh4.7-debug.apk
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -134,7 +134,7 @@ jobs:
 
           Build exclusivo para **SM-G990E/r9s**, com DirtyFrag, worker que sai de `libbase` por `execve`, daemon FIFO, KernelSU pós-root e log privado recuperável. A interface mínima e o crédito `By:Julier` são preservados.
 
-          > **Risco:** esta cadeia executa exploração real de kernel e pode causar panic, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita. A `hzh4.5` comprovou exec direto, FIFO e UID 0, mas reiniciou após o primeiro gate `dfWB`, sem cleanup ou KernelSU; não a repita. A `hzh4.6` endurece os gates e o diagnóstico, porém ainda não foi validada fisicamente nem comprova correção do reboot.
+          > **Risco:** esta cadeia executa exploração real de kernel e pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita. A `hzh4.6` comprovou readbacks limpos, exec direto, FIFO e UID 0, mas travou em tela azul antes do cleanup e exigiu reset manual; não a repita. A `hzh4.7` muda a ordem para restaurar `libbase` antes dos comandos de diagnóstico/gates, porém ainda não foi validada fisicamente nem comprova correção do travamento.
 
           ### Alvo obrigatório
 
@@ -152,18 +152,17 @@ jobs:
           - staging `libbase::StringPrintf` de 1.168 bytes, com preflight, backup, readback, settling desarmado e trigger único;
           - somente o `df_self` Android 16/5.4 HZH4 no executor;
           - qualquer divergência de primeira rodada em crash_dump, vendor ou libbase bloqueia a armação; o readback do vendor agora entra no mesmo gate cumulativo;
-          - mensagens `dfs:` do kernel e checkpoints separados de SELinux/swappiness/writeback são recuperados para diagnóstico, sem substituir as provas obrigatórias;
           - script posicionado antes do trigger; após o loader, o worker cria `/dev/dfEX` e faz `execve("/system/bin/sh", ...)`, sem socket, lançamento em background ou loop residente no estágio;
           - FIFO `/dev/dfFC` e readiness exato são publicados antes de `/dev/dfm0`; root é declarado somente após round trip e `id -u` exatamente `0` por esse canal externo;
           - tráfego de propriedades interrompido com `join()` após o primeiro UID 0; o gate nativo exige a prova externa desde qualquer estado `df`/`dfEX`/`dfm0`, mantendo `libbase` intacta em transição parcial;
-          - SELinux `0`, swappiness `0` e `dfWB` são obrigatórios antes do cleanup, nessa ordem; falha nesses gates bloqueia KernelSU sem apagar a prova UID 0;
-          - trampoline e estágio restaurados/verificados, nova identidade UID 0 após cleanup rc 0 e só então tentativa de KernelSU;
+          - trampoline e estágio restaurados/verificados imediatamente após o primeiro UID 0, sem comandos `dmesg` ou gates no meio da janela do hook; nova identidade UID 0 é obrigatória após cleanup rc 0;
+          - mensagens `dfs:` e checkpoints separados são recuperados somente depois da restauração; SELinux `0`, swappiness `0` e `dfWB` após cleanup continuam obrigatórios, nessa ordem, antes do KernelSU; falha bloqueia a carga sem apagar as provas anteriores;
           - `kko` HZH4 derivado somente por vermagic, com SHA-256 `3fdc5c2d9e3e06ea0911d4452e9741d63f9883cb2dd4dbf731e9563b86fec4ae`;
           - deploy com RC próprio zero, mounts/services e `debug info` com **32601/UAPI 2/LKM**, RC novo zero e segunda identidade UID 0;
           - **root-only** quando UID 0 existe sem cleanup confirmado, **cleanup-only** quando root+cleanup existem sem KernelSU, e **complete** somente após todas as provas;
           - sem autoboot, com uma tentativa por boot e journal recuperável.
 
-          **A V11 reiniciou após o trigger, sem root. Não a repita.** A `hzh4.2` comprovou UID 0 e reiniciou em `native_cleanup`. A `hzh4.3` reiniciou antes de `native_restore_quiesced`. A `hzh4.4` reiniciou antes do FIFO externo. A `hzh4.5` comprovou o FIFO externo e UID 0, mas reiniciou após o primeiro gate `dfWB`, sem cleanup ou KernelSU. Não repita essas builds. Compilação, hashes e testes estáticos da `hzh4.6` não comprovam segurança física.
+          **A V11 e todas as revisões V12 anteriores não devem ser repetidas.** A `hzh4.2`/`hzh4.3` chegaram a partes do cleanup; a `hzh4.4` parou antes do FIFO externo; a `hzh4.5` parou nos gates; a `hzh4.6` travou em tela azul após UID 0 e antes do cleanup, com reset manual registrado como `MP/PINRESET`. O `KP` anterior de `Attempted to kill init` não é atribuído à hzh4.6. Compilação, hashes, ordem estática e testes da `hzh4.7` não comprovam segurança física.
 
           ### Instalação, uso e recuperação
 

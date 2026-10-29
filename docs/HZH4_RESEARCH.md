@@ -1,6 +1,6 @@
 # Pesquisa HZH4 — SM-G990E / Android 16
 
-Revisão: 29/10/2026. Este documento registra as evidências físicas de UID 0 das `hzh4.2`/`hzh4.3`/`hzh4.4`/`hzh4.5`, os quatro reboots e o desenho ainda não validado da `hzh4.6`; nada disso é evidência de cleanup completo ou KernelSU em hardware.
+Revisão: 29/10/2026. Este documento registra as evidências físicas de UID 0 das `hzh4.2`–`hzh4.6`, as interrupções anteriores e o travamento com reset manual da `hzh4.6`; nada disso é evidência de cleanup completo ou KernelSU em hardware. A `hzh4.7` contém uma nova ordem de restauração ainda não validada fisicamente.
 
 ## Alvo confirmado
 
@@ -84,6 +84,20 @@ O readback do vendor passa a alimentar o medidor comum de divergências de prime
 
 Depois de UID 0, o app captura pelo FIFO as últimas 40 linhas de `dmesg 2>&1 | grep -E 'dfs:|denied'`, apenas como diagnóstico. O `df_self` imprime etapas com prefixo `dfs:` e tem várias saídas antecipadas que ainda retornam zero; essas linhas podem localizar uma saída sem substituir os gates. SELinux `0`, swappiness `0` e `/dev/dfWB` são então verificados nessa ordem, cada um com checkpoint próprio. Falha continua fail-closed e preserva a prova UID 0. Não há evidência física de que essa revisão evite o reboot.
 
+### Resultado físico da `hzh4.6`
+
+A tentativa eliminou as divergências da rodada 0: crash_dump **0/82**, vendor **0/653**, libbase **0/73**, stray **0** e trampoline **0/1**. Hook, exec direto, FIFO/readiness, `exactReady=true`, `id -u = 0`, `dfROOTED` fresco e `java_root_service_external` foram confirmados. As últimas mensagens internas foram `dfs: permissive set`, `dfs: swappiness 0` e `dfs: wb closed`; elas não comprovam os RCs de escrita nem o conteúdo efetivo dos sysctls.
+
+O journal ficou em `state=running`, `phase=java_dfself_selinux`, boot `c61cb0f1-65ed-42af-899e-f7cc9ca019b6`, atualizado às **14:32:09.871 -0300**. Não houve retorno dos gates seguintes, cleanup ou KernelSU. O aparelho travou em tela azul e o usuário precisou forçar o reinício pelos botões; o reset das **14:32:54 -0300** foi registrado como **MP/PINRESET**, não como um novo KP/SWRESET. O resultado é root-only/interrompido e a build não deve ser repetida.
+
+O pacote `dumpstate_lastkmsg_20261029_143254_18_MP.log.gz` era ZIP. Seu `dumpstate_lastkmsg.lst` tinha 56.826 bytes, continha somente o bootloader e terminava em `Starting kernel...`, sem call trace. O histórico mostrou um KP anterior às **12:49:21 -0300**, com `Attempted to kill init! exitcode=0x00000600`; esse evento não é atribuído à hzh4.6. No código Android 16, `0x600` é compatível com `_exit(6)` no caminho de `SIGABRT`, mas não identifica a falha que o originou. Zram, KDP/RKP e o checkpoint SELinux continuam sem causalidade demonstrada para o travamento das 14:32. A expiração de 300 segundos também não se encaixa no intervalo de aproximadamente 45 segundos entre o checkpoint e o reset manual.
+
+## Revisão `hzh4.7` — restauração antes dos comandos de ambiente
+
+A hzh4.6 executava `dmesg` e os três gates enquanto `libbase` ainda estava modificada; o cleanup só era liberado depois deles. Como o worker já havia saído de `libbase` por `execve` e o primeiro UID 0 já usava o FIFO externo, essa espera era uma janela evitável.
+
+A nova ordem é: primeiro UID 0 → `prepareRootRestoration` → interrupção do tráfego e `closeWindow` → restauração nativa rc 0 → segundo UID 0 → `verifyRootEnvironment` com `dmesg`, SELinux, swappiness e `dfWB` → KernelSU. Nenhum offset, byte do assembly, módulo ou critério de evidência muda. O verificador rejeita comandos `df_self` entre `java_root_confirmed` e `java_native_restored`. Essa mudança reduz a janela do hook, mas não estabelece que ela era a causa nem promete evitar outro travamento.
+
 ## Base e derivação
 
 | Fonte | Uso |
@@ -109,8 +123,8 @@ O inventário read-only do vendor HZH4 identificou `/vendor/lib64/libstagefright
 
 Alterar vermagic não comprova compatibilidade. Continuam pendentes no aparelho real:
 
-- gate estrito de divergências, diagnóstico `dfs:` e ordem separada dos gates na `hzh4.6`;
-- evidências `dfWB`/SELinux/swappiness concluídas e restauração completa sem reboot;
+- ordem root→restauração→segundo UID 0→gates da `hzh4.7`, sem travamento ou reset manual;
+- evidências `dfWB`/SELinux/swappiness concluídas após cleanup e sem reboot;
 - nova identidade UID 0 após cleanup e motivo de qualquer reboot restante, sem inferir causalidade apenas do último checkpoint;
 - imports do `kko`, `insmod`, mounts/services e comportamento do Manager;
 - CFI/PAC, RKP, DEFEX e SELinux durante a etapa KernelSU;

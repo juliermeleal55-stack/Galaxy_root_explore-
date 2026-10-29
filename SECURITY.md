@@ -2,7 +2,7 @@
 
 ## Escopo
 
-A versão `0.3.12-hzh4.6` contém um executor experimental exclusivo para SM-G990E/r9s/HZH4, Android 16/API 36. Problemas prioritários incluem:
+A versão `0.3.12-hzh4.7` contém um executor experimental exclusivo para SM-G990E/r9s/HZH4, Android 16/API 36. Problemas prioritários incluem:
 
 - correspondência incorreta de aparelho, firmware, patch ou kernel;
 - bypass de preflight, consentimento, foreground ou tentativa única;

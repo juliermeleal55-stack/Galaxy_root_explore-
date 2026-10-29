@@ -134,7 +134,7 @@ function evaluateMethod(method: RootMethod, device: DeviceInfo): MethodEvaluatio
       status: 'ready',
       title: derived ? 'Port derivado não validado' : communityOnly ? 'Executor experimental disponível' : 'Perfil verificado',
       reason: derived
-        ? 'Firmware e kernel correspondem ao port HZH4 V12 derivado. A hzh4.5 comprovou exec direto, FIFO e UID 0, mas reiniciou após o primeiro gate dfWB; não a repita. A hzh4.6 bloqueia qualquer divergência inicial, inclusive no vendor, e recupera dfs: com checkpoints separados, ainda sem validação física ou causa comprovada do reboot. Cleanup e KernelSU não foram concluídos.'
+        ? 'Firmware e kernel correspondem ao port HZH4 V12 derivado. A hzh4.6 comprovou readbacks limpos, exec direto, FIFO e UID 0, mas travou em tela azul antes do cleanup e exigiu reset manual; não a repita. A hzh4.7 restaura libbase imediatamente após o primeiro UID 0, repete a identidade e só então executa os gates df_self. A ordem foi verificada estaticamente, mas cleanup, estabilidade e KernelSU ainda não foram validados fisicamente.'
         : communityOnly
           ? 'Firmware e kernel correspondem ao alvo com evidência comunitária. Execute somente com preflight nativo.'
           : 'Há correspondência exata e validação em aparelho. Execute somente com preflight nativo.',

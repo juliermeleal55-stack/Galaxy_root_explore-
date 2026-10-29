@@ -156,15 +156,13 @@ public class RootEnginePlugin extends Plugin {
                 throw new IllegalStateException("O shell não concluiu id -u = 0 com dfROOTED novo; root não será declarado.");
             }
             ExploitRunner.checkpoint(reporter, "java_root_confirmed");
-            emitStage("root", "active", "Root uid=0 confirmado; validando o ambiente df_self antes da restauração.");
-            if (!ExploitRunner.completeRootBootstrap(reporter)) {
-                throw new IllegalStateException("O canal externo ou as evidências dfWB/SELinux/swappiness não foram confirmados.");
-            }
+            emitStage("root", "active", "Root uid=0 confirmado; liberando a restauração antes dos gates df_self.");
+            ExploitRunner.prepareRootRestoration(reporter);
             requireForeground("Root foi confirmado, mas o app saiu do primeiro plano antes da restauração.");
-            emitStage("root", "active", "Daemon fora do estágio e ambiente confirmados; restaurando libbase antes do KernelSU.");
+            emitStage("root", "active", "Daemon fora do estágio; restaurando libbase antes dos gates df_self e do KernelSU.");
 
-            // Do not let the 300-second native window expire during mrun/insmod.
-            // The exec'd FIFO service remains available across restoration.
+            // Do not spend the 300-second live-hook window on dmesg or environment
+            // commands. The exec'd FIFO service remains available across restoration.
             ExploitRunner.closeWindow();
             int nativeRc = exploit.get(310, TimeUnit.SECONDS);
             if (nativeRc != 0) throw new IllegalStateException("Restauração nativa terminou com rc=" + nativeRc + ".");
@@ -174,9 +172,14 @@ public class RootEnginePlugin extends Plugin {
                 throw new IllegalStateException("O daemon externo não confirmou uid=0 depois da restauração.");
             }
             ExploitRunner.checkpoint(reporter, "java_cleanup_root_confirmed");
-            requireForeground("Root e cleanup foram confirmados, mas o app saiu do primeiro plano antes do KernelSU.");
+            requireForeground("Root e cleanup foram confirmados, mas o app saiu do primeiro plano antes dos gates df_self.");
+            emitStage("root", "active", "Cleanup e segundo uid=0 confirmados; validando o ambiente df_self.");
+            if (!ExploitRunner.verifyRootEnvironment(reporter)) {
+                throw new IllegalStateException("O canal externo ou as evidências dfWB/SELinux/swappiness não foram confirmados após cleanup.");
+            }
+            requireForeground("Root, cleanup e ambiente foram confirmados, mas o app saiu do primeiro plano antes do KernelSU.");
 
-            emitStage("kernelsu", "active", "Root já confirmado; carregando o kko HZH4 e exigindo 32601/UAPI 2/LKM.");
+            emitStage("kernelsu", "active", "Root e cleanup já confirmados; carregando o kko HZH4 e exigindo 32601/UAPI 2/LKM.");
             if (ExploitRunner.loadKsu(context, reporter)) {
                 ExploitRunner.checkpoint(reporter, "java_kernelsu_confirmed");
                 ExploitRunner.checkpoint(reporter, "java_complete");

@@ -1,6 +1,6 @@
 # Roadmap — HZH4 V12
 
-## Implementado na `0.3.12-hzh4.6`
+## Implementado na `0.3.12-hzh4.7`
 
 - [x] alvo único SM-G990E/r9s, Android 16/API 36, patch 2026-08-05 e HZH4 exato;
 - [x] preflight Java/nativo, backup, readback e trigger único em foreground;
@@ -10,9 +10,10 @@
 - [x] script posicionado antes do trigger e worker que cria `dfEX` e sai de `libbase` por `execve`;
 - [x] FIFO `/dev/dfFC`, readiness antes de `dfm0` e primeira identidade UID 0 já pelo canal externo;
 - [x] ausência de socket, launch em background, peer credentials, SIGSTOP e SIGKILL no caminho ativo;
-- [x] tráfego interrompido com `join()` e gate nativo `df`/`dfEX`/`dfm0` que bloqueia restauração sem prova externa;
-- [x] gates `/dev/dfWB`, SELinux `0` e swappiness `0`, com KernelSU bloqueado sem apagar UID 0 quando falharem;
-- [x] restauração antes do KernelSU e nova identidade UID 0 após cleanup rc 0;
+- [x] `prepareRootRestoration` com tráfego interrompido por `join()` e nenhum comando root na janela do hook;
+- [x] `closeWindow` imediatamente após o primeiro UID 0, restauração verificada e nova identidade UID 0 após cleanup rc 0;
+- [x] `verifyRootEnvironment` somente após cleanup, mantendo `dmesg`, SELinux `0`, swappiness `0` e `/dev/dfWB` antes do KernelSU;
+- [x] gate nativo `df`/`dfEX`/`dfm0` que continua bloqueando restauração sem prova externa;
 - [x] estados separados `root-only`, `cleanup-only` e root + KernelSU;
 - [x] `kko` HZH4, Manager 32601 e provas 32601/UAPI 2/LKM mantidos por hash e readback.
 
@@ -43,12 +44,13 @@ Esses resultados comprovam somente build/testes. A tentativa física posterior c
 - **`hzh4.3`:** UID 0 e trampoline verificado, reboot antes de `native_restore_quiesced`;
 - **`hzh4.4`:** UID 0/`dfROOTED` novo e reboot antes de `java_root_channel_ready`, sem exercitar FIFO externo, cleanup ou KernelSU;
 - **`hzh4.5`:** exec direto, FIFO/readiness, UID 0 e `java_root_service_external` comprovados; vendor 2/653 bad na rodada 0, reboot após o gate `dfWB` sem retorno conclusivo, cleanup ou KernelSU. Não repetir.
+- **`hzh4.6`:** readbacks limpos, FIFO/UID 0 e `dfs:` comprovados; tela azul com último checkpoint `java_dfself_selinux`, sem cleanup ou KernelSU. Reset manual `MP/PINRESET` às 14:32:54, não um novo KP; não repetir.
 
-## Validação física pendente na `hzh4.6`
+## Validação física pendente na `hzh4.7`
 
-- [ ] gate estrito de divergências, diagnóstico `dfs:` e checkpoints de SELinux/swappiness/writeback;
-- [ ] evidências `dfWB`/SELinux/swappiness concluídas;
-- [ ] trampoline/estágio restaurados, cleanup rc 0 e nova identidade UID 0 sem reboot;
+- [ ] restauração imediatamente após o primeiro UID 0, sem executar `dmesg` ou gates na janela do hook;
+- [ ] trampoline/estágio restaurados, cleanup rc 0 e nova identidade UID 0 sem travamento;
+- [ ] diagnóstico `dfs:` e evidências SELinux/swappiness/`dfWB` concluídas após cleanup;
 - [ ] `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e identidade posterior à carga;
 - [ ] Manager, mounts/services, recuperação após reboot e inventário de arquivos remanescentes.
 

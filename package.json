@@ -1,6 +1,6 @@
 {
   "name": "galaxy-root-explore",
-  "version": "0.3.12-hzh4.6",
+  "version": "0.3.12-hzh4.7",
   "private": true,
   "type": "module",
   "description": "V12 experimental de root temporário e KernelSU pós-root para Galaxy S21 FE SM-G990E HZH4.",

@@ -262,7 +262,7 @@ def main() -> None:
         "VendorTarget.HZH4_PATH", "confirmRootUid", "sudShellExact",
         "RootEvidence.isZero(output)", 'new File("/dev/dfROOTED")',
         "markerBefore", "freshMarker", "RootSession.rootUidConfirmed = true",
-        "attachRootChannel", "completeRootBootstrap", "writeRootCommand",
+        "attachRootChannel", "prepareRootRestoration", "verifyRootEnvironment", "writeRootCommand",
         "RootSession.rootChannelReady", "RootSession.rootServiceExternal",
         "nativeMarkRootServiceExternal", 'stageAsset(ctx, reporter, "hzh4-root-daemon.sh", "f", false)',
         'ROOT_FIFO = "/dev/dfFC"', 'ROOT_FIFO_READY = "/dev/dfFR"',
@@ -282,7 +282,7 @@ def main() -> None:
         "prepareRootChannelAndSuspendWorker", "disposeStageWorker", "stageWorkerStopped",
         "stageWorkerDisposed", "nativeMarkStageWorkerStopped", "setsid", "kill -STOP",
         "kill -KILL", "readStageWorkerPid", "getPeerCredentials", "android.net.Credentials",
-        "LocalSocket", "SocketChannel", "/dev/.sud", "stopTraffic[",
+        "LocalSocket", "SocketChannel", "/dev/.sud", "stopTraffic[", "completeRootBootstrap",
     ], "Java runner")
     if runner.count("traffic.start()") != 1:
         fail("property traffic must have exactly one gated start")
@@ -303,26 +303,35 @@ def main() -> None:
         "nativeRunAll(gatedReporter",
     ], "stage trusted FIFO script before arming the native chain")
     attach = runner[runner.index("public static boolean attachRootChannel"):
-                    runner.index("public static boolean completeRootBootstrap")]
+                    runner.index("public static void prepareRootRestoration")]
     ordered(attach, [
         "RootSession.rootChannelReady = false", "RootSession.rootServiceExternal = false",
         "RootSession.foreground", "RootEvidence.isRootChannelReady(readDeviceText(ROOT_FIFO_READY))",
         "if (!ready)", "RootSession.rootChannelReady = true", "java_root_channel_ready",
     ], "external FIFO attach")
-    bootstrap = runner[runner.index("public static boolean completeRootBootstrap"):
-                       runner.index("public static boolean loadKsu")]
-    ordered(bootstrap, [
+    preparation = runner[runner.index("public static void prepareRootRestoration"):
+                         runner.index("public static boolean verifyRootEnvironment")]
+    ordered(preparation, [
         "if (!RootSession.rootChannelReady || !RootSession.rootUidConfirmed)",
         "if (!RootSession.foreground)", "stopPropertyTrafficAndWait();",
         "nativeMarkRootServiceExternal();",
         "RootSession.rootServiceExternal = true", "java_root_service_external",
+    ], "immediate external-root restoration handoff")
+    forbid(preparation, [
+        "sudShellExact", "exactZeroCommand", "java_dfself", "cat /sys/fs/selinux",
+    ], "no root commands inside the live-hook restoration handoff")
+    environment = runner[runner.index("public static boolean verifyRootEnvironment"):
+                         runner.index("public static boolean loadKsu")]
+    ordered(environment, [
+        "if (!RootSession.rootChannelReady || !RootSession.rootUidConfirmed",
+        "|| !RootSession.rootServiceExternal)", "if (!RootSession.foreground)",
         "java_dfself_dmesg", "sudShellExact(reporter, DF_SELF_DMESG_COMMAND, 15)",
         "diagnostic only; gates remain mandatory", "java_dfself_selinux",
         '"cat /sys/fs/selinux/enforce', "java_dfself_swappiness",
         '"cat /proc/sys/vm/swappiness', "java_dfself_writeback", '"[ -e /dev/dfWB ]',
         "if (!writebackClosed || !selinuxPermissive || !swappinessZero) return false;",
         "java_root_environment",
-    ], "external root proof and df_self environment gates")
+    ], "post-restoration df_self environment gates")
     write_command = runner[runner.index("private static void writeRootCommand"):
                            runner.index("private static boolean sudShellInternal")]
     ordered(write_command, [
@@ -373,7 +382,8 @@ def main() -> None:
         "ExploitRunner.confirmRootUid(reporter)", "java_root_identity",
         "java_root_confirmed", "java_native_restored", "java_cleanup_root_confirmed",
         "java_kernelsu_confirmed",
-        "ExploitRunner.completeRootBootstrap(reporter)",
+        "ExploitRunner.prepareRootRestoration(reporter)",
+        "ExploitRunner.verifyRootEnvironment(reporter)",
         "java_cleanup_only", "java_complete", "AttemptJournal", "interruptedPhase",
         "requireForeground", "RootTarget.evaluate", "Build.VERSION.SECURITY_PATCH",
         "isCompatibleManagerInstalled", "MANAGER_VERSION", '"root-only"', '"cleanup-only"',
@@ -383,19 +393,27 @@ def main() -> None:
     forbid(plugin, [
         "startShizuku", "moe.shizuku", "probeSud", "prepareRootChannelAndSuspendWorker",
         "disposeStageWorker", "stageWorkerStopped", "stageWorkerDisposed", "/dev/.sud",
+        "completeRootBootstrap",
     ], "Java controller")
     ordered(plugin, [
         "ExploitRunner.attachRootChannel(reporter)",
         'ExploitRunner.checkpoint(reporter, "java_root_identity")',
         "ExploitRunner.confirmRootUid(reporter)",
         'ExploitRunner.checkpoint(reporter, "java_root_confirmed")',
-        "ExploitRunner.completeRootBootstrap(reporter)",
+        "ExploitRunner.prepareRootRestoration(reporter)",
         "ExploitRunner.closeWindow()", "exploit.get(310, TimeUnit.SECONDS)",
         'ExploitRunner.checkpoint(reporter, "java_native_restored")',
         "O daemon externo não confirmou uid=0 depois da restauração.",
         'ExploitRunner.checkpoint(reporter, "java_cleanup_root_confirmed")',
+        "ExploitRunner.verifyRootEnvironment(reporter)",
         "ExploitRunner.loadKsu(context, reporter)",
-    ], "external root/restore/post-cleanup/KernelSU order")
+    ], "external root/immediate restore/post-cleanup gates/KernelSU order")
+    restoration_handoff = plugin[
+        plugin.index('ExploitRunner.checkpoint(reporter, "java_root_confirmed")'):
+        plugin.index('ExploitRunner.checkpoint(reporter, "java_native_restored")')]
+    forbid(restoration_handoff, [
+        "java_dfself", "verifyRootEnvironment", "cat /sys/fs/selinux", "cat /proc/sys/vm/swappiness",
+    ], "no df_self commands before native restoration")
     if plugin.count("ExploitRunner.confirmRootUid(reporter)") != 2:
         fail("controller must prove uid=0 before restoration and again after cleanup")
     final_start = plugin.index("if (chainCompleted) {", plugin.index("private void runChain"))
@@ -488,14 +506,15 @@ def main() -> None:
            "Android manifest")
 
     package = json.loads(text(ROOT / "package.json"))
-    if package["version"] != "0.3.12-hzh4.6":
-        fail("package version is not the HZH4 V12 strict-divergence revision")
+    if package["version"] != "0.3.12-hzh4.7":
+        fail("package version is not the HZH4 V12 immediate-restoration revision")
     require(text(ROOT / "android/app/build.gradle"),
-            ["versionCode 21", 'versionName "0.3.12-hzh4.6"'], "Android version")
+            ["versionCode 22", 'versionName "0.3.12-hzh4.7"'], "Android version")
     workflow = text(ROOT / ".github/workflows/validate.yml")
     require(workflow, [
-        "RELEASE_TAG: v0.3.12-hzh4.6", "Galaxy-Root-Explore-0.3.12-hzh4.6-debug.apk",
-        'execve("/system/bin/sh", ...)', "SELinux `0`, swappiness `0` e `dfWB`",
+        "RELEASE_TAG: v0.3.12-hzh4.7", "Galaxy-Root-Explore-0.3.12-hzh4.7-debug.apk",
+        'execve("/system/bin/sh", ...)', "restaurados/verificados imediatamente após o primeiro UID 0",
+        "SELinux `0`, swappiness `0` e `dfWB` após cleanup",
         "não a repita", "ainda não foi validada fisicamente",
     ], "release version and experimental warning")
     lock = json.loads(text(ROOT / "package-lock.json"))
@@ -504,7 +523,7 @@ def main() -> None:
     ui = text(ROOT / "src/pages/OneClickRootPage.tsx")
     require(ui, [
         "ROOT_MANAGER_URL", "KERNELSU NÃO CONFIRMADO", "32601/UAPI 2",
-        "0.3.12-hzh4.6", "java_daemon_fifo", "java_root_service_external",
+        "0.3.12-hzh4.7", "java_daemon_fifo", "java_root_service_external",
         "java_dfself_dmesg", "java_dfself_selinux", "java_dfself_swappiness",
         "java_dfself_writeback", "java_root_environment",
         "java_cleanup_root_confirmed", "native_root_service_guard",
@@ -546,7 +565,7 @@ def main() -> None:
 
     print(f"HZH4 V12 static invariants verified with upstream {commit[:12]}.")
     print("KernelSU assets are pinned to 32601/UAPI 2; root and KernelSU have separate proof gates.")
-    print("Static checks add no physical evidence; hzh4.6 strict gates, restoration and KernelSU remain unvalidated.")
+    print("Static checks add no physical evidence; hzh4.7 immediate restoration, environment gates and KernelSU remain unvalidated.")
 
 
 if __name__ == "__main__":
