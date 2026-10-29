@@ -17,6 +17,15 @@
 - [x] estados separados `root-only`, `cleanup-only` e root + KernelSU;
 - [x] `kko` HZH4, Manager 32601 e provas 32601/UAPI 2/LKM mantidos por hash e readback.
 
+## Validação e publicação da `hzh4.7`
+
+- [x] 29 testes web, 12 testes Python, build TypeScript/Vite, derivações por hash, verificador estrutural, `sh -n` e `git diff --check`;
+- [x] `npx cap sync android` local e na CI;
+- [x] CI `40926790005` verde: montagem AArch64/JNI, testes Android, `assembleDebug` e publicação;
+- [x] pré-release `v0.3.12-hzh4.7` publicada no commit `4bfe6ada7d510b3a4690d5d7e3caf237ba0ab13d`, com APK de 8.499.176 bytes e `SHA256SUMS.txt`, somente após os gates verdes.
+
+Esses resultados comprovam build/testes e a ordem estática, não estabilidade física, cleanup ou KernelSU. A tentativa no aparelho continua pendente.
+
 ## Validação e publicação da `hzh4.6`
 
 - [x] 29 testes web, 12 testes Python e build TypeScript/Vite;
