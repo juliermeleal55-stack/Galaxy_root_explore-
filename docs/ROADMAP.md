@@ -14,6 +14,14 @@
 - [x] estados `root-only`, `cleanup-only`, `ksu-no-cleanup`, `ksu-core-only` e `complete` separados;
 - [x] sucesso completo exige root, cleanup e KernelSU final; núcleo parcial não vira sucesso.
 
+## Validação e publicação da `hzh4.8`
+
+- [x] 29 testes web, 12 testes Python, TypeScript/Vite, derivações por hash, verificador estrutural, `sh -n`, `git diff --check` e `npx cap sync android`;
+- [x] CI `40932466638` verde: montagem AArch64/JNI, testes Android e `assembleDebug`;
+- [x] pré-release `v0.3.12-hzh4.8` publicada no commit `6613bfe0ee28771c1c459ddaf4a20bb43219f0f3`, com APK de 8.501.148 bytes e `SHA256SUMS.txt`, somente após os gates verdes.
+
+Esses resultados comprovam build/testes e a ordem estática, não estabilidade física, cleanup ou KernelSU. A tentativa no aparelho continua pendente.
+
 ## Validação e publicação da `hzh4.7`
 
 - [x] 29 testes web, 12 testes Python, build TypeScript/Vite, derivações por hash, verificador estrutural, `sh -n` e `git diff --check`;
