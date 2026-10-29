@@ -118,14 +118,13 @@ def main() -> None:
         "SYS_finit_module", "kernelsu", "ksud",
     ], "compact stage")
     markers = set(re.findall(r'\.asciz\s+"(/dev/[^"\n]+)"', shell))
-    if markers != {"/dev/df", "/dev/dfm0", "/dev/dfws", "/dev/.sud", "/dev/dfWPID"}:
+    if markers != {"/dev/df", "/dev/dfm0", "/dev/dfws", "/dev/.sud"}:
         fail(f"compact stage marker set differs: {sorted(markers)}")
     ordered(shell, ["mov x8, SYS_getuid", "mov x8, SYS_gettid", "adr x1, mutex_file"],
             "uid/tid gate")
-    ordered(shell, [
-        "mov x8, #SYS_listen", "mov x8, #SYS_getpid", "adr x1, worker_pid_file",
-        "mov x2, #4", "mov x8, #SYS_write", "cmp x11, #4", "adr x1, mk_m0",
-    ], "worker PID published before daemon-ready")
+    if shell.index("adr x1, mk_m0") < shell.index("mov x8, #SYS_listen"):
+        fail("dfm0 must be emitted only after listen")
+    forbid(shell, ["worker_pid_file", "/dev/dfWPID"], "fixed-size stage without PID publication")
     if shell.index("b libbase_hzh4_first_inst_copy") > shell.index(".org 1160, 0"):
         fail("return path must branch over the unreachable stage padding")
     ordered(shell, [
@@ -154,8 +153,8 @@ def main() -> None:
         "@phase native_restore_trampoline", "@phase native_restore_trampoline_verified",
         "@phase native_restore_quiesced", "@phase native_stage_worker_guard",
         "@phase native_stage_worker_stopped", "g_stage_worker_stopped",
-        "nativeMarkStageWorkerStopped", 'access("/dev/dfWPID", F_OK)',
-        'access("/dev/dfm0", F_OK)',
+        "nativeMarkStageWorkerStopped", 'access("/dev/dfm0", F_OK)',
+        'access("/dev/.sud", F_OK)',
         "@phase native_restore_shellcode",
         "@phase native_restore_shellcode_verified", "@phase native_cleanup_complete",
         "int cleanup_rc = restore_hook", "if (rc == 0) rc = 5",
@@ -226,7 +225,7 @@ def main() -> None:
         "RootSession.stageWorkerDisposed", "nativeMarkStageWorkerStopped",
         "hzh4-root-daemon.sh", "/system/bin/setsid /system/bin/sh", "android.system.Os.open",
         "kill -STOP", "kill -KILL", "grep -q '^State:.*T'", "readStageWorkerPid",
-        "RootEvidence.isRootChannelReady",
+        "getPeerCredentials()", "android.net.Credentials", "RootEvidence.isRootChannelReady",
         "id -u >/dev/dfOUT 2>&1&&[", "echo R>/dev/dfROOTED;echo D>/dev/dfD",
         "loadKsu", "stageAsset", "hzh4-ksu-load.sh", "CLEAR_KSU_EVIDENCE_COMMAND",
         "rm -f /dev/dfKsu*>/dev/dfOUT", "RootEvidence.isKsuDeployRcZero",

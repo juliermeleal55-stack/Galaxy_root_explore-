@@ -12,7 +12,7 @@
 - [x] restauração nativa concluída antes do `insmod` de KernelSU;
 - [x] tráfego de propriedades interrompido com `join()`, trampoline/estágio com readback e quiescência desarmada;
 - [x] daemon FIFO fora do estágio, nova prova UID 0, SIGSTOP/estado `T` antes da restauração e SIGKILL/ausência do PID após cleanup rc 0;
-- [x] gate nativo que mantém o estágio intacto quando o worker parado não foi confirmado;
+- [x] PID obtido por peer credentials, sem ampliar o estágio, e gate nativo que mantém `libbase` intacta quando o worker parado não foi confirmado;
 - [x] estados separados `root-only`, `cleanup-only` e root + KernelSU;
 - [x] guardas `.org` 1160/1168 e gate nativo equivalente, sem mudar offsets.
 

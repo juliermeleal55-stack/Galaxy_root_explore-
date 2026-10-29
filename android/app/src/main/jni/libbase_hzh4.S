@@ -20,7 +20,6 @@ selinux_ctx_end:
 attr_exec:        .asciz "/proc/self/attr/exec"
 err_file:         .asciz "/data/local/tmp/inserr"
 mk_m0:            .asciz "/dev/dfm0"
-worker_pid_file:  .asciz "/dev/dfWPID"
 sudsock_path:     .asciz "/dev/.sud"
 sh_path:          .asciz "/system/bin/sh"
 mk_ws:            .asciz "/dev/dfws"
@@ -144,32 +143,6 @@ sv_path:
     svc 0
     cmp w0, #0
     blt worker_cleanup
-
-    /* Publish the accept-loop worker before daemon-ready. Java transfers
-     * root commands to the independent FIFO daemon, stops this PID and only
-     * then allows native restoration to overwrite this stage. */
-    mov x8, #SYS_getpid
-    svc 0
-    str w0, [sp, 28]
-    mov x0, -100
-    adr x1, worker_pid_file
-    movl x2, (O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC)
-    mov x3, #0444
-    mov x8, #SYS_openat
-    svc 0
-    tbnz w0, #31, worker_cleanup
-    mov x10, x0
-    mov x0, x10
-    add x1, sp, #28
-    mov x2, #4
-    mov x8, #SYS_write
-    svc 0
-    mov x11, x0
-    mov x0, x10
-    mov x8, #SYS_close
-    svc 0
-    cmp x11, #4
-    bne worker_cleanup
 
     mov x0, -100
     adr x1, mk_m0

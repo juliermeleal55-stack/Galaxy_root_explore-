@@ -24,7 +24,7 @@ A revisão `0.3.12-hzh4.4` contém somente o executor experimental para **SM-G99
 3. O trampoline permanece desarmado no settling. O trigger é liberado uma única vez pelo `TriggerGate`.
 4. `dfm0` e `/dev/.sud` abrem somente a janela de verificação; não comprovam root.
 5. `id -u` precisa concluir com saída exatamente `0` e um `dfROOTED` novo.
-6. Um daemon `/system/bin/sh` independente recebe comandos por FIFO e repete a prova UID 0. A thread de propriedades recebe `join()`; o PID do worker é lido de `/dev/dfWPID`, recebe SIGSTOP e precisa aparecer como `T` no procfs.
+6. Um daemon `/system/bin/sh` independente recebe comandos por FIFO e repete a prova UID 0. A thread de propriedades recebe `join()`; o PID do worker é lido por `LocalSocket.getPeerCredentials()`, recebe SIGSTOP e precisa aparecer como `T` no procfs.
 7. O gate nativo de worker parado ocorre antes de qualquer restauração; sem ele, `libbase` permanece intacta. Depois o trampoline é restaurado/verificado, seguido de quiescência desarmada e restauração do estágio. O futuro nativo precisa terminar com rc 0; depois o worker recebe SIGKILL, `/proc/<pid>` precisa desaparecer e só então os assets/loader HZH4 são chamados.
 
 ## KernelSU pós-root

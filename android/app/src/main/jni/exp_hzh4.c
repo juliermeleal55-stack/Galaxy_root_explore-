@@ -681,7 +681,7 @@ static int restore_hook(struct PatchRestore *r, struct Reporter *reporter) {
      * this stage. Never start libbase restoration until Java has transferred
      * root commands to the FIFO daemon and proved the worker is in SIGSTOP.
      * This also covers native timeout/error cleanup racing with Java setup. */
-    if (access("/dev/dfWPID", F_OK) == 0 || access("/dev/dfm0", F_OK) == 0) {
+    if (access("/dev/dfm0", F_OK) == 0 || access("/dev/.sud", F_OK) == 0) {
         REPORTLN("@phase native_stage_worker_guard");
         __sync_synchronize();
         if (!g_stage_worker_stopped) {
