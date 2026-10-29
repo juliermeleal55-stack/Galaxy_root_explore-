@@ -122,6 +122,9 @@ public class RootEnginePlugin extends Plugin {
         boolean cleanupConfirmed = false;
         Context context = getContext();
         RootSession.rootUidConfirmed = false;
+        RootSession.cleanupConfirmed = false;
+        RootSession.rootEnvironmentConfirmed = false;
+        RootSession.kernelSuCoreConfirmed = false;
         RootSession.kernelSuConfirmed = false;
         RootSession.rootChannelReady = false;
         RootSession.rootServiceExternal = false;
@@ -156,47 +159,71 @@ public class RootEnginePlugin extends Plugin {
                 throw new IllegalStateException("O shell não concluiu id -u = 0 com dfROOTED novo; root não será declarado.");
             }
             ExploitRunner.checkpoint(reporter, "java_root_confirmed");
-            emitStage("root", "active", "Root uid=0 confirmado; liberando a restauração antes dos gates df_self.");
+            emitStage("root", "active", "Root uid=0 confirmado; validando o ambiente e somente o núcleo KernelSU antes do cleanup.");
             ExploitRunner.prepareRootRestoration(reporter);
-            requireForeground("Root foi confirmado, mas o app saiu do primeiro plano antes da restauração.");
-            emitStage("root", "active", "Daemon fora do estágio; restaurando libbase antes dos gates df_self e do KernelSU.");
+            requireForeground("Root foi confirmado, mas o app saiu do primeiro plano antes dos gates.");
+            if (!ExploitRunner.verifyRootEnvironment(reporter)) {
+                throw new IllegalStateException("As evidências dfWB/SELinux/swappiness não foram confirmadas; KernelSU não será carregado.");
+            }
+            requireForeground("Ambiente confirmado, mas o app saiu do primeiro plano antes do núcleo KernelSU.");
 
-            // Do not spend the 300-second live-hook window on dmesg or environment
-            // commands. The exec'd FIFO service remains available across restoration.
+            // Assets were staged before the trigger. Only deploy, insmod,
+            // exact debug-info and uid=0 run with libbase still modified.
+            emitStage("kernelsu", "active", "Ambiente confirmado; carregando somente o núcleo KernelSU antes da restauração.");
+            boolean ksuCoreConfirmed = ExploitRunner.loadKsuCore(context, reporter);
+            ExploitRunner.checkpoint(reporter, ksuCoreConfirmed
+                    ? "java_kernelsu_core_confirmed" : "java_kernelsu_core_failed");
+            requireForeground("O app saiu do primeiro plano antes da restauração obrigatória.");
+            emitStage("root", "active", ksuCoreConfirmed
+                    ? "Núcleo KernelSU confirmado; restaurando libbase antes de mounts/services."
+                    : "Núcleo KernelSU não confirmado; executando a restauração obrigatória.");
+
             ExploitRunner.closeWindow();
             int nativeRc = exploit.get(310, TimeUnit.SECONDS);
             if (nativeRc != 0) throw new IllegalStateException("Restauração nativa terminou com rc=" + nativeRc + ".");
             cleanupConfirmed = true;
+            RootSession.cleanupConfirmed = true;
             ExploitRunner.checkpoint(reporter, "java_native_restored");
             if (!ExploitRunner.confirmRootUid(reporter)) {
                 throw new IllegalStateException("O daemon externo não confirmou uid=0 depois da restauração.");
             }
             ExploitRunner.checkpoint(reporter, "java_cleanup_root_confirmed");
-            requireForeground("Root e cleanup foram confirmados, mas o app saiu do primeiro plano antes dos gates df_self.");
-            emitStage("root", "active", "Cleanup e segundo uid=0 confirmados; validando o ambiente df_self.");
-            if (!ExploitRunner.verifyRootEnvironment(reporter)) {
-                throw new IllegalStateException("O canal externo ou as evidências dfWB/SELinux/swappiness não foram confirmados após cleanup.");
-            }
-            requireForeground("Root, cleanup e ambiente foram confirmados, mas o app saiu do primeiro plano antes do KernelSU.");
 
-            emitStage("kernelsu", "active", "Root e cleanup já confirmados; carregando o kko HZH4 e exigindo 32601/UAPI 2/LKM.");
-            if (ExploitRunner.loadKsu(context, reporter)) {
-                ExploitRunner.checkpoint(reporter, "java_kernelsu_confirmed");
-                ExploitRunner.checkpoint(reporter, "java_complete");
-                emitStage("complete", "active", "Root temporário uid=0 e KernelSU 32601/UAPI 2 confirmados até o reboot.");
+            boolean kernelSuComplete = false;
+            if (ksuCoreConfirmed) {
+                // The core ran before restoration. Revalidate the same exact
+                // environment after cleanup before permitting mounts/services.
+                if (!ExploitRunner.verifyRootEnvironment(reporter)) {
+                    throw new IllegalStateException("O ambiente df_self não permaneceu válido após núcleo KernelSU e cleanup.");
+                }
+                requireForeground("Root, núcleo KernelSU e cleanup foram confirmados, mas o app saiu do foreground.");
+                emitStage("kernelsu", "active", "Cleanup e gates repetidos; concluindo mounts/services e as provas finais do KernelSU.");
+                kernelSuComplete = ExploitRunner.finishKsu(reporter);
+                ExploitRunner.checkpoint(reporter, kernelSuComplete
+                        ? "java_kernelsu_confirmed" : "java_ksu_core_only");
             } else {
                 ExploitRunner.checkpoint(reporter, "java_cleanup_only");
-                emitStage("kernelsu", "error", "KernelSU não foi confirmado; root uid=0 e restauração já foram confirmados separadamente.");
-                emitStage("complete", "active", "Root uid=0 e cleanup confirmados; KernelSU não confirmado. Consulte o log antes de reiniciar.");
+            }
+            ExploitRunner.captureDfSelfDiagnostics(reporter);
+
+            if (kernelSuComplete) {
+                ExploitRunner.checkpoint(reporter, "java_complete");
+                emitStage("complete", "active", "Root, cleanup e KernelSU 32601/UAPI 2 confirmados até o reboot.");
+            } else if (ksuCoreConfirmed) {
+                emitStage("kernelsu", "error", "Núcleo KernelSU confirmado, mas mounts/services ou provas finais falharam.");
+                emitStage("complete", "active", "Root, núcleo KernelSU e cleanup confirmados; inicialização completa pendente.");
+            } else {
+                emitStage("kernelsu", "error", "Núcleo KernelSU não confirmado; root e cleanup permanecem separados.");
+                emitStage("complete", "active", "Root uid=0 e cleanup confirmados; KernelSU não confirmado.");
             }
             chainCompleted = true;
         } catch (Throwable error) {
             String message = error.getMessage() == null ? "Falha na cadeia." : error.getMessage();
             reporter.report("\nFALHA: " + message + "\n");
             if (RootSession.rootUidConfirmed) {
-                // A post-root error must not erase the earlier real uid=0 proof.
-                // The finally block derives root-only vs cleanup-only from
-                // the actual native result instead of collapsing both states.
+                // A post-root error must not erase earlier uid=0 or KSU-core
+                // evidence. The finally block keeps root, cleanup, KSU core
+                // and full KernelSU as separate outcomes.
                 emitStage("failed", "error", message + " Root uid=0 já havia sido confirmado; verifique cleanup e KernelSU no log.");
                 chainCompleted = true;
             } else {
@@ -214,15 +241,20 @@ public class RootEnginePlugin extends Plugin {
                         reporter.report("Aguardando a restauração nativa antes de liberar uma nova tentativa.\n");
                     }
                     cleanupConfirmed = exploit.get(310, TimeUnit.SECONDS) == 0;
+                    RootSession.cleanupConfirmed = cleanupConfirmed;
                 } catch (Exception ignored) {}
             }
             if (chainCompleted) {
                 String finalState = !RootSession.rootUidConfirmed ? "failed"
-                        : !cleanupConfirmed ? "root-only"
-                        : RootSession.kernelSuConfirmed ? "complete" : "cleanup-only";
+                        : !cleanupConfirmed
+                            ? (RootSession.kernelSuCoreConfirmed ? "ksu-no-cleanup" : "root-only")
+                        : RootSession.kernelSuConfirmed ? "complete"
+                        : RootSession.kernelSuCoreConfirmed ? "ksu-core-only" : "cleanup-only";
                 String finalPhase = !RootSession.rootUidConfirmed ? "java_failed"
-                        : !cleanupConfirmed ? "native_cleanup"
-                        : RootSession.kernelSuConfirmed ? "java_complete" : "java_cleanup_only";
+                        : !cleanupConfirmed
+                            ? (RootSession.kernelSuCoreConfirmed ? "java_ksu_no_cleanup" : "java_root_only")
+                        : RootSession.kernelSuConfirmed ? "java_complete"
+                        : RootSession.kernelSuCoreConfirmed ? "java_ksu_core_only" : "java_cleanup_only";
                 AttemptJournal.finish(context, finalState, finalPhase);
             }
             running = false;
@@ -266,6 +298,9 @@ public class RootEnginePlugin extends Plugin {
         result.put("rooted", temporaryRoot);
         result.put("partialRoot", temporaryRoot && !kernelSu);
         result.put("rootLevel", temporaryRoot ? "temporary" : "none");
+        result.put("cleanupConfirmed", RootSession.cleanupConfirmed);
+        result.put("rootEnvironmentConfirmed", RootSession.rootEnvironmentConfirmed);
+        result.put("kernelSuCoreConfirmed", RootSession.kernelSuCoreConfirmed);
         result.put("kernelSuLoaded", kernelSu);
         result.put("selinux", selinuxState());
         result.put("running", running);

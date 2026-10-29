@@ -1,6 +1,6 @@
 # Pesquisa HZH4 — SM-G990E / Android 16
 
-Revisão: 29/10/2026. Este documento registra as evidências físicas de UID 0 das `hzh4.2`–`hzh4.6`, as interrupções anteriores e o travamento com reset manual da `hzh4.6`; nada disso é evidência de cleanup completo ou KernelSU em hardware. A `hzh4.7` contém uma nova ordem de restauração ainda não validada fisicamente.
+Revisão: 29/10/2026. Este documento registra as evidências físicas das `hzh4.2`–`hzh4.7`; nenhuma comprovou cleanup completo ou KernelSU em hardware. A `hzh4.7` reiniciou após restaurar o trampoline. A `hzh4.8` contém outra ordem experimental, ainda sem validação física.
 
 ## Alvo confirmado
 
@@ -96,7 +96,19 @@ O pacote `dumpstate_lastkmsg_20261029_143254_18_MP.log.gz` era ZIP. Seu `dumpsta
 
 A hzh4.6 executava `dmesg` e os três gates enquanto `libbase` ainda estava modificada; o cleanup só era liberado depois deles. Como o worker já havia saído de `libbase` por `execve` e o primeiro UID 0 já usava o FIFO externo, essa espera era uma janela evitável.
 
-A nova ordem é: primeiro UID 0 → `prepareRootRestoration` → interrupção do tráfego e `closeWindow` → restauração nativa rc 0 → segundo UID 0 → `verifyRootEnvironment` com `dmesg`, SELinux, swappiness e `dfWB` → KernelSU. Nenhum offset, byte do assembly, módulo ou critério de evidência muda. O verificador rejeita comandos `df_self` entre `java_root_confirmed` e `java_native_restored`. Essa mudança reduz a janela do hook, mas não estabelece que ela era a causa nem promete evitar outro travamento.
+A ordem foi: primeiro UID 0 → `prepareRootRestoration` → interrupção do tráfego e `closeWindow` → restauração nativa → segundo UID 0 → gates → KernelSU. Nenhum offset ou critério de evidência mudou.
+
+### Resultado físico da `hzh4.7`
+
+A tentativa comprovou UID 0 e `native_restore_trampoline_verified`, com readbacks vendor 0/653, libbase 0/73, stray 0 e trampoline inicial/restaurado 0/1. O aparelho reiniciou antes de `native_restore_quiesced`; não houve segundo UID 0, cleanup completo, gates pós-cleanup ou KernelSU. O último checkpoint delimita uma janela, não identifica a instrução ou a causa. A release `4bfe6ada7d510b3a4690d5d7e3caf237ba0ab13d` foi marcada **não repetir**.
+
+## Revisão `hzh4.8` — núcleo antes do cleanup e restauração protegida
+
+A sequência passa a ser: UID 0 → SELinux/swappiness/`dfWB` → núcleo KernelSU com deploy, freshness, `insmod`, 32601/UAPI 2/LKM e UID 0 → cleanup → segundo UID 0 → gates repetidos → mounts/services e provas finais → `dmesg`. Assets são preparados antes do trigger para não fazer staging privado durante a carga.
+
+O núcleo e a finalização usam marcadores independentes. Núcleo confirmado sem restauração é `ksu-no-cleanup`; núcleo+restauração sem finalização é `ksu-core-only`; nenhum é sucesso completo.
+
+Um novo gate nativo, `native_post_root_busy`, é armado antes da prova externa e só é liberado no fechamento da janela. Se o timeout de 300 s ocorrer durante gates/deploy/`insmod`/`debug info`, `restore_hook()` retorna erro sem escrever em `libbase`. Isso fecha a corrida introduzida pela reordenação; não comprova estabilidade nem corrige o reboot da `hzh4.7`.
 
 ## Base e derivação
 
@@ -123,12 +135,12 @@ O inventário read-only do vendor HZH4 identificou `/vendor/lib64/libstagefright
 
 Alterar vermagic não comprova compatibilidade. Continuam pendentes no aparelho real:
 
-- ordem root→restauração→segundo UID 0→gates da `hzh4.7`, sem travamento ou reset manual;
-- evidências `dfWB`/SELinux/swappiness concluídas após cleanup e sem reboot;
-- nova identidade UID 0 após cleanup e motivo de qualquer reboot restante, sem inferir causalidade apenas do último checkpoint;
+- núcleo KernelSU antes do cleanup com freshness, 32601/UAPI 2/LKM e UID 0;
+- busy gate sob timeout/erro, sem restauração durante comandos ativos;
+- cleanup rc 0, readbacks, segundo UID 0 e gates repetidos sem reboot;
 - imports do `kko`, `insmod`, mounts/services e comportamento do Manager;
 - CFI/PAC, RKP, DEFEX e SELinux durante a etapa KernelSU;
-- identidade UID 0 posterior à carga e estabilidade do daemon FIFO após mounts;
+- identidade final e estabilidade do daemon FIFO após mounts;
 - remoção de root/LKM no reboot e inventário dos arquivos remanescentes.
 
 A implementação é orientada por pesquisa e permanece **experimental-derived**. Nenhuma fase posterior deve ser descrita como validada antes de evidência física revisável.

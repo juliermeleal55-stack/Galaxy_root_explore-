@@ -79,6 +79,7 @@ static uint32_t g_seq = 1;   /* monotonically increasing per-write */
 int             g_fast_mode;  /* boot: skip serve window + cleanup */
 volatile int    g_window_close; /* load flow bitti: pencereyi erken kapat */
 volatile int    g_root_service_external; /* Java proved uid=0 through the exec'd FIFO service. */
+volatile int    g_post_root_busy; /* Gates/KSU core active: timeout must not restore libbase. */
 
 /* IV = AES256_ECB_DEC(key, old_content) XOR desired
  * When kernel CBC-decrypts: plaintext = AES_DEC(key, ciphertext) XOR IV
@@ -689,6 +690,15 @@ static int preflight_hook_staging(struct Reporter *reporter) {
 }
 
 static int restore_hook(struct PatchRestore *r, struct Reporter *reporter) {
+    /* The KSU-core experiment must never let the 300 s native timeout restore
+     * libbase under a live deploy/insmod/debug-info command. Java clears this
+     * flag only after that work ends; timeout while busy is fail-closed. */
+    __sync_synchronize();
+    if (g_post_root_busy) {
+        REPORTLN("@phase native_post_root_busy");
+        REPORTLN("post-root gates/KSU core still active; keeping libbase untouched");
+        return -1;
+    }
     /* The mutex covers every post-clone state, including a worker blocked
      * before dfEX. dfEX covers a failed exec and dfm0 covers a ready script.
      * None may be restored under until the same native process receives
@@ -805,6 +815,13 @@ Java_df_root_ExploitRunner_nativeCloseWindow(JNIEnv *env __attribute__((unused))
 JNIEXPORT void JNICALL
 Java_df_root_ExploitRunner_nativeMarkRootServiceExternal(JNIEnv *env __attribute__((unused)), jclass clz __attribute__((unused))) {
     g_root_service_external = 1;
+    __sync_synchronize();
+}
+
+JNIEXPORT void JNICALL
+Java_df_root_ExploitRunner_nativeSetPostRootBusy(JNIEnv *env __attribute__((unused)),
+                                                jclass clz __attribute__((unused)), jboolean busy) {
+    g_post_root_busy = busy ? 1 : 0;
     __sync_synchronize();
 }
 

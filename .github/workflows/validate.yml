@@ -111,9 +111,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: v0.3.12-hzh4.7
-      RELEASE_TITLE: 'Galaxy Root Explore 0.3.12-hzh4.7 — S21 FE HZH4 V12'
-      APK_NAME: Galaxy-Root-Explore-0.3.12-hzh4.7-debug.apk
+      RELEASE_TAG: v0.3.12-hzh4.8
+      RELEASE_TITLE: 'Galaxy Root Explore 0.3.12-hzh4.8 — S21 FE HZH4 V12'
+      APK_NAME: Galaxy-Root-Explore-0.3.12-hzh4.8-debug.apk
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -134,7 +134,7 @@ jobs:
 
           Build exclusivo para **SM-G990E/r9s**, com DirtyFrag, worker que sai de `libbase` por `execve`, daemon FIFO, KernelSU pós-root e log privado recuperável. A interface mínima e o crédito `By:Julier` são preservados.
 
-          > **Risco:** esta cadeia executa exploração real de kernel e pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita. A `hzh4.6` comprovou readbacks limpos, exec direto, FIFO e UID 0, mas travou em tela azul antes do cleanup e exigiu reset manual; não a repita. A `hzh4.7` muda a ordem para restaurar `libbase` antes dos comandos de diagnóstico/gates, porém ainda não foi validada fisicamente nem comprova correção do travamento.
+          > **Risco:** esta cadeia executa exploração real de kernel e pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. Faça backup e use somente no próprio aparelho ou com autorização explícita. A `hzh4.7` comprovou UID 0 e restaurou o trampoline, mas reiniciou antes de `native_restore_quiesced`, sem cleanup completo ou KernelSU; não a repita. A `hzh4.8` tenta comprovar o núcleo KernelSU antes do cleanup, mas ainda não foi validada fisicamente nem comprova correção do reboot.
 
           ### Alvo obrigatório
 
@@ -155,14 +155,17 @@ jobs:
           - script posicionado antes do trigger; após o loader, o worker cria `/dev/dfEX` e faz `execve("/system/bin/sh", ...)`, sem socket, lançamento em background ou loop residente no estágio;
           - FIFO `/dev/dfFC` e readiness exato são publicados antes de `/dev/dfm0`; root é declarado somente após round trip e `id -u` exatamente `0` por esse canal externo;
           - tráfego de propriedades interrompido com `join()` após o primeiro UID 0; o gate nativo exige a prova externa desde qualquer estado `df`/`dfEX`/`dfm0`, mantendo `libbase` intacta em transição parcial;
-          - trampoline e estágio restaurados/verificados imediatamente após o primeiro UID 0, sem comandos `dmesg` ou gates no meio da janela do hook; nova identidade UID 0 é obrigatória após cleanup rc 0;
-          - mensagens `dfs:` e checkpoints separados são recuperados somente depois da restauração; SELinux `0`, swappiness `0` e `dfWB` após cleanup continuam obrigatórios, nessa ordem, antes do KernelSU; falha bloqueia a carga sem apagar as provas anteriores;
+          - daemon e todos os assets KernelSU posicionados em armazenamento privado antes do trigger, reduzindo o trabalho com o hook ativo;
+          - após o primeiro UID 0, SELinux `0`, swappiness `0` e `dfWB` continuam obrigatórios; o `dmesg` diagnóstico fica fora da janela pré-cleanup;
+          - deploy com RC próprio zero, `insmod`, `debug info` com **32601/UAPI 2/LKM** e nova identidade UID 0 formam o **núcleo KernelSU comprovado antes do cleanup**; mounts/services não fazem parte dessa etapa;
+          - gate nativo `native_post_root_busy`: timeout durante gates/deploy/`insmod` mantém `libbase` intacta e falha fechado, em vez de restaurar sob comandos ativos;
+          - cleanup continua obrigatório mesmo após o núcleo ou em falha parcial; trampoline/estágio precisam de readback e outra identidade UID 0 após rc 0;
+          - gates repetidos e mounts/services somente após cleanup, seguidos de novo `debug info`, RC final zero e identidade UID 0 para declarar KernelSU completo;
           - `kko` HZH4 derivado somente por vermagic, com SHA-256 `3fdc5c2d9e3e06ea0911d4452e9741d63f9883cb2dd4dbf731e9563b86fec4ae`;
-          - deploy com RC próprio zero, mounts/services e `debug info` com **32601/UAPI 2/LKM**, RC novo zero e segunda identidade UID 0;
-          - **root-only** quando UID 0 existe sem cleanup confirmado, **cleanup-only** quando root+cleanup existem sem KernelSU, e **complete** somente após todas as provas;
+          - **root-only**, **cleanup-only**, **ksu-no-cleanup** e **ksu-core-only** preservam resultados parciais distintos; **complete** exige root, cleanup e KernelSU final;
           - sem autoboot, com uma tentativa por boot e journal recuperável.
 
-          **A V11 e todas as revisões V12 anteriores não devem ser repetidas.** A `hzh4.2`/`hzh4.3` chegaram a partes do cleanup; a `hzh4.4` parou antes do FIFO externo; a `hzh4.5` parou nos gates; a `hzh4.6` travou em tela azul após UID 0 e antes do cleanup, com reset manual registrado como `MP/PINRESET`. O `KP` anterior de `Attempted to kill init` não é atribuído à hzh4.6. Compilação, hashes, ordem estática e testes da `hzh4.7` não comprovam segurança física.
+          **A V11 e todas as revisões V12 anteriores não devem ser repetidas.** A `hzh4.2`/`hzh4.3` chegaram a partes do cleanup; a `hzh4.4` parou antes do FIFO externo; a `hzh4.5` parou nos gates; a `hzh4.6` travou em tela azul com reset manual `MP/PINRESET`; a `hzh4.7` reiniciou após `native_restore_trampoline_verified`, antes da quiescência, sem cleanup completo ou KernelSU. O `KP` antigo de `Attempted to kill init` não é atribuído às tentativas hzh4.6/hzh4.7. Compilação, hashes, ordem estática e testes da `hzh4.8` não comprovam segurança física.
 
           ### Instalação, uso e recuperação
 
@@ -170,7 +173,7 @@ jobs:
           2. Instale o Manager 32601 indicado acima.
           3. Abra o app, confira o preflight e o aviso experimental e toque em **Obter root temporário**.
           4. Mantenha o app em primeiro plano até o resultado. Não repita a cadeia no mesmo boot.
-          5. Se o resultado for root-only ou cleanup-only, preserve o log: nenhum dos dois significa KernelSU ativo; cleanup-only comprova também a restauração.
+          5. Preserve qualquer resultado parcial: `ksu-no-cleanup` significa núcleo KernelSU sem restauração confirmada; `ksu-core-only` significa núcleo+cleanup sem mounts/services/provas finais; nenhum é sucesso completo.
           6. Em falha ou reboot, reabra o app e recupere o log antes de qualquer nova tentativa.
 
           Não grava boot/AP/vbmeta e não desbloqueia o bootloader. Root e LKM devem sair no reboot; SELinux pode ficar permissivo e arquivos/binds de suporte podem exigir revisão em `/data/adb`.

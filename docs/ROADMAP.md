@@ -1,21 +1,18 @@
 # Roadmap — HZH4 V12
 
-## Implementado na `0.3.12-hzh4.7`
+## Implementado na `0.3.12-hzh4.8`
 
 - [x] alvo único SM-G990E/r9s, Android 16/API 36, patch 2026-08-05 e HZH4 exato;
-- [x] preflight Java/nativo, backup, readback e trigger único em foreground;
-- [x] crash_dump, vendor e libbase no gate comum: qualquer divergência de rodada 0 aborta antes de armar;
-- [x] diagnóstico `dfs:`/`denied` e checkpoints separados para SELinux, swappiness e writeback, sem substituir os gates;
-- [x] staging `libbase::StringPrintf` de 1.168 bytes, sem alterar hook/staging/offsets;
-- [x] script posicionado antes do trigger e worker que cria `dfEX` e sai de `libbase` por `execve`;
-- [x] FIFO `/dev/dfFC`, readiness antes de `dfm0` e primeira identidade UID 0 já pelo canal externo;
-- [x] ausência de socket, launch em background, peer credentials, SIGSTOP e SIGKILL no caminho ativo;
-- [x] `prepareRootRestoration` com tráfego interrompido por `join()` e nenhum comando root na janela do hook;
-- [x] `closeWindow` imediatamente após o primeiro UID 0, restauração verificada e nova identidade UID 0 após cleanup rc 0;
-- [x] `verifyRootEnvironment` somente após cleanup, mantendo `dmesg`, SELinux `0`, swappiness `0` e `/dev/dfWB` antes do KernelSU;
-- [x] gate nativo `df`/`dfEX`/`dfm0` que continua bloqueando restauração sem prova externa;
-- [x] estados separados `root-only`, `cleanup-only` e root + KernelSU;
-- [x] `kko` HZH4, Manager 32601 e provas 32601/UAPI 2/LKM mantidos por hash e readback.
+- [x] preflight, backups/readbacks, derivações por hash e trigger único em foreground preservados;
+- [x] daemon e assets KernelSU preparados antes do trigger, sem staging privado durante o núcleo;
+- [x] UID 0 real pelo FIFO externo, seguido de SELinux `0`, swappiness `0` e `/dev/dfWB`; `dmesg` fica fora da janela;
+- [x] gate `native_post_root_busy`: timeout durante gates/deploy/`insmod` mantém `libbase` intacta e falha fechado;
+- [x] núcleo KernelSU separado: deploy, `insmod`, freshness, UID 0 e 32601/UAPI 2/LKM, sem mounts/services;
+- [x] cleanup obrigatório após a etapa do núcleo, com readbacks e segundo UID 0;
+- [x] repetição dos gates de ambiente após núcleo+cleanup antes de mounts/services;
+- [x] finalização com `DFKSU_RC=0`, 32601/UAPI 2/LKM e UID 0 final; diagnóstico `dfs:` somente depois;
+- [x] estados `root-only`, `cleanup-only`, `ksu-no-cleanup`, `ksu-core-only` e `complete` separados;
+- [x] sucesso completo exige root, cleanup e KernelSU final; núcleo parcial não vira sucesso.
 
 ## Validação e publicação da `hzh4.7`
 
@@ -24,7 +21,7 @@
 - [x] CI `40926790005` verde: montagem AArch64/JNI, testes Android, `assembleDebug` e publicação;
 - [x] pré-release `v0.3.12-hzh4.7` publicada no commit `4bfe6ada7d510b3a4690d5d7e3caf237ba0ab13d`, com APK de 8.499.176 bytes e `SHA256SUMS.txt`, somente após os gates verdes.
 
-Esses resultados comprovam build/testes e a ordem estática, não estabilidade física, cleanup ou KernelSU. A tentativa no aparelho continua pendente.
+Esses resultados comprovaram build/testes e a ordem estática, não estabilidade física. O teste posterior da `hzh4.7` comprovou UID 0 e `native_restore_trampoline_verified`, mas o aparelho reiniciou antes de `native_restore_quiesced`, sem cleanup completo ou KernelSU. A release foi marcada **não repetir**.
 
 ## Validação e publicação da `hzh4.6`
 
@@ -54,13 +51,15 @@ Esses resultados comprovam somente build/testes. A tentativa física posterior c
 - **`hzh4.4`:** UID 0/`dfROOTED` novo e reboot antes de `java_root_channel_ready`, sem exercitar FIFO externo, cleanup ou KernelSU;
 - **`hzh4.5`:** exec direto, FIFO/readiness, UID 0 e `java_root_service_external` comprovados; vendor 2/653 bad na rodada 0, reboot após o gate `dfWB` sem retorno conclusivo, cleanup ou KernelSU. Não repetir.
 - **`hzh4.6`:** readbacks limpos, FIFO/UID 0 e `dfs:` comprovados; tela azul com último checkpoint `java_dfself_selinux`, sem cleanup ou KernelSU. Reset manual `MP/PINRESET` às 14:32:54, não um novo KP; não repetir.
+- **`hzh4.7`:** UID 0 e `native_restore_trampoline_verified`; reboot antes de `native_restore_quiesced`, sem segundo UID 0, cleanup completo ou KernelSU; não repetir.
 
-## Validação física pendente na `hzh4.7`
+## Validação física pendente na `hzh4.8`
 
-- [ ] restauração imediatamente após o primeiro UID 0, sem executar `dmesg` ou gates na janela do hook;
-- [ ] trampoline/estágio restaurados, cleanup rc 0 e nova identidade UID 0 sem travamento;
-- [ ] diagnóstico `dfs:` e evidências SELinux/swappiness/`dfWB` concluídas após cleanup;
-- [ ] `DFKSU_RC=0`, `version: 32601`, `uapi_version: 2`, `lkm: true` e identidade posterior à carga;
-- [ ] Manager, mounts/services, recuperação após reboot e inventário de arquivos remanescentes.
+- [ ] gates após o primeiro UID 0 e núcleo KernelSU com freshness, 32601/UAPI 2/LKM e UID 0;
+- [ ] ausência de restauração durante gates/deploy/`insmod`, inclusive sob timeout;
+- [ ] cleanup rc 0, readbacks e segundo UID 0 sem travamento;
+- [ ] repetição dos gates após núcleo+cleanup;
+- [ ] mounts/services, `DFKSU_RC=0`, provas finais e diagnóstico `dfs:`;
+- [ ] Manager, recuperação após reboot e inventário de arquivos remanescentes.
 
-Até esses itens existirem, a V12 permanece **experimental-derived**. Falha de cleanup depois de UID 0 é `root-only`; falha de KernelSU depois de cleanup confirmado é `cleanup-only`. Nenhuma das duas apaga a prova de root nem vira sucesso completo.
+Até esses itens existirem, a V12 permanece **experimental-derived**. `ksu-no-cleanup` e `ksu-core-only` são estados parciais; nenhum vira sucesso completo.

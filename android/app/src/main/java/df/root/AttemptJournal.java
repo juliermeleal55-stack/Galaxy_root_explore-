@@ -67,7 +67,8 @@ public final class AttemptJournal {
             if (boot == null || phase == null
                     || !("running".equals(state) || "failed".equals(state)
                             || "complete".equals(state) || "root-only".equals(state)
-                            || "cleanup-only".equals(state))) {
+                            || "cleanup-only".equals(state) || "ksu-no-cleanup".equals(state)
+                            || "ksu-core-only".equals(state))) {
                 return null;
             }
             try {
@@ -97,7 +98,8 @@ public final class AttemptJournal {
 
     public static synchronized void finish(Context context, String state, String phase) {
         if (!"failed".equals(state) && !"complete".equals(state)
-                && !"root-only".equals(state) && !"cleanup-only".equals(state)) return;
+                && !"root-only".equals(state) && !"cleanup-only".equals(state)
+                && !"ksu-no-cleanup".equals(state) && !"ksu-core-only".equals(state)) return;
         terminal = true;
         write(context, state, phase);
     }

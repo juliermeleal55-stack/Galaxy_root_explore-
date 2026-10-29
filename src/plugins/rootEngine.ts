@@ -22,6 +22,9 @@ export interface RootStatus {
   rooted: boolean;
   partialRoot: boolean;
   rootLevel: 'none' | 'partial' | 'temporary';
+  cleanupConfirmed: boolean;
+  rootEnvironmentConfirmed: boolean;
+  kernelSuCoreConfirmed: boolean;
   kernelSuLoaded: boolean;
   selinux: string;
   running: boolean;
@@ -35,7 +38,8 @@ export interface RootStatus {
 export interface SavedRootLog {
   log: string;
   interrupted: boolean;
-  state?: 'running' | 'failed' | 'complete' | 'root-only' | 'cleanup-only';
+  state?: 'running' | 'failed' | 'complete' | 'root-only' | 'cleanup-only'
+    | 'ksu-no-cleanup' | 'ksu-core-only';
   phase?: string;
   updatedAt?: number;
 }

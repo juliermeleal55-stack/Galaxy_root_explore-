@@ -12,6 +12,10 @@ public final class RootEvidence {
         return value != null && "DFKSU_RC=0".equals(value.trim());
     }
 
+    public static boolean isKsuCoreRcZero(String value) {
+        return value != null && "DFKSU_CORE_RC=0".equals(value.trim());
+    }
+
     public static boolean isKsuDeployRcZero(String value) {
         return value != null && "DFKSU_DEPLOY_RC=0".equals(value.trim());
     }

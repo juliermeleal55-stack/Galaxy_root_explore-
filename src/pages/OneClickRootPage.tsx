@@ -35,19 +35,24 @@ const PHASE_LABELS: Record<string, string> = {
   java_root_identity: 'executando id -u e validando saída exata 0',
   java_root_confirmed: 'uid=0 confirmado pelo canal fora do estágio',
   java_root_channel_ready: 'FIFO externo pronto; prova de uid=0 ainda pendente',
-  java_root_service_external: 'serviço externo com uid=0; restauração liberada',
-  java_dfself_dmesg: 'recuperando mensagens dfs: do kernel após cleanup',
-  java_dfself_selinux: 'verificando SELinux permissivo após cleanup',
-  java_dfself_swappiness: 'verificando swappiness 0 após cleanup',
-  java_dfself_writeback: 'verificando o marcador dfWB após cleanup',
+  java_root_service_external: 'serviço externo com uid=0; fluxo pós-root autorizado',
+  java_dfself_selinux: 'verificando SELinux permissivo pelo canal root',
+  java_dfself_swappiness: 'verificando swappiness 0 pelo canal root',
+  java_dfself_writeback: 'verificando o marcador dfWB pelo canal root',
   java_root_environment: 'dfWB, SELinux 0 e swappiness 0 confirmados',
-  java_cleanup_root_confirmed: 'uid=0 confirmado novamente após cleanup',
+  java_kernelsu_core_confirmed: 'núcleo KernelSU confirmado; cleanup ainda obrigatório',
+  java_kernelsu_core_failed: 'núcleo KernelSU não confirmado; cleanup será executado',
+  java_ksu_no_cleanup: 'núcleo KernelSU confirmado; cleanup não confirmado',
+  java_ksu_core_only: 'núcleo KernelSU e cleanup confirmados; finalização pendente',
+  java_cleanup_root_confirmed: 'uid=0 confirmado após cleanup; finalização KernelSU pendente',
   java_native_restored: 'hook nativo restaurado; serviço root segue independente',
-  java_kernelsu_confirmed: 'KernelSU 32601/UAPI 2/LKM confirmado',
+  java_kernelsu_confirmed: 'KernelSU completo 32601/UAPI 2/LKM confirmado',
+  java_dfself_dmesg: 'recuperando mensagens dfs: do kernel após cleanup',
   java_root_only: 'UID 0 confirmado; cleanup não confirmado',
-  java_cleanup_only: 'UID 0 e cleanup confirmados; KernelSU não confirmado',
-  java_complete: 'root temporário e KernelSU concluídos',
+  java_cleanup_only: 'UID 0 e cleanup confirmados; núcleo KernelSU não confirmado',
+  java_complete: 'root temporário, cleanup e KernelSU concluídos',
   native_cleanup: 'início da limpeza/restauração nativa',
+  native_post_root_busy: 'restauração bloqueada: gates/núcleo KernelSU ainda ativos',
   native_restore_trampoline: 'restaurando o trampoline original',
   native_restore_trampoline_verified: 'trampoline restaurado e verificado; hook desarmado',
   native_restore_quiesced: 'quiescência desarmada concluída',
@@ -157,10 +162,24 @@ export function OneClickRootPage() {
   const running = starting || Boolean(status?.running);
   const active = Boolean(status?.rooted);
   const ksuActive = Boolean(status?.rooted && status?.kernelSuLoaded);
+  const cleanupOnly = Boolean(status?.rooted && status?.cleanupConfirmed
+    && !status?.kernelSuCoreConfirmed && !status?.kernelSuLoaded);
+  const ksuNoCleanup = Boolean(status?.rooted && status?.kernelSuCoreConfirmed
+    && !status?.cleanupConfirmed);
+  const ksuCoreOnly = Boolean(status?.rooted && status?.cleanupConfirmed
+    && status?.kernelSuCoreConfirmed && !status?.kernelSuLoaded);
   const blocked = Boolean(status && !status.supported);
   const consumed = Boolean(status?.attemptConsumed && !active);
   const buttonLabel = active
-    ? ksuActive ? 'ROOT + KERNELSU ATIVOS' : 'ROOT UID=0 · KERNELSU NÃO CONFIRMADO'
+    ? ksuActive
+      ? 'ROOT + KERNELSU ATIVOS'
+      : ksuNoCleanup
+        ? 'ROOT + KERNELSU NÚCLEO · CLEANUP NÃO CONFIRMADO'
+        : ksuCoreOnly
+          ? 'ROOT + KERNELSU NÚCLEO · FINALIZAÇÃO PENDENTE'
+          : cleanupOnly
+            ? 'ROOT + CLEANUP · KERNELSU NÃO CONFIRMADO'
+            : 'ROOT UID=0 · CLEANUP NÃO CONFIRMADO'
     : running
       ? 'APLICANDO ROOT + KERNELSU…'
       : !isNative
@@ -175,13 +194,14 @@ export function OneClickRootPage() {
   const disabled = !isNative || active || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.12-hzh4.7',
+    '* app version: 0.3.12-hzh4.8',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
     `* kernel version: ${status?.kernelRelease || 'aguardando Android'}`,
     `* KernelSU Manager: ${status?.managerInstalled ? '32601 compatível' : '32601 necessário'}`,
-    `* KernelSU ativo: ${ksuActive ? '32601/UAPI 2/LKM confirmado' : 'não confirmado'}`,
+    `* cleanup: ${status?.cleanupConfirmed ? 'confirmado' : 'não confirmado'}`,
+    `* KernelSU: ${ksuActive ? 'completo 32601/UAPI 2/LKM' : ksuNoCleanup ? 'núcleo confirmado; cleanup não confirmado' : ksuCoreOnly ? 'núcleo confirmado; finalização pendente' : 'não confirmado'}`,
     '* log: salvamento contínuo privado + restauração após reboot',
     '* port: HZH4 V12 · libbase/StringPrintf · validação física pendente',
   ];
@@ -204,7 +224,7 @@ export function OneClickRootPage() {
           {running ? <Loader2 size={22} className="spin" /> : active ? <ShieldCheck size={22} /> : <Zap size={22} />}
           <span>{buttonLabel}</span>
         </button>
-        <p className="minimal-consent">V12 experimental somente para SM-G990E/HZH4: após prova real de uid=0 e restauração nativa, tenta carregar KernelSU 32601/UAPI 2 com o kko específico HZH4. Ao iniciar, você aceita riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
+        <p className="minimal-consent">V12 experimental somente para SM-G990E/HZH4: após uid=0 e gates obrigatórios, tenta o núcleo KernelSU 32601/UAPI 2, depois restaura libbase e conclui mounts/services. Cleanup continua obrigatório. Risco de panic, reboot e perda de dados; sem flash de boot.</p>
       </section>
 
       <section className="minimal-console" aria-label="Informações e log do root" aria-live="polite">
@@ -221,8 +241,14 @@ export function OneClickRootPage() {
         )}
         {restoredLog && <div>* log da tentativa anterior restaurado do armazenamento privado.</div>}
         {active && (ksuActive
-          ? <div>*** ROOT UID=0 + KERNELSU 32601/UAPI 2 CONFIRMADOS · ATÉ O REBOOT ***</div>
-          : <div>*** SOMENTE ROOT UID=0 CONFIRMADO · KERNELSU NÃO CONFIRMADO ***</div>)}
+          ? <div>*** ROOT UID=0 + CLEANUP + KERNELSU 32601/UAPI 2 CONFIRMADOS · ATÉ O REBOOT ***</div>
+          : ksuNoCleanup
+            ? <div>*** ROOT + KERNELSU NÚCLEO CONFIRMADOS · CLEANUP NÃO CONFIRMADO ***</div>
+            : ksuCoreOnly
+              ? <div>*** ROOT + CLEANUP + KERNELSU NÚCLEO CONFIRMADOS · FINALIZAÇÃO PENDENTE ***</div>
+              : cleanupOnly
+                ? <div>*** ROOT UID=0 + CLEANUP CONFIRMADOS · KERNELSU NÃO CONFIRMADO ***</div>
+                : <div>*** ROOT UID=0 CONFIRMADO · CLEANUP E KERNELSU NÃO CONFIRMADOS ***</div>)}
         {error && <div className="minimal-error">ERRO: {error}</div>}
         {logs.map((line, index) => <div key={`${index}-${line.slice(0, 20)}`}>{line}</div>)}
         {!logs.length && !error && <div className="minimal-log-hint"><TerminalSquare size={16} /> O output nativo aparecerá aqui.</div>}
