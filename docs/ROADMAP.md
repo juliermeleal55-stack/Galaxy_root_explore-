@@ -16,14 +16,15 @@
 - [x] estados separados `root-only`, `cleanup-only` e root + KernelSU;
 - [x] `kko` HZH4, Manager 32601 e provas 32601/UAPI 2/LKM mantidos por hash e readback.
 
-## Validação local da `hzh4.6`
+## Validação e publicação da `hzh4.6`
 
 - [x] 29 testes web, 12 testes Python e build TypeScript/Vite;
 - [x] derivações `df_self`/`kko` por hash, verificador estrutural e `sh -n`;
 - [x] `npx cap sync android` e `git diff --check`;
-- [ ] montagem AArch64/JNI, testes Android e `assembleDebug` na CI desta revisão.
+- [x] CI `40920879872` verde: montagem AArch64/JNI, testes Android e `assembleDebug`;
+- [x] pré-release `v0.3.12-hzh4.6` publicada no commit `5202ac2a7326772fbdc1cdfe6201ce4eb2c9a7e5`, com APK de 8.498.796 bytes e `SHA256SUMS.txt`, somente após os gates verdes.
 
-Esses resultados locais não são evidência física. A toolchain Android/AArch64 não está instalada neste ambiente; a montagem real depende da CI.
+Esses resultados não são evidência física de que o reboot foi corrigido, nem de cleanup ou KernelSU. O SHA-256 do APK está no arquivo `SHA256SUMS.txt` da própria release.
 
 ## Validação e publicação histórica da `hzh4.5`
 
