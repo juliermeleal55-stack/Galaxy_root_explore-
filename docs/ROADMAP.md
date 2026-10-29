@@ -19,10 +19,10 @@
 - [x] 29 testes web e build TypeScript/Vite;
 - [x] 12 testes Python e derivações `df_self`/`kko` por hash;
 - [x] verificador estrutural, `sh -n` dos scripts e `git diff --check`;
-- [ ] sincronização Capacitor, montagem AArch64/JNI, testes Android e `assembleDebug` na CI;
-- [ ] inspeção do artefato da CI e publicação somente depois de todos os gates verdes.
+- [x] CI `40917000177` verde: sincronização Capacitor, montagem AArch64/JNI, testes Android e `assembleDebug`;
+- [x] pré-release `v0.3.12-hzh4.5` publicada no commit `91959c65e6542206e14933495b2e7352bc0f4006`, com APK de 8.498.200 bytes e `SHA256SUMS.txt`, somente após os gates verdes.
 
-Esses resultados não são evidência física de root, cleanup ou KernelSU na `hzh4.5`.
+Esses resultados não são evidência física de root, cleanup ou KernelSU na `hzh4.5`. O SHA-256 do APK está no arquivo `SHA256SUMS.txt` da própria release.
 
 ## Histórico físico que não deve ser repetido
 

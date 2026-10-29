@@ -68,7 +68,7 @@ O daemon cria `/dev/dfFC`, mantém um descriptor read-write, publica `/dev/dfFR`
 
 Antes do cleanup, o FIFO precisa comprovar `/dev/dfWB`, SELinux `0` e swappiness `0`; o `df_self` retorna sucesso mesmo quando essas mitigações não terminam, portanto UID 0 e rc do `insmod` não bastam. Falha nos gates bloqueia KernelSU sem apagar a prova UID 0. Após restauração rc 0, o Java repete UID 0 antes de permitir o deploy/loader.
 
-A sucessora preserva os guardas `.org` 1160/1168 e os offsets HZH4. Testes estáticos e compilação NDK são necessários, mas mesmo uma CI verde não comprovará que o reboot foi corrigido. A arquitetura permanece sem validação física até uma tentativa controlada.
+A sucessora preserva os guardas `.org` 1160/1168 e os offsets HZH4. A CI `40917000177` concluiu testes, montagem NDK e `assembleDebug`, publicando a `v0.3.12-hzh4.5` no commit `91959c65e6542206e14933495b2e7352bc0f4006`. Isso não comprova que o reboot foi corrigido; a arquitetura permanece sem validação física até uma tentativa controlada.
 
 ## Base e derivação
 
