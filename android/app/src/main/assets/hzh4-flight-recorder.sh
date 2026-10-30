@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# hzh4.9 flight recorder.
+# hzh4.10 flight recorder.
 #
 # This script is NOT part of the exploit. It runs only from the already
 # established uid=0 FIFO channel and its single job is to preserve evidence:
@@ -7,6 +7,16 @@
 # a later panic, blue screen or reboot cannot erase the kernel's last words.
 #
 # The exploit chain, its offsets, its stage and its ordering are unchanged.
+#
+# Revision history that matters for reading the file:
+#   hzh4.9  replayed the ring buffer line by line and called sync() from inside
+#           that loop. The resume backlog contains many "watchdog" lines, so a
+#           whole-filesystem flush fired per matching line and the replay was
+#           still several lines behind the live edge when the device reset.
+#           Everything newer than the previous suspend was therefore lost.
+#   hzh4.10 snapshots the whole ring buffer with a single dmesg() call first and
+#           keeps every line after that with a reader that never flushes, while
+#           a detached one-second syncer makes the file durable.
 PATH=/system/bin:/vendor/bin:/system_ext/bin:$PATH
 export PATH
 APP=/data/user_de/0/br.org.galaxyrootexplore
@@ -28,9 +38,24 @@ printf '@recorder uid=%s context=%s enforce=%s\n' \
     "$(cat /sys/fs/selinux/enforce 2>/dev/null)" >> "$LOG" 2>/dev/null
 sync
 
+# One syscall for the whole backlog, taken first. This is the line that hzh4.9
+# got wrong: the evidence that matters (the module's own printk, the security
+# monitor, the zram error) sits at the newest end of the buffer, and a slow
+# replay reaches it only after the device is already gone. The ring buffer is
+# also the only thing here that a reboot destroys, so it is copied before the
+# pstore import.
+if command -v dmesg >/dev/null 2>&1; then
+    dmesg >> "$LOG" 2>/dev/null
+    printf '@recorder snapshot rc=%s bytes=%s\n' \
+        "$?" "$(wc -c < "$LOG" 2>/dev/null)" >> "$LOG" 2>/dev/null
+else
+    printf '@recorder snapshot rc=missing\n' >> "$LOG" 2>/dev/null
+fi
+sync
+
 # A panic stops every other CPU before the reboot, so this recorder cannot
 # witness the panic itself. pstore/ramoops is the only buffer that survives
-# that event; import it here, before it is overwritten by this boot.
+# that event; import it before it is overwritten by the next boot.
 for f in /sys/fs/pstore/console-ramoops* /sys/fs/pstore/dmesg-ramoops* /proc/last_kmsg; do
     [ -f "$f" ] || continue
     [ -r "$f" ] || continue
@@ -38,39 +63,33 @@ for f in /sys/fs/pstore/console-ramoops* /sys/fs/pstore/dmesg-ramoops* /proc/las
     cat "$f" >> "$LOG" 2>/dev/null
 done
 
+# Durability must not stall the reader. Flush from a separate process once per
+# second instead of flushing inside the read loop; cap the loop so it cannot
+# outlive the reader.
+syncer() {
+    n=0
+    while [ "$n" -lt 3600 ]; do
+        sleep 1
+        sync
+        n=$((n + 1))
+    done
+}
+syncer &
+SYNCER=$!
+
 lines=0
 bytes=0
 # cat /dev/kmsg streams numbered records as uid 0; dmesg -w is the fallback for
-# builds where the device node is hidden from this context.
+# builds where the device node is hidden from this context. The records below
+# can repeat what the snapshot already captured; the numbered prefix keeps the
+# duplicate unambiguous and ordering still holds.
 stream() {
     cat /dev/kmsg 2>/dev/null || dmesg -w 2>/dev/null
 }
 
-# Record whether the syslog path itself is permitted; a denied read is also
-# evidence and must not look like a silent recorder.
-if command -v dmesg >/dev/null 2>&1; then
-    dmesg >/dev/null 2>/dev/null
-    printf '@recorder dmesg_rc=%s\n' "$?" >> "$LOG" 2>/dev/null
-else
-    printf '@recorder dmesg_rc=missing\n' >> "$LOG" 2>/dev/null
-fi
-
 stream | { while IFS= read -r line; do
     printf '%s\n' "$line" >> "$LOG" 2>/dev/null
-    case "$line" in
-        # Persist the interesting lines immediately; a panic can arrive before
-        # the next scheduled sync.
-        *panic*|*PANIC*|*BUG*|*Oops*|*"Unable to handle"*|*"Call trace"*|\
-        *watchdog*|*RKP*|*KDP*|*DEFEX*|*"avc: denied"*|*"Bad page"*|\
-        *"Internal error"*|*SWRESET*|*emergency*)
-            sync ;;
-    esac
     lines=$((lines + 1))
-    # Batch the routine flush: the backlog is large and a sync per line would
-    # stall this device during the exact window we are trying to observe.
-    if [ $((lines % 200)) -eq 0 ]; then
-        sync
-    fi
     # Bounded growth: rotate to the most recent 256 KiB when passing 512 KiB.
     if [ $((lines % 5000)) -eq 0 ]; then
         bytes=$(wc -c < "$LOG" 2>/dev/null)
@@ -85,3 +104,4 @@ done
 printf '@recorder stopped lines=%s\n' "$lines" >> "$LOG" 2>/dev/null
 sync
 }
+kill "$SYNCER" 2>/dev/null

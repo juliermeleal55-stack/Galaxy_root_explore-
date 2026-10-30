@@ -111,9 +111,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: v0.3.13-hzh4.9
-      RELEASE_TITLE: 'Galaxy Root Explore 0.3.13-hzh4.9 — instrumentada, cadeia hzh4.7 inalterada'
-      APK_NAME: Galaxy-Root-Explore-0.3.13-hzh4.9-debug.apk
+      RELEASE_TAG: v0.3.14-hzh4.10
+      RELEASE_TITLE: 'Galaxy Root Explore 0.3.14-hzh4.10 — evidência corrigida e motivo do reboot'
+      APK_NAME: Galaxy-Root-Explore-0.3.14-hzh4.10-debug.apk
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -130,11 +130,11 @@ jobs:
         run: |
           set -euo pipefail
           cat > notes.md <<'EOF'
-          ## Galaxy S21 FE HZH4 — revisão instrumentada, pré-lançamento experimental
+          ## Galaxy S21 FE HZH4 — revisão de evidência corrigida, pré-lançamento experimental
 
-          Build exclusivo para **SM-G990E/r9s**. A `hzh4.9` **não altera a cadeia de exploração**: os offsets, o estágio de 1.168 bytes, o `df_self`, o daemon FIFO, a restauração e a ordem de gates são os da `hzh4.7`, que reiniciou fisicamente. O que muda é a capacidade de ver a falha: um gravador iniciado no primeiro canal root copia o log do kernel para o armazenamento privado do app, com marcação de fase, antes de qualquer reboot.
+          Build exclusivo para **SM-G990E/r9s**. A `hzh4.10` **não altera a cadeia de exploração**: os offsets, o estágio de 1.168 bytes, o `df_self`, o daemon FIFO, a restauração e a ordem de gates são os da `hzh4.7`, que reiniciou fisicamente. O que muda é a qualidade da evidência e uma única condição de ambiente (wake lock).
 
-          > **Risco — NÃO REPITA ESTA BUILD como tentativa de sucesso:** esta cadeia executa exploração real de kernel e pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. A `hzh4.6` travou em tela azul após UID 0; a `hzh4.7` reiniciou antes de `native_restore_quiesced`; a `hzh4.8` reiniciou após `java_dfself_swappiness`. Nenhuma comprovou cleanup completo ou KernelSU. A `hzh4.9` também não é uma correção nem uma revalidação: é a mesma cadeia reprovada, agora instrumentada. Execute apenas para coletar a evidência que faltou nas tentativas anteriores.
+          > **Risco — NÃO REPITA ESTA BUILD como tentativa de sucesso:** esta cadeia executa exploração real de kernel e pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. A `hzh4.6` travou em tela azul após UID 0; a `hzh4.7` reiniciou antes de `native_restore_quiesced`; a `hzh4.8` reiniciou após `java_dfself_swappiness`; a `hzh4.9` reiniciou após `java_root_service_external`. Nenhuma comprovou cleanup completo ou KernelSU. A `hzh4.10` não é uma correção: ela existe para provar *por que* o aparelho cai, e o motivo do reboot já aparece **sem executar nada**.
 
           ### Alvo obrigatório
 
@@ -147,25 +147,29 @@ jobs:
 
           Qualquer outro modelo, firmware ou kernel é bloqueado. Não force o perfil.
 
-          ### O que a hzh4.9 acrescenta (e o que não muda)
+          ### O que a hzh4.9 errou (e a hzh4.10 conserta)
 
-          - **Não muda** offsets, bytes do assembly, payload `df_self`, alvo vendor, ordem trigger→root→restauração→gates→KernelSU, nem critérios de prova;
-          - o canal root executa um script somente-leitura que lê `/dev/kmsg` (fallback `dmesg -w`) e anexa cada linha em `k9.log` no armazenamento device-protected do app, com `sync` periódico e imediato em linhas de panic/BUG/AVC;
-          - cada checkpoint Java grava `@app <epoch_ms> <fase>` no mesmo arquivo, e o gravador grava `@recorder start epoch=... uptime=...`, permitindo alinhar o tempo do kernel ao do app;
-          - no início, o gravador importa `pstore`/`ramoops`/`/proc/last_kmsg` quando acessíveis, que é o único buffer que sobrevive a um panic;
-          - o app também tenta ler `pstore`/`last_kmsg` **sem root** na abertura e mostra o resultado na interface;
-          - a interface exibe essa evidência em “Evidência do kernel”, com a idade da gravação;
-          - o journal, a tentativa única por boot e o fail-closed continuam iguais.
+          A `hzh4.9` chamava `sync()` de dentro do laço de leitura, inclusive em toda linha contendo `watchdog`. O backlog de retomada do aparelho tem dezenas dessas linhas, então cada uma disparava um flush do sistema de arquivos inteiro. Resultado: o gravador ficou **atrás da ponta viva do buffer** e o aparelho caiu antes de as linhas novas — o printk do `df_self`, o monitor de segurança, o erro do zram — chegarem ao arquivo. A evidência coletada termina em `@app java_root_service_external` porque o leitor estava ocupado escrevendo linhas de 3 minutos antes. O `k9.log` desta build é o primeiro que alcança o fim do buffer; o `pstore`/`ramoops` continua sendo importado logo depois do snapshot, para o caso de panic.
 
-          **A V11 e todas as revisões V12 publicadas não devem ser repetidas.** A `hzh4.7` e a `hzh4.8` falharam fisicamente depois de UID 0; a última não chegou ao `insmod` do KernelSU. Compilação, hashes, ordem estática, UID 0 e SELinux `0` não comprovam segurança física.
+          - **snapshot único:** no início o gravador copia o buffer inteiro com uma chamada `dmesg` (milissegundos) e só depois segue ao vivo por `/dev/kmsg`; as linhas novas nunca mais dependem da velocidade do replay;
+          - **sem flush no laço:** um processo separado faz `sync` a cada segundo, então o arquivo continua durável sem travar o leitor;
+          - rotação a cada 5.000 linhas, `@recorder snapshot rc=...` e `@recorder stopped lines=N` para saber exatamente onde o arquivo parou.
 
-          ### Como usar esta build (uma tentativa, apenas para evidência)
+          ### O que a hzh4.10 acrescenta
+
+          - **motivo do último reboot, sem root:** o bootloader registra por que o aparelho saiu do boot anterior (`sys.boot.reason`, `ro.boot.bootreason`, `androidboot.*` em `/proc/cmdline`). O app lê isso na abertura e mostra em duas linhas do console e em “Evidência do kernel”. É a única informação que sobrevive ao corte do log do kernel, e distingue panic/watchdog de reset do monitor seguro ou de desligamento pedido pelo usuário;
+          - o veredito é gravado como **primeira linha do journal** da tentativa seguinte, antes de qualquer execução;
+          - **wake lock** (`PARTIAL_WAKE_LOCK`) durante a tentativa: o log da `hzh4.9` mostra o aparelho suspendendo no meio da cadeia (`Timekeeping suspended for 4.095 seconds`), o que congela justamente os processos dos quais a cadeia depende. É a única mudança de comportamento e não toca no exploit;
+          - `0x9` **não é decodificado**: não existe mapeamento público dos códigos numéricos da Samsung, e o app mostra o valor bruto em vez de inventar um significado.
+
+          **A V11 e todas as revisões V12 publicadas não devem ser repetidas.** Compilação, hashes, ordem estática, UID 0 e SELinux `0` não comprovam segurança física.
+
+          ### Como usar esta build
 
           1. Instale o APK e o KernelSU Manager 32601.
-          2. Abra o app uma vez: se houver `pstore`/`last_kmsg` do reboot da `hzh4.8`, ele aparece em “Evidência do kernel” — copie antes de qualquer tentativa.
-          3. Se decidir executar, toque em **Obter root temporário** e mantenha o app em primeiro plano.
-          4. Em falha, travamento ou reboot, reabra o app **sem tocar no botão** e copie o log e a evidência do kernel.
-          5. Não repita a cadeia no mesmo boot e não trate esta build como sucessora da `hzh4.7`.
+          2. **Abra o app e não toque no botão.** Copie a linha `último reboot declarado pelo bootloader: ...` e o bloco “Evidência do kernel”. Isso não executa nada e já responde a pergunta principal.
+          3. Só se decidir correr o risco: toque em **Obter root temporário** uma única vez, com o app em primeiro plano.
+          4. Em falha, travamento ou reboot, reabra o app **sem tocar no botão** e copie o log, a evidência do kernel e o novo bloco de motivo do reboot.
 
           Não grava boot/AP/vbmeta e não desbloqueia o bootloader. Root e LKM devem sair no reboot; SELinux pode ficar permissivo e arquivos/binds de suporte podem exigir revisão em `/data/adb`.
 

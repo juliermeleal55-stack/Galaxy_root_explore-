@@ -3,6 +3,7 @@ package br.org.galaxyrootexplore;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.os.Build;
+import android.os.PowerManager;
 import android.view.WindowManager;
 
 import com.getcapacitor.JSArray;
@@ -21,6 +22,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import df.root.AttemptJournal;
+import df.root.BootEvidence;
 import df.root.ExploitRunner;
 import df.root.IReporter;
 import df.root.RootSession;
@@ -31,6 +33,7 @@ public class RootEnginePlugin extends Plugin {
     private final ExecutorService rootExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService exploitExecutor = Executors.newSingleThreadExecutor();
     private volatile boolean running = false;
+    private PowerManager.WakeLock cpuWakeLock;
 
     private final IReporter reporter = message -> {
         Context context = getContext();
@@ -76,6 +79,11 @@ public class RootEnginePlugin extends Plugin {
         result.put("kernelLogAgeSeconds", ExploitRunner.flightRecorderAgeSeconds(context));
         result.put("kernelLogRecorded", ExploitRunner.flightRecorderRan(context));
         result.put("previousBootLog", ExploitRunner.readPreviousBootEvidence(16000));
+        // hzh4.10 evidence: the bootloader's verdict on the previous boot. The
+        // kernel tail is cut off by whatever takes the device down, but the
+        // reason class survives into this boot and costs nothing to read.
+        result.put("bootReason", BootEvidence.describe());
+        result.put("bootReasonSummary", BootEvidence.summary());
         call.resolve(result);
     }
 
@@ -115,6 +123,7 @@ public class RootEnginePlugin extends Plugin {
 
         running = true;
         keepScreenOn(true);
+        keepCpuAwake(true);
         rootExecutor.execute(this::runChain);
         JSObject result = new JSObject();
         result.put("started", true);
@@ -134,6 +143,12 @@ public class RootEnginePlugin extends Plugin {
         AttemptJournal.start(context);
         // Fresh evidence file for this boot; the root recorder appends to it.
         ExploitRunner.resetFlightRecorder(context);
+        // Why the previous boot ended is known before anything is executed, so
+        // it is recorded first and cannot be lost with the kernel tail.
+        String bootReason = BootEvidence.summary();
+        reporter.report(bootReason.isEmpty()
+                ? "motivo do último boot não legível sem root\n"
+                : "último boot encerrado por " + bootReason + "\n");
         try {
             emitStage("preflight", "active", "Alvo HZH4 V12 e Manager 32601 confirmados; validando libbase e mantendo a tela aberta.");
             emitStage("exploit", "active", "Executando DirtyFrag e aguardando o daemon; isso ainda não comprova root.");
@@ -241,6 +256,7 @@ public class RootEnginePlugin extends Plugin {
             }
             running = false;
             keepScreenOn(false);
+            keepCpuAwake(false);
             notifyListeners("rootStatus", status());
         }
     }
@@ -352,6 +368,34 @@ public class RootEnginePlugin extends Plugin {
         event.put("message", message);
         event.put("at", System.currentTimeMillis());
         notifyListeners("rootProgress", event);
+    }
+
+    /**
+     * The device suspended for 4.095 s in the middle of the hzh4.9 chain (the
+     * kernel printed the resume path while the vendor patch was running). A
+     * suspend freezes the very processes the chain depends on and hides the
+     * transition we are trying to observe, so the CPU is held awake for the
+     * duration of the attempt. This changes nothing about the exploit itself.
+     */
+    private void keepCpuAwake(boolean enabled) {
+        try {
+            if (!enabled) {
+                PowerManager.WakeLock lock = cpuWakeLock;
+                cpuWakeLock = null;
+                if (lock != null && lock.isHeld()) lock.release();
+                return;
+            }
+            if (cpuWakeLock != null && cpuWakeLock.isHeld()) return;
+            PowerManager power = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+            if (power == null) return;
+            PowerManager.WakeLock lock = power.newWakeLock(
+                    PowerManager.PARTIAL_WAKE_LOCK, "galaxyrootexplore:hzh4-chain");
+            lock.setReferenceCounted(false);
+            lock.acquire(15 * 60 * 1000L);
+            cpuWakeLock = lock;
+        } catch (Throwable ignored) {
+            // A refused wake lock must never abort the attempt.
+        }
     }
 
     private void keepScreenOn(boolean enabled) {

@@ -46,6 +46,10 @@ export interface SavedRootLog {
   kernelLogRecorded?: boolean;
   /** pstore/ramoops content from a previous boot, when readable without root. */
   previousBootLog?: string;
+  /** Full bootloader verdict for the previous boot (hzh4.10). */
+  bootReason?: string;
+  /** One-line form of the same verdict, e.g. `ro.boot.bootreason=0x9`. */
+  bootReasonSummary?: string;
 }
 
 export interface RootProgressEvent {

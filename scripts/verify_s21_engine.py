@@ -406,6 +406,8 @@ def main() -> None:
         "ExploitRunner.startFlightRecorder(context, reporter)", "java_flight_recorder",
         "ExploitRunner.confirmRootUid(reporter)", "java_root_identity",
         "result.put(\"kernelLog\"", "result.put(\"previousBootLog\"",
+        "result.put(\"bootReason\"", "result.put(\"bootReasonSummary\"",
+        "keepCpuAwake(true)", "keepCpuAwake(false)", "PowerManager.PARTIAL_WAKE_LOCK",
         "java_root_confirmed", "java_native_restored", "java_cleanup_root_confirmed",
         "java_kernelsu_confirmed",
         "ExploitRunner.prepareRootRestoration(reporter)",
@@ -520,9 +522,16 @@ def main() -> None:
     recorder = text(ASSETS / "hzh4-flight-recorder.sh")
     require(recorder, [
         "@recorder start", "@pstore", "/dev/kmsg", "dmesg -w", "sync",
-        "k9.log", "/data/local/tmp/hzh4-k9.log", "% 20", "tail -c 262144",
+        "k9.log", "/data/local/tmp/hzh4-k9.log", "% 5000", "tail -c 262144",
         "console-ramoops", "last_kmsg",
-    ], "hzh4.9 flight recorder")
+        # hzh4.10: one-shot snapshot of the whole ring buffer plus a detached
+        # syncer, so the newest lines are on disk before the device resets.
+        "@recorder snapshot", "dmesg >> \"$LOG\"", "syncer()", "kill \"$SYNCER\"",
+    ], "hzh4.10 flight recorder")
+    # hzh4.9 flushed from inside the read loop and fell behind the live edge on
+    # the resume backlog, losing exactly the lines around the failure.
+    forbid(recorder, ["if [ $((lines % 200)) -eq 0 ]", "*watchdog*|*RKP*"],
+           "hzh4.10 flight recorder must not flush per line")
     forbid(recorder, [
         "insmod", "df_self", "kko", "execve", "kernel_write", "/dev/df\"",
         "setenforce", "patch_", "dfROOTED", "dfFC",
@@ -546,21 +555,30 @@ def main() -> None:
         "shouldStop", "consumed = true",
     ], "one-shot trigger and cleanup gates")
 
+    boot = text(JAVA / "df/root/BootEvidence.java")
+    require(boot, [
+        "sys.boot.reason", "ro.boot.bootreason", "/proc/cmdline", "androidboot.bootreason=",
+        "hasReason", "SystemProperties",
+    ], "bootloader verdict probe")
+    forbid(boot, ["Runtime.getRuntime", "ProcessBuilder", "exec("],
+           "bootloader verdict probe must not execute anything")
+
     manifest = text(JAVA.parent / "AndroidManifest.xml")
-    require(manifest, ['<package android:name="me.weishu.kernelsu" />'], "Android manifest")
+    require(manifest, ['<package android:name="me.weishu.kernelsu" />',
+                       'android.permission.WAKE_LOCK'], "Android manifest")
     forbid(manifest, ["RECEIVE_BOOT_COMPLETED", "BootReceiver", "USE_FULL_SCREEN_INTENT"],
            "Android manifest")
 
     package = json.loads(text(ROOT / "package.json"))
-    if package["version"] != "0.3.13-hzh4.9":
-        fail("package version is not the HZH4.9 instrumented revision")
+    if package["version"] != "0.3.14-hzh4.10":
+        fail("package version is not the HZH4.10 instrumented revision")
     require(text(ROOT / "android/app/build.gradle"),
-            ["versionCode 23", 'versionName "0.3.13-hzh4.9"'], "Android version")
+            ["versionCode 24", 'versionName "0.3.14-hzh4.10"'], "Android version")
     workflow = text(ROOT / ".github/workflows/validate.yml")
     require(workflow, [
-        "RELEASE_TAG: v0.3.13-hzh4.9", "Galaxy-Root-Explore-0.3.13-hzh4.9-debug.apk",
+        "RELEASE_TAG: v0.3.14-hzh4.10", "Galaxy-Root-Explore-0.3.14-hzh4.10-debug.apk",
         "não altera a cadeia de exploração", "NÃO REPITA ESTA BUILD",
-        "hzh4.7", "hzh4.8", "k9.log", "pstore",
+        "hzh4.7", "hzh4.8", "hzh4.9", "k9.log", "pstore", "bootreason",
     ], "release version and experimental warning")
     lock = json.loads(text(ROOT / "package-lock.json"))
     if lock["version"] != package["version"] or lock["packages"][""]["version"] != package["version"]:
@@ -568,7 +586,8 @@ def main() -> None:
     ui = text(ROOT / "src/pages/OneClickRootPage.tsx")
     require(ui, [
         "ROOT_MANAGER_URL", "KERNELSU NÃO CONFIRMADO", "32601/UAPI 2",
-        "0.3.13-hzh4.9", "java_daemon_fifo", "java_flight_recorder",
+        "0.3.14-hzh4.10", "java_daemon_fifo", "java_flight_recorder",
+        "bootReasonSummary", "motivo do último reboot",
         "java_root_service_external", "Evidência do kernel",
         "java_dfself_dmesg", "java_dfself_selinux", "java_dfself_swappiness",
         "java_dfself_writeback", "java_root_environment",
@@ -613,8 +632,8 @@ def main() -> None:
     print(f"HZH4 V12 static invariants verified with upstream {commit[:12]}.")
     print("KernelSU assets are pinned to 32601/UAPI 2; root and KernelSU have separate proof gates.")
     print("Launcher legacy, round and RGBA adaptive resources verified.")
-    print("hzh4.9 keeps the reproved hzh4.7 chain byte-identical and only adds kernel evidence capture.")
-    print("Static checks add no physical evidence; hzh4.7 and hzh4.8 rebooted and this revision is not a correction.")
+    print("hzh4.10 keeps the reproved hzh4.7 chain byte-identical: it fixes the evidence reader and reads the bootloader verdict.")
+    print("Static checks add no physical evidence; hzh4.7, hzh4.8 and hzh4.9 rebooted and this revision is still not a correction.")
 
 
 if __name__ == "__main__":

@@ -69,6 +69,8 @@ export function OneClickRootPage() {
   const [restoredLog, setRestoredLog] = useState(false);
   const [kernelLog, setKernelLog] = useState<string[]>([]);
   const [previousBootLog, setPreviousBootLog] = useState<string[]>([]);
+  const [bootReason, setBootReason] = useState<string[]>([]);
+  const [bootReasonSummary, setBootReasonSummary] = useState('');
   const [recorderAge, setRecorderAge] = useState(-1);
   const [recorderRan, setRecorderRan] = useState(false);
   const [error, setError] = useState('');
@@ -95,6 +97,10 @@ export function OneClickRootPage() {
         if (disposed) return;
         if (typeof saved.kernelLogAgeSeconds === 'number') setRecorderAge(saved.kernelLogAgeSeconds);
         setRecorderRan(Boolean(saved.kernelLogRecorded));
+        setBootReasonSummary(saved.bootReasonSummary || '');
+        if (saved.bootReason) {
+          setBootReason(saved.bootReason.split('\n').filter((line) => line.trim()).slice(-80));
+        }
         if (saved.previousBootLog) {
           setPreviousBootLog(saved.previousBootLog.split('\n').filter((line) => line.trim()).slice(-400));
         }
@@ -189,16 +195,17 @@ export function OneClickRootPage() {
   const disabled = !isNative || active || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.13-hzh4.9',
+    '* app version: 0.3.14-hzh4.10',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
     `* kernel version: ${status?.kernelRelease || 'aguardando Android'}`,
     `* KernelSU Manager: ${status?.managerInstalled ? '32601 compatível' : '32601 necessário'}`,
     `* KernelSU ativo: ${ksuActive ? '32601/UAPI 2/LKM confirmado' : 'não confirmado'}`,
-    '* log: salvamento contínuo privado + kmsg do último boot (hzh4.9)',
+    `* último reboot declarado pelo bootloader: ${bootReasonSummary || 'não legível sem root'}`,
+    '* log: salvamento contínuo privado + kmsg do último boot (hzh4.10)',
     `* evidência kernel: ${recorderRan ? `gravada · ${kernelLog.length} linhas · ${recorderAge}s atrás` : 'sem gravação deste boot'}`,
-    '* port: hzh4.9 instrumentada · cadeia hzh4.7 inalterada · NÃO REPITA',
+    '* port: hzh4.10 · gravador sem sync no laço + wake lock · cadeia inalterada',
   ];
 
   return (
@@ -219,7 +226,7 @@ export function OneClickRootPage() {
           {running ? <Loader2 size={22} className="spin" /> : active ? <ShieldCheck size={22} /> : <Zap size={22} />}
           <span>{buttonLabel}</span>
         </button>
-        <p className="minimal-consent">V12 experimental somente para SM-G990E/HZH4. A hzh4.9 mantém a cadeia reprovada da hzh4.7 e adiciona apenas a gravação do log do kernel antes do reboot. Não é correção e não deve ser repetida como tentativa de sucesso. Ao iniciar, você aceita riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
+        <p className="minimal-consent">V12 experimental somente para SM-G990E/HZH4. A hzh4.10 mantém a cadeia reprovada da hzh4.7, conserta o gravador de kmsg (a hzh4.9 ficou atrás do buffer e perdeu as últimas linhas), impede a suspensão durante a cadeia e mostra o motivo do último reboot declarado pelo bootloader. Ainda não é correção. Ao iniciar, você aceita riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
       </section>
 
       <section className="minimal-console" aria-label="Informações e log do root" aria-live="polite">
@@ -244,14 +251,21 @@ export function OneClickRootPage() {
         <div ref={consoleEnd} />
       </section>
 
-      {(kernelLog.length > 0 || previousBootLog.length > 0) && (
+      {(kernelLog.length > 0 || previousBootLog.length > 0 || bootReason.length > 0) && (
         <details className="minimal-evidence">
           <summary>
             Evidência do kernel
             {recorderAge >= 0 && ` · gravada há ${recorderAge}s`}
-            {kernelLog.length > 0 && ` · ${kernelLog.length} linhas hzh4.9`}
+            {kernelLog.length > 0 && ` · ${kernelLog.length} linhas hzh4.10`}
             {previousBootLog.length > 0 && ` · ${previousBootLog.length} linhas pstore`}
+            {bootReason.length > 0 && ' · motivo do boot'}
           </summary>
+          {bootReason.length > 0 && (
+            <>
+              <p className="minimal-evidence-title">motivo do último reboot (bootloader, lido sem root)</p>
+              <pre>{bootReason.join('\n')}</pre>
+            </>
+          )}
           {previousBootLog.length > 0 && (
             <>
               <p className="minimal-evidence-title">pstore/last_kmsg do boot anterior (lido sem root)</p>
@@ -260,7 +274,7 @@ export function OneClickRootPage() {
           )}
           {kernelLog.length > 0 && (
             <>
-              <p className="minimal-evidence-title">kmsg do último boot (canal root hzh4.9)</p>
+              <p className="minimal-evidence-title">kmsg do último boot (canal root hzh4.10)</p>
               <pre>{kernelLog.join('\n')}</pre>
             </>
           )}

@@ -1,5 +1,15 @@
 # Roadmap — HZH4 V12
 
+## Implementado na `0.3.14-hzh4.10`
+
+- [x] cadeia `hzh4.7` mantida byte a byte (offsets, estágio, `df_self`, ordem e gates);
+- [x] gravador corrigido: snapshot único do buffer via `dmesg`, seguido de `/dev/kmsg`, sem `sync` dentro do laço e com sincronizador destacado de 1 s;
+- [x] evidência da `hzh4.9` explicada: o leitor ficava atrás da ponta viva e o arquivo terminava em `java_root_service_external`;
+- [x] motivo do último reboot (`sys.boot.reason`, `ro.boot.bootreason`, `androidboot.*`) lido sem root, exibido no console e em “Evidência do kernel” e gravado no journal;
+- [x] `PARTIAL_WAKE_LOCK` apenas durante a tentativa em primeiro plano, para o aparelho não suspender no meio da cadeia;
+- [x] verificador estático exigindo o snapshot, o sincronizador destacado e a ausência de flush por linha;
+- [x] versão `0.3.14-hzh4.10`, `versionCode 24`, ainda sem APK sucessor validado fisicamente.
+
 ## Implementado na `0.3.13-hzh4.9`
 
 - [x] cadeia `hzh4.7` mantida byte a byte (offsets, estágio, `df_self`, ordem e gates);

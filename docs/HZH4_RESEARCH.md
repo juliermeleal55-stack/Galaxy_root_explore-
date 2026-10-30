@@ -130,6 +130,24 @@ A `hzh4.9` muda somente a coleta, nunca o exploit:
 
 Ordem de leitura do resultado: se a última linha persistida for uma mensagem de kernel com `BUG`/`Oops`/`RKP`/`KDP`/`avc: denied`, ela nomeia a falha; se o arquivo terminar exatamente no checkpoint `java_dfself_swappiness` sem mensagem de kernel, o corte é compatível com morte de userspace/`system_server` ou com perda do buffer, e a próxima hipótese deve ser separada por um experimento que não repita a cadeia.
 
+## Resultado físico da `hzh4.9` (30/10/2026) — o gravador perdeu o fim do log
+
+A `hzh4.9` foi instalada e executada no aparelho. Ela chegou a UID 0 real, com `native_df_self_verified` (10448 B, 0/653 de divergência), `native_libbase_hzh4_prepared` (1168 B em `0x2bb60`, 0/73), `native_hook_armed` (16 B em `0x17e20`, 0/1), `native_daemon_ready` (`***EXTERNAL FIFO ROOT SERVICE***`, `/dev/dfm0`), `java_root_channel_ready exactReady=true`, `id -u` = 0 → `dfROOTED` e `native_restore_trampoline_verified`. Depois disso o aparelho reiniciou e o bootloader registrou um motivo de classe numérica `0x9`.
+
+Cronologia alinhada pelo `@app`/`@recorder` (UTC, 30/10/2026): `java_flight_recorder` 12:59:58.839 → `java_root_identity` .845 → `java_root_confirmed` 13:00:00.371 → `java_root_service_external` 13:00:00.377. Identidade→root levou 1526 ms; root→serviço externo, **6 ms**. O trecho final do log do kernel terminava na retomada de suspensão (`PM: Timekeeping suspended for 4.095 seconds`, RTC 12:56:51), ou seja, **três minutos antes** do corte, e sem nenhuma linha de panic/`BUG`/`AVC`/RKP/DEFEX.
+
+Isso não era silêncio do kernel: era o gravador atrasado. A `hzh4.9` chamava `sync()` dentro do laço de leitura e o padrão `*watchdog*` casava com dezenas de linhas do backlog de retomada, disparando um flush completo do sistema de arquivos por linha. O leitor ainda estava escrevendo as linhas de 12:56:51 quando o aparelho caiu em 13:00:00.4, então o `printk` do módulo e qualquer mensagem final nunca chegaram ao arquivo. A lição vale para qualquer coleta durante um crash: **a cópia do buffer tem que ser uma chamada só, e a durabilidade tem que ser assíncrona**.
+
+## Revisão `hzh4.10` — evidência que chega ao fim
+
+- snapshot único com `dmesg` antes de qualquer outra coisa (o ring buffer é o único conteúdo destruído pelo reboot), seguido de `/dev/kmsg` ao vivo;
+- nenhum `sync` no laço; um processo separado sincroniza a cada segundo;
+- importação de `pstore`/`last_kmsg` depois do snapshot;
+- motivo do último reboot lido **sem root** (`sys.boot.reason`, `ro.boot.bootreason`, `androidboot.*` em `/proc/cmdline`), mostrado no console e em “Evidência do kernel” e gravado no journal antes de qualquer execução;
+- `PARTIAL_WAKE_LOCK` durante a tentativa, porque a `hzh4.9` suspendeu no meio da cadeia.
+
+`0x9` continua **não decodificado**: não há mapeamento público dos códigos numéricos de reboot da Samsung. O valor bruto é exibido, sem interpretação inventada. A classificação útil virá da combinação `sys.boot.reason` + presença/ausência de cauda em `pstore`.
+
 ## Pesquisa externa e comparação de código em 29/10/2026
 
 - [GhostLock A17](https://github.com/mobilehackinglab/ghostlock-a17), revisão pública `eddefdda015cef713df4753d2665cb4a52f5b65d`, é um port para SM-A175F/Android 16/GKI 6.12. A busca na árvore e na API não encontrou perfil r9s/G990E/HZH4; não há base para transplantá-lo.

@@ -1,22 +1,29 @@
 # Galaxy Root Explore — S21 FE HZH4 V12
 
-`0.3.13-hzh4.9` · `versionCode 23` · **revisão instrumentada; a cadeia continua a hzh4.7 reprovada, não é uma correção**
+`0.3.14-hzh4.10` · `versionCode 24` · **evidência corrigida; a cadeia continua a hzh4.7 reprovada, não é uma correção**
 
-> **Aviso — NÃO REPITA AS BUILDS TESTADAS:** esta revisão executa uma cadeia real de exploração de kernel e pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. A `hzh4.6` travou em tela azul após UID 0 e exigiu reset manual. A `hzh4.7` chegou a UID 0 e `native_restore_trampoline_verified`, mas reiniciou antes de `native_restore_quiesced`, sem cleanup completo ou KernelSU. A `hzh4.8` chegou a UID 0 e SELinux `0`, mas reiniciou com último checkpoint `java_dfself_swappiness`, sem `insmod`, mounts, KernelSU ou cleanup. **A `hzh4.9` mantém essa mesma cadeia, sem mudar offsets, payloads, ordem ou critérios, e acrescenta apenas a captura do log do kernel. Isso não revalida a `hzh4.7`, não é uma correção e não deve ser repetida como tentativa de sucesso.**
+> **Aviso — NÃO REPITA AS BUILDS TESTADAS:** esta revisão executa uma cadeia real de exploração de kernel e pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. A `hzh4.6` travou em tela azul após UID 0 e exigiu reset manual. A `hzh4.7` chegou a UID 0 e `native_restore_trampoline_verified`, mas reiniciou antes de `native_restore_quiesced`, sem cleanup completo ou KernelSU. A `hzh4.8` chegou a UID 0 e SELinux `0`, mas reiniciou com último checkpoint `java_dfself_swappiness`, sem `insmod`, mounts, KernelSU ou cleanup. A `hzh4.9` chegou a UID 0 e reiniciou 6 ms depois do checkpoint `java_root_service_external`. **A `hzh4.10` mantém essa mesma cadeia, sem mudar offsets, payloads, ordem ou critérios: ela conserta o gravador de kmsg que ficou atrás do buffer vivo, impede a suspensão do aparelho no meio da cadeia e mostra o motivo do último reboot que o bootloader já registrou. Isso não revalida a `hzh4.7`, não é uma correção e não deve ser repetida como tentativa de sucesso.**
 
-## O que muda na hzh4.9
+## O que muda na hzh4.10
 
-A `hzh4.9` **não altera o exploit**: offsets, estágio de 1.168 bytes, `df_self`, alvo vendor, ordem trigger→root→restauração→gates→KernelSU e critérios de prova são exatamente os da `hzh4.7` que reiniciou fisicamente. Sete revisões falharam depois do UID 0 e nenhuma deixou o registro do kernel, porque um panic para as outras CPUs antes do reboot e o `dumpstate` recuperado só continha o bootloader.
+A `hzh4.10` **não altera o exploit**: offsets, estágio de 1.168 bytes, `df_self`, alvo vendor, ordem trigger→root→restauração→gates→KernelSU e critérios de prova continuam exatamente os da `hzh4.7` que reiniciou fisicamente. Nenhuma revisão comprovou cleanup completo ou KernelSU.
 
-Esta revisão acrescenta apenas evidência:
+### O que a hzh4.9 errou
 
-- no primeiro canal root, um script somente-leitura lê `/dev/kmsg` (fallback `dmesg -w`) e anexa cada linha em `k9.log` no armazenamento device-protected do app, com `sync` periódico e imediato em linhas de panic/BUG/AVC;
-- cada checkpoint Java grava `@app <epoch_ms> <fase>` no mesmo arquivo, e o gravador registra `@recorder start epoch=... uptime=...`, permitindo alinhar o relógio do kernel e o do app;
-- o gravador importa `pstore`/`ramoops`/`/proc/last_kmsg` quando acessíveis — o único buffer que sobrevive a um panic;
-- o app tenta ler `pstore`/`last_kmsg` **sem root** na abertura e mostra o resultado em “Evidência do kernel”;
-- o journal, a tentativa única por boot e o fail-closed permanecem iguais.
+O gravador da `hzh4.9` chamava `sync()` de dentro do laço de leitura, inclusive em toda linha contendo `watchdog`. O backlog de retomada do aparelho tem dezenas dessas linhas, e cada uma disparava um flush do sistema de arquivos inteiro. O leitor ficou atrás da ponta viva do buffer e o aparelho caiu antes de as linhas novas chegarem ao arquivo: o printk do `df_self`, o monitor de segurança e qualquer erro do zram nunca foram escritos. É por isso que a evidência coletada termina em `@app java_root_service_external` — o leitor ainda estava ocupado com linhas de minutos antes.
 
-A hipótese da revisão é simples: sem a última mensagem do kernel, qualquer mudança de offset ou de ordem é chute. A `hzh4.4` já reiniciou logo após o UID 0 sem restauração, o que enfraquece “é o cleanup” como explicação única.
+### Correções desta revisão
+
+- **snapshot único:** no início o gravador copia o buffer inteiro do kernel com uma chamada `dmesg` (dezenas de milissegundos) e só depois segue ao vivo por `/dev/kmsg`. As linhas novas não dependem mais da velocidade do replay;
+- **sem flush no laço:** um processo separado faz `sync` a cada segundo, mantendo o arquivo durável sem travar o leitor, com `@recorder snapshot rc=...` e `@recorder stopped lines=N` para saber onde o arquivo parou;
+- **motivo do último reboot, sem root:** o bootloader registra por que o aparelho saiu do boot anterior (`sys.boot.reason`, `ro.boot.bootreason`, `androidboot.*` em `/proc/cmdline`). O app lê isso na abertura, mostra no console e em “Evidência do kernel”, e grava como primeira linha do journal da tentativa seguinte. É a única informação que sobrevive ao corte do log do kernel;
+- **wake lock:** o log da `hzh4.9` mostra o aparelho suspendendo no meio da cadeia (`Timekeeping suspended for 4.095 seconds`), congelando justamente os processos dos quais a cadeia depende. O app mantém a CPU acordada apenas durante uma tentativa em primeiro plano.
+
+### O que esta revisão não faz
+
+- não muda offsets, ordem, payloads nem critérios de prova;
+- não decodifica `0x9`: não existe mapeamento público dos códigos numéricos de reboot da Samsung, e o app mostra o valor bruto em vez de inventar um significado;
+- não comprova estabilidade. A hipótese de trabalho continua a mesma: sem a última mensagem do kernel, qualquer mudança de offset ou de ordem seria chute.
 
 ## Alvo único
 

@@ -2,7 +2,7 @@
 
 ## Escopo
 
-A versão `0.3.13-hzh4.9` contém o mesmo executor experimental da `hzh4.7` (cadeia inalterada) e um gravador de evidências do kernel exclusivo para SM-G990E/r9s/HZH4, Android 16/API 36. O estado atual é uma revisão instrumentada para investigação: a `hzh4.7` e a `hzh4.8` reiniciaram no aparelho e **não devem ser repetidas** como tentativa de sucesso. Problemas prioritários incluem:
+A versão `0.3.14-hzh4.10` contém o mesmo executor experimental da `hzh4.7` (cadeia inalterada), um gravador de evidências do kernel corrigido e a leitura do motivo do último reboot — exclusivo para SM-G990E/r9s/HZH4, Android 16/API 36. O estado atual é uma revisão de investigação: a `hzh4.7`, a `hzh4.8` e a `hzh4.9` reiniciaram no aparelho e **não devem ser repetidas** como tentativa de sucesso. O único acréscimo de comportamento é um `PARTIAL_WAKE_LOCK` mantido apenas durante uma tentativa explícita em primeiro plano, nunca no boot. Problemas prioritários incluem:
 
 - correspondência incorreta de aparelho, firmware, patch ou kernel;
 - bypass de preflight, consentimento, foreground ou tentativa única;
