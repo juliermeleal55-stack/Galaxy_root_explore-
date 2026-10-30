@@ -130,13 +130,18 @@ public class RootEnginePlugin extends Plugin {
         // and then simply stops: no panic, no Oops, no AVC, no watchdog line. A
         // death the kernel cannot print is one the kernel did not cause, and the
         // cheapest such cause is a supply sag under the chain's heaviest
-        // transient load. Never start below 50% without power.
-        int level = batteryLevel();
-        if (!isCharging() && level >= 0 && level < 50) {
-            call.reject("Bateria em " + level + "% e sem carregador. Conecte o carregador"
-                    + " (ou carregue acima de 50%) antes de iniciar: a cadeia puxa corrente"
-                    + " alta e uma queda de tensao reinicia o aparelho sem mensagem no kernel.");
-            return;
+        // transient load. hzh4.11 refused to start below 50% and the refusal
+        // never fired: the capacity property can return "unknown" and the check
+        // failed open. A gate that silently passes is worse than no gate, so the
+        // reading is now taken from the sticky battery broadcast (the same data
+        // the system UI uses) with the property as fallback, and a low reading
+        // warns instead of blocking: the risk belongs to whoever presses.
+        Battery battery = battery();
+        if (battery.level >= 0 && battery.level < 50 && !battery.charging) {
+            reporter.report("AVISO: bateria em " + battery.level + "% (" + battery.source
+                    + "), sem carregador. Se o aparelho reiniciar sem mensagem no kernel,"
+                    + " repita com o carregador conectado: essa e a unica variavel que separa"
+                    + " queda de tensao de reset do monitor seguro. Prosseguindo.\n");
         }
 
         running = true;
@@ -163,8 +168,10 @@ public class RootEnginePlugin extends Plugin {
         ExploitRunner.resetFlightRecorder(context);
         // Why the previous boot ended is known before anything is executed, so
         // it is recorded first and cannot be lost with the kernel tail.
-        reporter.report("bateria no inicio da cadeia: " + batteryLevel() + "% ("
-                + (isCharging() ? "carregando" : "descarregando") + ")\n");
+        Battery battery = battery();
+        reporter.report("bateria no inicio da cadeia: " + battery.level + "% via "
+                + battery.source + ", status=" + battery.rawStatus
+                + ", plugado=" + battery.plugged + "\n");
         String bootReason = BootEvidence.summary();
         reporter.report(bootReason.isEmpty()
                 ? "motivo do último boot não legível sem root\n"
@@ -318,8 +325,10 @@ public class RootEnginePlugin extends Plugin {
         result.put("rootLevel", temporaryRoot ? "temporary" : "none");
         result.put("kernelSuLoaded", kernelSu);
         result.put("selinux", selinuxState());
-        result.put("batteryLevel", batteryLevel());
-        result.put("charging", isCharging());
+        Battery battery = battery();
+        result.put("batteryLevel", battery.level);
+        result.put("batterySource", battery.source);
+        result.put("charging", battery.charging);
         result.put("running", running);
         result.put("attemptConsumed", isAttemptConsumed());
         AttemptJournal.Snapshot interrupted = AttemptJournal.interruptedAttempt(getContext());
@@ -399,28 +408,61 @@ public class RootEnginePlugin extends Plugin {
      * transition we are trying to observe, so the CPU is held awake for the
      * duration of the attempt. This changes nothing about the exploit itself.
      */
-    private int batteryLevel() {
-        try {
-            android.os.BatteryManager manager = (android.os.BatteryManager)
-                    getContext().getSystemService(Context.BATTERY_SERVICE);
-            if (manager == null) return -1;
-            return manager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
-        } catch (Throwable ignored) {
-            return -1;
-        }
+    /** One immutable battery reading, with the source that produced it. */
+    static final class Battery {
+        int level = -1;
+        String source = "indisponivel";
+        boolean charging;
+        boolean plugged;
+        int rawStatus = -1;
     }
 
-    private boolean isCharging() {
+    /**
+     * Reads the sticky ACTION_BATTERY_CHANGED broadcast first, because it is the
+     * same data the system UI shows and it carries level, scale, status and
+     * plug state in one shot. BATTERY_PROPERTY_CAPACITY is only a fallback: it
+     * can answer "unknown" and that is exactly how the hzh4.11 gate failed open.
+     */
+    private Battery battery() {
+        Battery out = new Battery();
         try {
             android.content.Intent intent = getContext().registerReceiver(null,
                     new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
-            if (intent == null) return false;
-            int status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
-            return status == android.os.BatteryManager.BATTERY_STATUS_CHARGING
-                    || status == android.os.BatteryManager.BATTERY_STATUS_FULL;
+            if (intent != null) {
+                int level = intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+                int scale = intent.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1);
+                int status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
+                int plugged = intent.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0);
+                out.rawStatus = status;
+                out.plugged = plugged != 0;
+                out.charging = out.plugged
+                        || status == android.os.BatteryManager.BATTERY_STATUS_CHARGING
+                        || status == android.os.BatteryManager.BATTERY_STATUS_FULL;
+                if (level >= 0 && scale > 0) {
+                    out.level = Math.round(level * 100f / (float) scale);
+                    out.source = "broadcast";
+                }
+            }
         } catch (Throwable ignored) {
-            return false;
+            // A refused sticky read must never abort the attempt.
         }
+        if (out.level < 0) {
+            try {
+                android.os.BatteryManager manager = (android.os.BatteryManager)
+                        getContext().getSystemService(Context.BATTERY_SERVICE);
+                if (manager != null) {
+                    int value = manager.getIntProperty(
+                            android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
+                    if (value >= 0 && value <= 100) {
+                        out.level = value;
+                        out.source = "property";
+                    }
+                }
+            } catch (Throwable ignored) {
+                // Keep "indisponivel".
+            }
+        }
+        return out;
     }
 
     private void keepCpuAwake(boolean enabled) {

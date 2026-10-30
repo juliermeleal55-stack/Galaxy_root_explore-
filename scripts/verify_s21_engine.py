@@ -409,7 +409,11 @@ def main() -> None:
         "result.put(\"bootReason\"", "result.put(\"bootReasonSummary\"",
         "ExploitRunner.flightRecorderHighlights", "ExploitRunner.flightRecorderHead",
         "ExploitRunner.flightRecorderCensus", "kernelLogHighlights",
-        "batteryLevel()", "isCharging()", "level < 50", "result.put(\"batteryLevel\"",
+        # hzh4.11 shipped a battery gate that never fired: the capacity property
+        # answered "unknown" and the check failed open. The reading now comes from
+        # the sticky broadcast with the property as fallback, and a low value warns.
+        "battery()", "EXTRA_LEVEL", "EXTRA_SCALE", "EXTRA_PLUGGED",
+        "battery.level < 50", "batterySource", "result.put(\"batteryLevel\"",
         "keepCpuAwake(true)", "keepCpuAwake(false)", "PowerManager.PARTIAL_WAKE_LOCK",
         "java_root_confirmed", "java_native_restored", "java_cleanup_root_confirmed",
         "java_kernelsu_confirmed",
@@ -597,7 +601,7 @@ def main() -> None:
         "ROOT_MANAGER_URL", "KERNELSU NÃO CONFIRMADO", "32601/UAPI 2",
         "0.3.15-hzh4.11", "java_daemon_fifo", "java_flight_recorder",
         "bootReasonSummary", "motivo do último reboot",
-        "lowBattery", "destaques no arquivo inteiro", "CONECTE O CARREGADOR",
+        "lowBattery", "destaques no arquivo inteiro", "bateria abaixo de 50%",
         "java_root_service_external", "Evidência do kernel",
         "java_dfself_dmesg", "java_dfself_selinux", "java_dfself_swappiness",
         "java_dfself_writeback", "java_root_environment",
@@ -642,7 +646,7 @@ def main() -> None:
     print(f"HZH4 V12 static invariants verified with upstream {commit[:12]}.")
     print("KernelSU assets are pinned to 32601/UAPI 2; root and KernelSU have separate proof gates.")
     print("Launcher legacy, round and RGBA adaptive resources verified.")
-    print("hzh4.11 keeps the reproved hzh4.7 chain byte-identical: it gates on battery, flushes only its own log and reads the whole evidence file.")
+    print("post-hzh4.11 keeps the reproved hzh4.7 chain byte-identical: it fixes the battery reading that failed open and warns instead of blocking.")
     print("Static checks add no physical evidence; hzh4.7, hzh4.8 and hzh4.9 rebooted and this revision is still not a correction.")
 
 

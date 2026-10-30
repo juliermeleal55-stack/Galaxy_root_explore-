@@ -14,7 +14,7 @@ Uma morte que o kernel não consegue imprimir não foi causada pelo kernel. O du
 
 ### Correções desta revisão
 
-- **gate de bateria:** a cadeia não inicia sem carregador e abaixo de 50%. É a variável de ambiente que a evidência apoia e não custa nada à cadeia; nível e estado aparecem no console e no journal;
+- **aviso de bateria (corrigido depois de falhar aberto):** a `hzh4.11` recusava iniciar abaixo de 50% sem carregador, mas a leitura vinha de `BATTERY_PROPERTY_CAPACITY`, que pode responder "desconhecido" — e o teste passava em silêncio. A leitura agora vem do broadcast fixo `ACTION_BATTERY_CHANGED` (a mesma fonte da interface do sistema), com a propriedade só como reserva, e a origem (`broadcast`, `property` ou `indisponivel`) aparece no console e no journal. Bateria baixa **avisa** em vez de bloquear: o risco é de quem aperta o botão;
 - **sem `sync` global:** o gravador faz `fsync` somente do próprio arquivo. Um `sync()` global empurra também as páginas sujas criadas pelo exploit, na janela que estamos observando;
 - **destaques do arquivo inteiro:** a interface lê o `k9.log` completo e mostra `dfs:`, `avc`, `audit`, `panic`, `RKP/KDP/DEFEX/HDM`, `watchdog`, `zram`, `insmod`, um censo (`linhas=… dfs=… avc=…`) e o início do arquivo. O `printk` do próprio módulo podia estar gravado e invisível, porque só as últimas linhas eram exibidas.
 

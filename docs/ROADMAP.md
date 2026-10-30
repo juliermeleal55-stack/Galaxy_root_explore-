@@ -1,9 +1,19 @@
 # Roadmap — HZH4 V12
 
+## Próxima revisão — `0.4.0` (aguardando teste com o aparelho carregado)
+
+Decisão do usuário em 30/10/2026: a `0.4.0` só é aberta depois de uma tentativa **com o carregador
+conectado** e do log correspondente em mãos. Ela deve carregar:
+
+- [ ] leitura de bateria corrigida (broadcast fixo, origem visível, aviso em vez de bloqueio) — já na árvore;
+- [ ] conclusão do teste carregado: se o aparelho sobreviver, a queda de tensão estava certa e a próxima etapa é o KernelSU; se cair igual, a alimentação está descartada e o alvo passa a ser o `selinux_state`/monitor seguro;
+- [ ] bump de versão `0.4.0`, tag e notas de release com o que o novo log mostrar.
+
 ## Implementado na `0.3.15-hzh4.11`
 
 - [x] leitura do resultado da `hzh4.10`: kernel vivo até ~0,5 s do corte, sem panic/Oops/AVC/RKP/DEFEX/watchdog, com `audit_lost=18770` e fila de auditoria estourando;
 - [x] gate de bateria: recusa iniciar sem carregador e abaixo de 50%, com nível e estado no console e no journal;
+- [x] **correção do gate:** ele nunca disparou no aparelho. `BATTERY_PROPERTY_CAPACITY` pode responder "desconhecido" e a condição falhava aberta; a leitura passou para o broadcast fixo `ACTION_BATTERY_CHANGED` (`EXTRA_LEVEL`/`EXTRA_SCALE`/`EXTRA_STATUS`/`EXTRA_PLUGGED`), com a propriedade como reserva, origem visível no console e aviso em vez de bloqueio abaixo de 50% sem carregador;
 - [x] gravador sem `sync` global: `fsync` apenas do `k9.log`;
 - [x] censo e destaques de todo o arquivo de evidência (`dfs:`, `avc`, `audit`, `panic`, `RKP/KDP/DEFEX/HDM`, `watchdog`, `zram`, `insmod`) mais o início do arquivo na interface;
 - [x] cadeia `hzh4.7` mantida byte a byte (offsets, estágio, `df_self`, ordem e gates);

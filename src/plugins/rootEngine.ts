@@ -34,6 +34,8 @@ export interface RootStatus {
   batteryLevel?: number;
   /** True while the device is charging or full. */
   charging?: boolean;
+  /** Which API produced the reading: `broadcast`, `property` or `indisponivel`. */
+  batterySource?: string;
 }
 
 export interface SavedRootLog {

@@ -204,7 +204,7 @@ export function OneClickRootPage() {
               : 'OBTER ROOT TEMPORÁRIO';
   const lowBattery = typeof status?.batteryLevel === 'number'
     && status.batteryLevel >= 0 && status.batteryLevel < 50 && !status?.charging;
-  const disabled = !isNative || active || running || blocked || consumed || !status || lowBattery;
+  const disabled = !isNative || active || running || blocked || consumed || !status;
 
   const deviceLines = [
     '* app version: 0.3.15-hzh4.11',
@@ -215,7 +215,7 @@ export function OneClickRootPage() {
     `* KernelSU Manager: ${status?.managerInstalled ? '32601 compatível' : '32601 necessário'}`,
     `* KernelSU ativo: ${ksuActive ? '32601/UAPI 2/LKM confirmado' : 'não confirmado'}`,
     `* último reboot declarado pelo bootloader: ${bootReasonSummary || 'não legível sem root'}`,
-    `* bateria: ${typeof status?.batteryLevel === 'number' && status.batteryLevel >= 0 ? `${status.batteryLevel}%` : 'desconhecida'} · ${status?.charging ? 'carregando' : 'descarregando'}${lowBattery ? ' · carregue antes de tentar' : ''}`,
+    `* bateria: ${typeof status?.batteryLevel === 'number' && status.batteryLevel >= 0 ? `${status.batteryLevel}%` : 'desconhecida'} · ${status?.charging ? 'carregando' : 'descarregando'}${status?.batterySource ? ` · via ${status.batterySource}` : ''}`,
     '* log: salvamento contínuo privado + kmsg do último boot (hzh4.10)',
     `* evidência kernel: ${recorderRan ? `gravada · ${kernelLog.length} linhas · ${recorderAge}s atrás` : 'sem gravação deste boot'}`,
     '* port: hzh4.11 · gate de bateria + fsync só do log + destaques · cadeia inalterada',
@@ -250,8 +250,9 @@ export function OneClickRootPage() {
         {consumed && <div>* tentativa deste boot já consumida; reinicie o aparelho.</div>}
         {lowBattery && (
           <div className="minimal-error">
-            CONECTE O CARREGADOR (ou carregue acima de 50%): a cadeia puxa corrente alta e a bateria
-            baixa é a explicação compatível com um reset sem nenhuma mensagem no kernel.
+            AVISO — bateria abaixo de 50% e sem carregador: se o aparelho reiniciar sem mensagem no
+            kernel, repita com o carregador conectado. É a única variável que separa queda de tensão
+            de reset do monitor seguro. A tentativa não é bloqueada.
           </div>
         )}
         {status?.interruptedPhase && (

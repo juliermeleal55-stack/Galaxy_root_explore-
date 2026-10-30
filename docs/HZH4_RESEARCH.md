@@ -156,7 +156,9 @@ Marcadores: `java_flight_recorder` 13:35:03.482, `java_root_identity` 13:35:03.5
 
 O dump do bootloader no `pstore` registra `[BLDP] reboot_reason = 0x4`, `[HDM] allow all permissions`, `[UFS] Set FMP : start = 126464, end = 3206143`, `set_wp_via_smu : entry = 3, ret = 0x0` e `[BORE] init_boot_reset_buffer`. `ro.boot.bootreason` e `sys.boot.reason` **não são legíveis** neste firmware (só `verifiedbootstate`, `warranty_bit`, `flash.locked`, `veritymode` e `em.status`), então o app mostra o que existe e não decodifica `0x4`.
 
-Interpretação registrada: morte que o kernel não imprime não foi causada pelo kernel. As classes restantes são alimentação sob carga (o log mede `max77705_fg_read_current` entre 0,86 A e 0,98 A com 20% de bateria) e reset do monitor seguro (HDM/FMP/SMU aparecem no dump do bootloader). A `hzh4.11` testa a primeira isolando as variáveis que controlamos — carregador obrigatório, nenhum `sync` global — e torna visível o arquivo inteiro, que antes era exibido só no fim.
+Interpretação registrada: morte que o kernel não imprime não foi causada pelo kernel. As classes restantes são alimentação sob carga (o log mede `max77705_fg_read_current` entre 0,86 A e 0,98 A com 20% de bateria) e reset do monitor seguro (HDM/FMP/SMU aparecem no dump do bootloader). A `hzh4.11` testa a primeira isolando as variáveis que controlamos — carregador, nenhum `sync` global — e torna visível o arquivo inteiro, que antes era exibido só no fim.
+
+Correção registrada em 30/10/2026: o bloqueio por bateria da `hzh4.11` **nunca disparou no aparelho**. A leitura usava `BATTERY_PROPERTY_CAPACITY`, que pode responder "desconhecido"; com `level = -1` a condição `level >= 0 && level < 50` era falsa e a cadeia seguia. Um gate que passa em silêncio é pior que nenhum gate: ele sugere um controle que não existe. A leitura passou para o broadcast fixo `ACTION_BATTERY_CHANGED` (`EXTRA_LEVEL`, `EXTRA_SCALE`, `EXTRA_STATUS`, `EXTRA_PLUGGED`), com a propriedade apenas como reserva, a origem registrada no journal e aviso em vez de bloqueio.
 
 ## Pesquisa externa e comparação de código em 29/10/2026
 
