@@ -162,9 +162,14 @@ jobs:
 
           Documentação: `README.md`, `docs/ROOT_ENGINE.md`, `docs/HZH4_RESEARCH.md` e `docs/devices/SM-G990E.md` no código desta tag. Build produzido pelo GitHub Actions a partir do commit desta release.
           EOF
+          # Create the tag first. Passing --target with a tag that does not exist
+          # yet made the API reject the request (tag_name is not a valid tag) and
+          # the release step failed while the build had already succeeded.
+          git tag "$RELEASE_TAG" "$GITHUB_SHA" 2>/dev/null || true
+          git push origin "refs/tags/$RELEASE_TAG" 2>/dev/null || true
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" \
-              --target "$GITHUB_SHA" \
+              --verify-tag \
               --title "$RELEASE_TITLE" \
               --notes-file notes.md \
               --prerelease
