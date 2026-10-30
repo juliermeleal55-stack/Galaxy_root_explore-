@@ -70,6 +70,12 @@ public class RootEnginePlugin extends Plugin {
             result.put("phase", saved.phase);
             result.put("updatedAt", saved.updatedAt);
         }
+        // hzh4.9 evidence: kernel messages captured during the last attempt and
+        // an unprivileged probe for a previous-boot panic record.
+        result.put("kernelLog", ExploitRunner.readFlightRecorder(context, 16000));
+        result.put("kernelLogAgeSeconds", ExploitRunner.flightRecorderAgeSeconds(context));
+        result.put("kernelLogRecorded", ExploitRunner.flightRecorderRan(context));
+        result.put("previousBootLog", ExploitRunner.readPreviousBootEvidence(16000));
         call.resolve(result);
     }
 
@@ -126,6 +132,8 @@ public class RootEnginePlugin extends Plugin {
         RootSession.rootChannelReady = false;
         RootSession.rootServiceExternal = false;
         AttemptJournal.start(context);
+        // Fresh evidence file for this boot; the root recorder appends to it.
+        ExploitRunner.resetFlightRecorder(context);
         try {
             emitStage("preflight", "active", "Alvo HZH4 V12 e Manager 32601 confirmados; validando libbase e mantendo a tela aberta.");
             emitStage("exploit", "active", "Executando DirtyFrag e aguardando o daemon; isso ainda não comprova root.");
@@ -150,6 +158,12 @@ public class RootEnginePlugin extends Plugin {
             if (!ExploitRunner.attachRootChannel(reporter)) {
                 throw new IllegalStateException("O worker publicou dfm0, mas o FIFO externo não tem readiness exato.");
             }
+
+            // hzh4.9: preserve the kernel timeline before spending the live-hook
+            // window on root proof. The recorder is read-only evidence and does
+            // not touch the stage, the offsets or the restoration order.
+            ExploitRunner.startFlightRecorder(context, reporter);
+            ExploitRunner.checkpoint(reporter, "java_flight_recorder");
 
             ExploitRunner.checkpoint(reporter, "java_root_identity");
             if (!ExploitRunner.confirmRootUid(reporter)) {

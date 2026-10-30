@@ -116,6 +116,20 @@ Consequências:
 - `libbase` ainda modificada e o estado deixado pelo `df_self` continuam hipóteses a investigar, sem causalidade demonstrada;
 - a release está marcada **NÃO REPITA ESTA BUILD** e seu experimento foi revertido no código; a `hzh4.7` restaurada continua fisicamente reprovada.
 
+## Revisão `hzh4.9` — instrumentação antes de qualquer novo palpite
+
+Sete revisões (`hzh4.2`–`hzh4.8`) falharam depois de UID 0 e nenhuma deixou a mensagem final do kernel. O `dumpstate_lastkmsg` recuperado após a `hzh4.6` continha somente o bootloader e terminava em `Starting kernel...`. Um panic desliga as outras CPUs antes do reboot, então nenhum processo em userspace — inclusive um coletor root — é escalado durante a falha; o que sobrevive é `pstore`/`ramoops`.
+
+A `hzh4.9` muda somente a coleta, nunca o exploit:
+
+- offsets, estágio, `df_self`, alvo vendor, ordem e gates idênticos aos da `hzh4.7`;
+- gravador no primeiro canal root lendo `/dev/kmsg` e anexando em `k9.log` no armazenamento device-protected, com `sync` imediato em linhas de panic/BUG/AVC;
+- marcadores `@app <epoch_ms> <fase>` por checkpoint e `@recorder start epoch=... uptime=...` para correlacionar os dois relógios;
+- importação de `pstore`/`ramoops`/`last_kmsg` quando acessíveis;
+- leitura de `pstore`/`last_kmsg` **sem root** na abertura do app e exibição em “Evidência do kernel”.
+
+Ordem de leitura do resultado: se a última linha persistida for uma mensagem de kernel com `BUG`/`Oops`/`RKP`/`KDP`/`avc: denied`, ela nomeia a falha; se o arquivo terminar exatamente no checkpoint `java_dfself_swappiness` sem mensagem de kernel, o corte é compatível com morte de userspace/`system_server` ou com perda do buffer, e a próxima hipótese deve ser separada por um experimento que não repita a cadeia.
+
 ## Pesquisa externa e comparação de código em 29/10/2026
 
 - [GhostLock A17](https://github.com/mobilehackinglab/ghostlock-a17), revisão pública `eddefdda015cef713df4753d2665cb4a52f5b65d`, é um port para SM-A175F/Android 16/GKI 6.12. A busca na árvore e na API não encontrou perfil r9s/G990E/HZH4; não há base para transplantá-lo.

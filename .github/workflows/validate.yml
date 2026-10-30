@@ -111,9 +111,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: v0.3.12-hzh4.7
-      RELEASE_TITLE: 'Galaxy Root Explore 0.3.12-hzh4.7 — S21 FE HZH4 V12'
-      APK_NAME: Galaxy-Root-Explore-0.3.12-hzh4.7-debug.apk
+      RELEASE_TAG: v0.3.13-hzh4.9
+      RELEASE_TITLE: 'Galaxy Root Explore 0.3.13-hzh4.9 — instrumentada, cadeia hzh4.7 inalterada'
+      APK_NAME: Galaxy-Root-Explore-0.3.13-hzh4.9-debug.apk
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -130,11 +130,11 @@ jobs:
         run: |
           set -euo pipefail
           cat > notes.md <<'EOF'
-          ## Galaxy S21 FE HZH4 V12 — pré-lançamento experimental
+          ## Galaxy S21 FE HZH4 — revisão instrumentada, pré-lançamento experimental
 
-          Build exclusivo para **SM-G990E/r9s**, com DirtyFrag, worker que sai de `libbase` por `execve`, daemon FIFO, KernelSU pós-root e log privado recuperável. A interface mínima e o crédito `By:Julier` são preservados.
+          Build exclusivo para **SM-G990E/r9s**. A `hzh4.9` **não altera a cadeia de exploração**: os offsets, o estágio de 1.168 bytes, o `df_self`, o daemon FIFO, a restauração e a ordem de gates são os da `hzh4.7`, que reiniciou fisicamente. O que muda é a capacidade de ver a falha: um gravador iniciado no primeiro canal root copia o log do kernel para o armazenamento privado do app, com marcação de fase, antes de qualquer reboot.
 
-          > **Risco — NÃO REPITA ESTA BUILD:** esta cadeia executa exploração real de kernel e pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. A `hzh4.7` comprovou UID 0 e trampoline verificado, mas reiniciou antes de `native_restore_quiesced`, sem cleanup completo ou KernelSU. A `hzh4.8` comprovou UID 0 e SELinux `0`, mas reiniciou após `java_dfself_swappiness`, também sem KernelSU ou cleanup. O código atual é um rollback para investigação, não uma correção nem uma revalidação da `hzh4.7`.
+          > **Risco — NÃO REPITA ESTA BUILD como tentativa de sucesso:** esta cadeia executa exploração real de kernel e pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. A `hzh4.6` travou em tela azul após UID 0; a `hzh4.7` reiniciou antes de `native_restore_quiesced`; a `hzh4.8` reiniciou após `java_dfself_swappiness`. Nenhuma comprovou cleanup completo ou KernelSU. A `hzh4.9` também não é uma correção nem uma revalidação: é a mesma cadeia reprovada, agora instrumentada. Execute apenas para coletar a evidência que faltou nas tentativas anteriores.
 
           ### Alvo obrigatório
 
@@ -147,33 +147,29 @@ jobs:
 
           Qualquer outro modelo, firmware ou kernel é bloqueado. Não force o perfil.
 
-          ### Implementação
+          ### O que a hzh4.9 acrescenta (e o que não muda)
 
-          - staging `libbase::StringPrintf` de 1.168 bytes, com preflight, backup, readback, settling desarmado e trigger único;
-          - somente o `df_self` Android 16/5.4 HZH4 no executor;
-          - qualquer divergência de primeira rodada em crash_dump, vendor ou libbase bloqueia a armação; o readback do vendor agora entra no mesmo gate cumulativo;
-          - script posicionado antes do trigger; após o loader, o worker cria `/dev/dfEX` e faz `execve("/system/bin/sh", ...)`, sem socket, lançamento em background ou loop residente no estágio;
-          - FIFO `/dev/dfFC` e readiness exato são publicados antes de `/dev/dfm0`; root é declarado somente após round trip e `id -u` exatamente `0` por esse canal externo;
-          - tráfego de propriedades interrompido com `join()` após o primeiro UID 0; o gate nativo exige a prova externa desde qualquer estado `df`/`dfEX`/`dfm0`, mantendo `libbase` intacta em transição parcial;
-          - trampoline e estágio restaurados/verificados imediatamente após o primeiro UID 0, sem comandos `dmesg` ou gates no meio da janela do hook; nova identidade UID 0 é obrigatória após cleanup rc 0;
-          - mensagens `dfs:` e checkpoints separados são recuperados somente depois da restauração; SELinux `0`, swappiness `0` e `dfWB` após cleanup continuam obrigatórios, nessa ordem, antes do KernelSU; falha bloqueia a carga sem apagar as provas anteriores;
-          - `kko` HZH4 derivado somente por vermagic, com SHA-256 `3fdc5c2d9e3e06ea0911d4452e9741d63f9883cb2dd4dbf731e9563b86fec4ae`;
-          - deploy com RC próprio zero, mounts/services e `debug info` com **32601/UAPI 2/LKM**, RC novo zero e segunda identidade UID 0;
-          - **root-only** quando UID 0 existe sem cleanup confirmado, **cleanup-only** quando root+cleanup existem sem KernelSU, e **complete** somente após todas as provas;
-          - sem autoboot, com uma tentativa por boot e journal recuperável.
+          - **Não muda** offsets, bytes do assembly, payload `df_self`, alvo vendor, ordem trigger→root→restauração→gates→KernelSU, nem critérios de prova;
+          - o canal root executa um script somente-leitura que lê `/dev/kmsg` (fallback `dmesg -w`) e anexa cada linha em `k9.log` no armazenamento device-protected do app, com `sync` periódico e imediato em linhas de panic/BUG/AVC;
+          - cada checkpoint Java grava `@app <epoch_ms> <fase>` no mesmo arquivo, e o gravador grava `@recorder start epoch=... uptime=...`, permitindo alinhar o tempo do kernel ao do app;
+          - no início, o gravador importa `pstore`/`ramoops`/`/proc/last_kmsg` quando acessíveis, que é o único buffer que sobrevive a um panic;
+          - o app também tenta ler `pstore`/`last_kmsg` **sem root** na abertura e mostra o resultado na interface;
+          - a interface exibe essa evidência em “Evidência do kernel”, com a idade da gravação;
+          - o journal, a tentativa única por boot e o fail-closed continuam iguais.
 
           **A V11 e todas as revisões V12 publicadas não devem ser repetidas.** A `hzh4.7` e a `hzh4.8` falharam fisicamente depois de UID 0; a última não chegou ao `insmod` do KernelSU. Compilação, hashes, ordem estática, UID 0 e SELinux `0` não comprovam segurança física.
 
-          ### Recuperação de evidências — não instalar para outra tentativa
+          ### Como usar esta build (uma tentativa, apenas para evidência)
 
-          1. Preserve o APK e `SHA256SUMS.txt` apenas para reproduzir a revisão investigada.
-          2. Reabra a instalação existente somente para recuperar o log privado, sem tocar em **Obter root temporário**.
-          3. Em falha ou reboot, recupere o log antes de qualquer investigação adicional; root-only não significa KernelSU ativo.
-          4. Não trate este rollback como sucessora nem repita `hzh4.7`/`hzh4.8` para completar a cadeia.
+          1. Instale o APK e o KernelSU Manager 32601.
+          2. Abra o app uma vez: se houver `pstore`/`last_kmsg` do reboot da `hzh4.8`, ele aparece em “Evidência do kernel” — copie antes de qualquer tentativa.
+          3. Se decidir executar, toque em **Obter root temporário** e mantenha o app em primeiro plano.
+          4. Em falha, travamento ou reboot, reabra o app **sem tocar no botão** e copie o log e a evidência do kernel.
+          5. Não repita a cadeia no mesmo boot e não trate esta build como sucessora da `hzh4.7`.
 
           Não grava boot/AP/vbmeta e não desbloqueia o bootloader. Root e LKM devem sair no reboot; SELinux pode ficar permissivo e arquivos/binds de suporte podem exigir revisão em `/data/adb`.
 
-          Documentação: `README.md`, `docs/ROOT_ENGINE.md` e `docs/devices/SM-G990E.md` no código desta tag. Build produzido pelo GitHub Actions a partir do commit desta release.
+          Documentação: `README.md`, `docs/ROOT_ENGINE.md`, `docs/HZH4_RESEARCH.md` e `docs/devices/SM-G990E.md` no código desta tag. Build produzido pelo GitHub Actions a partir do commit desta release.
           EOF
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" \

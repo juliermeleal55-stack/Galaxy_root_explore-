@@ -1,8 +1,22 @@
 # Galaxy Root Explore — S21 FE HZH4 V12
 
-`0.3.12-hzh4.7` · `versionCode 22` · **rollback experimental para estudo; não é uma correção nem uma build segura**
+`0.3.13-hzh4.9` · `versionCode 23` · **revisão instrumentada; a cadeia continua a hzh4.7 reprovada, não é uma correção**
 
-> **Aviso — NÃO REPITA AS BUILDS TESTADAS:** esta revisão executa uma cadeia real de exploração de kernel e pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. A `hzh4.6` travou em tela azul após UID 0 e exigiu reset manual. A `hzh4.7` chegou a UID 0 e `native_restore_trampoline_verified`, mas reiniciou antes de `native_restore_quiesced`, sem cleanup completo ou KernelSU. A `hzh4.8` chegou a UID 0 e SELinux `0`, mas reiniciou com último checkpoint `java_dfself_swappiness`, sem `insmod`, mounts, KernelSU ou cleanup. **O código foi revertido à `hzh4.7` somente para preservar o estado anterior durante a investigação; isso não revalida essa revisão. Nenhum APK sucessor foi publicado.**
+> **Aviso — NÃO REPITA AS BUILDS TESTADAS:** esta revisão executa uma cadeia real de exploração de kernel e pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. A `hzh4.6` travou em tela azul após UID 0 e exigiu reset manual. A `hzh4.7` chegou a UID 0 e `native_restore_trampoline_verified`, mas reiniciou antes de `native_restore_quiesced`, sem cleanup completo ou KernelSU. A `hzh4.8` chegou a UID 0 e SELinux `0`, mas reiniciou com último checkpoint `java_dfself_swappiness`, sem `insmod`, mounts, KernelSU ou cleanup. **A `hzh4.9` mantém essa mesma cadeia, sem mudar offsets, payloads, ordem ou critérios, e acrescenta apenas a captura do log do kernel. Isso não revalida a `hzh4.7`, não é uma correção e não deve ser repetida como tentativa de sucesso.**
+
+## O que muda na hzh4.9
+
+A `hzh4.9` **não altera o exploit**: offsets, estágio de 1.168 bytes, `df_self`, alvo vendor, ordem trigger→root→restauração→gates→KernelSU e critérios de prova são exatamente os da `hzh4.7` que reiniciou fisicamente. Sete revisões falharam depois do UID 0 e nenhuma deixou o registro do kernel, porque um panic para as outras CPUs antes do reboot e o `dumpstate` recuperado só continha o bootloader.
+
+Esta revisão acrescenta apenas evidência:
+
+- no primeiro canal root, um script somente-leitura lê `/dev/kmsg` (fallback `dmesg -w`) e anexa cada linha em `k9.log` no armazenamento device-protected do app, com `sync` periódico e imediato em linhas de panic/BUG/AVC;
+- cada checkpoint Java grava `@app <epoch_ms> <fase>` no mesmo arquivo, e o gravador registra `@recorder start epoch=... uptime=...`, permitindo alinhar o relógio do kernel e o do app;
+- o gravador importa `pstore`/`ramoops`/`/proc/last_kmsg` quando acessíveis — o único buffer que sobrevive a um panic;
+- o app tenta ler `pstore`/`last_kmsg` **sem root** na abertura e mostra o resultado em “Evidência do kernel”;
+- o journal, a tentativa única por boot e o fail-closed permanecem iguais.
+
+A hipótese da revisão é simples: sem a última mensagem do kernel, qualquer mudança de offset ou de ordem é chute. A `hzh4.4` já reiniciou logo após o UID 0 sem restauração, o que enfraquece “é o cleanup” como explicação única.
 
 ## Alvo único
 
@@ -33,6 +47,7 @@ Instale o [KernelSU Manager 32601 do port S21](https://github.com/kurtulusakyuz/
 8. Somente depois da restauração e da segunda identidade, o app recupera as linhas `dfs:` para diagnóstico e grava checkpoints antes de cada gate. SELinux `0`, swappiness `0` e `/dev/dfWB` continuam obrigatórios, nessa ordem; falha bloqueia KernelSU sem apagar as provas de UID 0 e cleanup.
 9. Depois dos gates, o app remove evidências KSU antigas, implanta os assets com `DFKSU_DEPLOY_RC=0` e carrega o `kko` HZH4 com `nokprobe=1 allow_shell=1 nopolicy=1 dpolicy_inject=1`, seguido de `mrun mounts/services`.
 10. Exige `debug info` com `version: 32601`, `uapi_version: 2` e `lkm: true`, além de `DFKSU_RC=0` e outra prova `id -u = 0` posterior à carga.
+11. Em paralelo, e somente depois da prontidão do canal externo, inicia o gravador de evidências (`/dev/kmsg` → `k9.log`) e passa a registrar cada checkpoint no mesmo arquivo. Nenhum byte do exploit, offset ou ordem é alterado por esse passo.
 
 `/proc/modules` é apenas um sinal preliminar. Nenhum marcador, fase, pacote instalado ou arquivo em `/data` ativa sozinho o estado de sucesso.
 

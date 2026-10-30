@@ -1,6 +1,6 @@
 # Arquitetura ativa — HZH4 V12
 
-A revisão `0.3.12-hzh4.7` contém somente o executor experimental para **SM-G990E/r9s, Android 16/API 36, patch 2026-08-05, G990EXXSOHZH4 e kernel 5.4.242-32179049-abG990EXXSOHZH4**. Não há compatibilidade aproximada nem sucesso simulado. Este é um **rollback da `hzh4.8` para investigação**, não uma correção: a `hzh4.7` reiniciou antes de `native_restore_quiesced` e a `hzh4.8` reiniciou após `java_dfself_swappiness`, ambas sem cleanup completo ou KernelSU. Não repita nenhuma das duas.
+A revisão `0.3.13-hzh4.9` contém somente o executor experimental para **SM-G990E/r9s, Android 16/API 36, patch 2026-08-05, G990EXXSOHZH4 e kernel 5.4.242-32179049-abG990EXXSOHZH4**. Não há compatibilidade aproximada nem sucesso simulado. Este é um **rollback da `hzh4.8` para investigação**, não uma correção: a `hzh4.7` reiniciou antes de `native_restore_quiesced` e a `hzh4.8` reiniciou após `java_dfself_swappiness`, ambas sem cleanup completo ou KernelSU. Não repita nenhuma das duas. A `hzh4.9` mantém essa mesma cadeia e acrescenta apenas a captura de `/dev/kmsg` para o armazenamento privado do app (ver `docs/ROOT_ENGINE.md`).
 
 ## Componentes
 

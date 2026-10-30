@@ -38,6 +38,14 @@ export interface SavedRootLog {
   state?: 'running' | 'failed' | 'complete' | 'root-only' | 'cleanup-only';
   phase?: string;
   updatedAt?: number;
+  /** Kernel messages captured by the hzh4.9 root flight recorder. */
+  kernelLog?: string;
+  /** Seconds since the recorder last wrote, or -1 when it never ran. */
+  kernelLogAgeSeconds?: number;
+  /** True when the root recorder left its header in the evidence file. */
+  kernelLogRecorded?: boolean;
+  /** pstore/ramoops content from a previous boot, when readable without root. */
+  previousBootLog?: string;
 }
 
 export interface RootProgressEvent {

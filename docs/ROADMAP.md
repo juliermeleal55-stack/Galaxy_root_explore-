@@ -1,5 +1,15 @@
 # Roadmap — HZH4 V12
 
+## Implementado na `0.3.13-hzh4.9`
+
+- [x] cadeia `hzh4.7` mantida byte a byte (offsets, estágio, `df_self`, ordem e gates);
+- [x] gravador root lendo `/dev/kmsg`/`dmesg -w` para `k9.log` no armazenamento device-protected, com `sync` imediato em panic/BUG/AVC e rotação em 512 KiB;
+- [x] marcadores `@app <epoch_ms> <fase>` e `@recorder start epoch/uptime` para correlacionar kernel e app;
+- [x] importação de `pstore`/`ramoops`/`last_kmsg` e leitura sem root na abertura do app;
+- [x] bloco “Evidência do kernel” na interface com a idade da gravação;
+- [x] verificador estático exigindo que o gravador não toque em `insmod`, `df_self`, `kko`, `execve` ou `/dev/df*`;
+- [x] versão `0.3.13-hzh4.9`, `versionCode 23`, sem APK sucessor validado fisicamente.
+
 ## Implementado na `0.3.12-hzh4.7`
 
 - [x] alvo único SM-G990E/r9s, Android 16/API 36, patch 2026-08-05 e HZH4 exato;

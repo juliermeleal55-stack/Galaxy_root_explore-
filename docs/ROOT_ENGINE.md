@@ -1,6 +1,6 @@
-# Engine HZH4 V12 — 0.3.12-hzh4.7
+# Engine HZH4 V12 — 0.3.13-hzh4.9 (instrumentada)
 
-Documento do executor para **SM-G990E / r9s / G990EXXSOHZH4**, Android **16/API 36**, patch **2026-08-05** e kernel **`5.4.242-32179049-abG990EXXSOHZH4`**. A `hzh4.6` travou em tela azul após UID 0 e exigiu reset manual (`MP/PINRESET`). A `hzh4.7` antecipou a restauração, mas reiniciou antes de `native_restore_quiesced`; a `hzh4.8` chegou a UID 0/SELinux `0` e reiniciou após `java_dfself_swappiness`, sem núcleo KernelSU ou cleanup. **Não repita essas builds.** O estado atual é um rollback da `hzh4.8` para estudar a falha, não uma correção nem uma validação da `hzh4.7`.
+Documento do executor para **SM-G990E / r9s / G990EXXSOHZH4**, Android **16/API 36**, patch **2026-08-05** e kernel **`5.4.242-32179049-abG990EXXSOHZH4`**. A `hzh4.6` travou em tela azul após UID 0 e exigiu reset manual (`MP/PINRESET`). A `hzh4.7` antecipou a restauração, mas reiniciou antes de `native_restore_quiesced`; a `hzh4.8` chegou a UID 0/SELinux `0` e reiniciou após `java_dfself_swappiness`, sem núcleo KernelSU ou cleanup. **Não repita essas builds.** O estado atual é a `hzh4.9`: a cadeia da `hzh4.7` mantida byte a byte, com um gravador de evidências do kernel. Não é uma correção nem uma validação da `hzh4.7`.
 
 ## Gates obrigatórios
 
