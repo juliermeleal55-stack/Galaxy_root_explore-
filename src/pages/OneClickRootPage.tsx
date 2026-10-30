@@ -207,7 +207,7 @@ export function OneClickRootPage() {
   const disabled = !isNative || active || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.15-hzh4.11',
+    '* app version: 0.3.16-hzh4.12',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,

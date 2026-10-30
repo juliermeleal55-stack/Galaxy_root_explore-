@@ -1,6 +1,6 @@
 # Galaxy Root Explore — S21 FE HZH4 V12
 
-`0.3.15-hzh4.11` · `versionCode 25` · **reset que o kernel não imprime; a cadeia continua a hzh4.7 reprovada, não é uma correção**
+`0.3.16-hzh4.12` · `versionCode 26` · **reset que o kernel não imprime; a cadeia continua a hzh4.7 reprovada, não é uma correção**
 
 > **Aviso — NÃO REPITA AS BUILDS TESTADAS:** esta revisão executa uma cadeia real de exploração de kernel e pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. A `hzh4.6` travou em tela azul após UID 0 e exigiu reset manual. A `hzh4.7` chegou a UID 0 e `native_restore_trampoline_verified`, mas reiniciou antes de `native_restore_quiesced`, sem cleanup completo ou KernelSU. A `hzh4.8` chegou a UID 0 e SELinux `0`, mas reiniciou com último checkpoint `java_dfself_swappiness`, sem `insmod`, mounts, KernelSU ou cleanup. A `hzh4.9` chegou a UID 0 e reiniciou 6 ms depois do checkpoint `java_root_service_external`; a `hzh4.10` reiniciou no mesmo ponto, e o gravador corrigido mostrou o kernel **vivo e escrevendo normalmente até ~0,5 s antes do corte**, sem panic, sem Oops, sem AVC e sem watchdog. **A `hzh4.10` mantém essa mesma cadeia, sem mudar offsets, payloads, ordem ou critérios: ela conserta o gravador de kmsg que ficou atrás do buffer vivo, impede a suspensão do aparelho no meio da cadeia e mostra o motivo do último reboot que o bootloader já registrou. Isso não revalida a `hzh4.7`, não é uma correção e não deve ser repetida como tentativa de sucesso.**
 

@@ -583,13 +583,13 @@ def main() -> None:
            "Android manifest")
 
     package = json.loads(text(ROOT / "package.json"))
-    if package["version"] != "0.3.15-hzh4.11":
+    if package["version"] != "0.3.16-hzh4.12":
         fail("package version is not the HZH4.11 revision")
     require(text(ROOT / "android/app/build.gradle"),
-            ["versionCode 25", 'versionName "0.3.15-hzh4.11"'], "Android version")
+            ["versionCode 26", 'versionName "0.3.16-hzh4.12"'], "Android version")
     workflow = text(ROOT / ".github/workflows/validate.yml")
     require(workflow, [
-        "RELEASE_TAG: v0.3.15-hzh4.11", "Galaxy-Root-Explore-0.3.15-hzh4.11-debug.apk",
+        "RELEASE_TAG: v0.3.16-hzh4.12", "Galaxy-Root-Explore-0.3.16-hzh4.12-debug.apk",
         "não altera a cadeia de exploração", "NÃO REPITA ESTA BUILD",
         "hzh4.7", "hzh4.8", "hzh4.9", "k9.log", "pstore", "bootreason",
     ], "release version and experimental warning")
@@ -599,7 +599,7 @@ def main() -> None:
     ui = text(ROOT / "src/pages/OneClickRootPage.tsx")
     require(ui, [
         "ROOT_MANAGER_URL", "KERNELSU NÃO CONFIRMADO", "32601/UAPI 2",
-        "0.3.15-hzh4.11", "java_daemon_fifo", "java_flight_recorder",
+        "0.3.16-hzh4.12", "java_daemon_fifo", "java_flight_recorder",
         "bootReasonSummary", "motivo do último reboot",
         "lowBattery", "destaques no arquivo inteiro", "bateria abaixo de 50%",
         "java_root_service_external", "Evidência do kernel",

@@ -9,6 +9,13 @@ conectado** e do log correspondente em mãos. Ela deve carregar:
 - [ ] conclusão do teste carregado: se o aparelho sobreviver, a queda de tensão estava certa e a próxima etapa é o KernelSU; se cair igual, a alimentação está descartada e o alvo passa a ser o `selinux_state`/monitor seguro;
 - [ ] bump de versão `0.4.0`, tag e notas de release com o que o novo log mostrar.
 
+## Implementado na `0.3.16-hzh4.12`
+
+- [x] correção da leitura de bateria da `0.3.15`: `BATTERY_PROPERTY_CAPACITY` pode responder "desconhecido" e o gate falhava aberto. A leitura passou para o broadcast fixo `ACTION_BATTERY_CHANGED` (`EXTRA_LEVEL`, `EXTRA_SCALE`, `EXTRA_STATUS`, `EXTRA_PLUGGED`), com a propriedade como reserva e a origem (`broadcast`/`property`/`indisponivel`) exibida no console e gravada no journal;
+- [x] bateria abaixo de 50% sem carregador **avisa** em vez de bloquear, porque o risco é de quem aperta o botão;
+- [x] cadeia `hzh4.7` mantida byte a byte; nada de offsets, ordem ou payloads muda;
+- [x] versão `0.3.16-hzh4.12`, `versionCode 26`.
+
 ## Implementado na `0.3.15-hzh4.11`
 
 - [x] leitura do resultado da `hzh4.10`: kernel vivo até ~0,5 s do corte, sem panic/Oops/AVC/RKP/DEFEX/watchdog, com `audit_lost=18770` e fila de auditoria estourando;

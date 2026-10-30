@@ -2,7 +2,7 @@
 
 ## Escopo
 
-A versão `0.3.15-hzh4.11` contém o mesmo executor experimental da `hzh4.7` (cadeia inalterada), um gravador de evidências do kernel corrigido e a leitura do motivo do último reboot — exclusivo para SM-G990E/r9s/HZH4, Android 16/API 36. O estado atual é uma revisão de investigação: a `hzh4.7`, a `hzh4.8` e a `hzh4.9` reiniciaram no aparelho e **não devem ser repetidas** como tentativa de sucesso. Os acréscimos de comportamento são: um `PARTIAL_WAKE_LOCK` mantido apenas durante uma tentativa explícita em primeiro plano (nunca no boot), a leitura de bateria pelo broadcast fixo `ACTION_BATTERY_CHANGED` com aviso (não bloqueio) abaixo de 50% e sem carregador, e o gravador de evidências que passou a fazer `fsync` somente do próprio arquivo em vez de `sync` global. Problemas prioritários incluem:
+A versão `0.3.16-hzh4.12` contém o mesmo executor experimental da `hzh4.7` (cadeia inalterada), um gravador de evidências do kernel corrigido e a leitura do motivo do último reboot — exclusivo para SM-G990E/r9s/HZH4, Android 16/API 36. O estado atual é uma revisão de investigação: a `hzh4.7`, a `hzh4.8` e a `hzh4.9` reiniciaram no aparelho e **não devem ser repetidas** como tentativa de sucesso. Os acréscimos de comportamento são: um `PARTIAL_WAKE_LOCK` mantido apenas durante uma tentativa explícita em primeiro plano (nunca no boot), a leitura de bateria pelo broadcast fixo `ACTION_BATTERY_CHANGED` com aviso (não bloqueio) abaixo de 50% e sem carregador, e o gravador de evidências que passou a fazer `fsync` somente do próprio arquivo em vez de `sync` global. Problemas prioritários incluem:
 
 - correspondência incorreta de aparelho, firmware, patch ou kernel;
 - bypass de preflight, consentimento, foreground ou tentativa única;

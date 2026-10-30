@@ -111,9 +111,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: v0.3.15-hzh4.11
-      RELEASE_TITLE: 'Galaxy Root Explore 0.3.15-hzh4.11 — reset sem mensagem: gate de bateria'
-      APK_NAME: Galaxy-Root-Explore-0.3.15-hzh4.11-debug.apk
+      RELEASE_TAG: v0.3.16-hzh4.12
+      RELEASE_TITLE: 'Galaxy Root Explore 0.3.16-hzh4.12 — leitura de bateria corrigida'
+      APK_NAME: Galaxy-Root-Explore-0.3.16-hzh4.12-debug.apk
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -130,31 +130,33 @@ jobs:
         run: |
           set -euo pipefail
           cat > notes.md <<'EOF'
-          ## Galaxy S21 FE HZH4 — o kernel não imprime esta morte, pré-lançamento experimental
+          ## Galaxy S21 FE HZH4 — leitura de bateria corrigida, pré-lançamento experimental
 
-          Build exclusivo para **SM-G990E/r9s**. A `hzh4.11` **não altera a cadeia de exploração**: os offsets, o estágio de 1.168 bytes, o `df_self`, o daemon FIFO, a restauração e a ordem de gates são os da `hzh4.7`, que reiniciou fisicamente.
+          Build exclusivo para **SM-G990E/r9s**. A `hzh4.12` **não altera a cadeia de exploração**: os offsets, o estágio de 1.168 bytes, o `df_self`, o daemon FIFO, a restauração e a ordem de gates são os da `hzh4.7`, que reiniciou fisicamente.
 
-          > **Risco — NÃO REPITA ESTA BUILD como tentativa de sucesso:** esta cadeia executa exploração real de kernel e pode causar panic, travamento, tela azul, reboot e perda de dados. A `hzh4.6` travou em tela azul após UID 0; a `hzh4.7` reiniciou antes de `native_restore_quiesced`; a `hzh4.8` após `java_dfself_swappiness`; a `hzh4.9` após `java_root_service_external`; a `hzh4.10` no mesmo ponto. Nenhuma comprovou cleanup completo ou KernelSU.
+          > **Risco — NÃO REPITA ESTA BUILD como tentativa de sucesso:** esta cadeia executa exploração real de kernel e pode causar panic, travamento, tela azul, reboot e perda de dados. A `hzh4.6` travou em tela azul após UID 0; a `hzh4.7` reiniciou antes de `native_restore_quiesced`; a `hzh4.8` após `java_dfself_swappiness`; a `hzh4.9` e a `hzh4.10` após `java_root_service_external`. Nenhuma comprovou cleanup completo ou KernelSU.
 
-          ### O que a `hzh4.10` provou (e por que esta revisão existe)
+          ### O que esta revisão corrige (e o que ela não muda)
 
-          O gravador corrigido **chegou ao fim do buffer** desta vez: a última linha do kernel está a ~0,5 s do corte, e o aparelho seguia escrevendo `synaptics_ts`, `[SSP]` e `max77705` a cada poucos milissegundos. Não existe **nenhuma** linha de `panic`, `BUG`, `Oops`, `SError`, `RKP`, `KDP`, `DEFEX`, `HDM` ou `watchdog` — o kernel simplesmente para. Também não há `avc: denied`, mas isso não é inocência: o boot roda com `audit_backlog_limit=64` e `audit_rate_limit=5`, e o log mostra `audit: audit_lost=18770` com `kauditd hold queue overflow`, ou seja, **as negativas estão sendo descartadas** e não aparecem.
+          A `0.3.15` trazia um bloqueio por bateria que **nunca disparou no aparelho**. A leitura usava `BATTERY_PROPERTY_CAPACITY`, que pode responder "desconhecido"; com `level = -1` a condição `level >= 0 && level < 50` era falsa e a cadeia seguia. Um gate que passa em silêncio é pior que nenhum gate: sugere um controle que não existe.
 
-          Uma morte que o kernel não consegue imprimir não foi causada pelo kernel. O dump do bootloader registra `[BLDP] reboot_reason = 0x4` (o campo de bootreason numérico da Samsung), `[HDM] allow all permissions`, `[UFS] Set FMP` e `set_wp_via_smu`; o campo numérico **não é decodificado aqui**, porque não existe mapeamento público dos códigos da Samsung. Sobram duas classes: uma alimentação que cai sob carga ou um reset do monitor seguro. A cadeia é justamente a carga mais pesada e mais estranha que o aparelho recebe, e o log da última tentativa registrava `max77705_fg_read_current` entre **0,86 A e 0,98 A com a bateria em 20%**. O `k9.log` desta build cobre a lacuna que faltava; o `pstore` continua sendo importado depois do snapshot.
+          - **leitura pelo broadcast fixo:** `ACTION_BATTERY_CHANGED` com `EXTRA_LEVEL`, `EXTRA_SCALE`, `EXTRA_STATUS` e `EXTRA_PLUGGED` — a mesma fonte que a interface do sistema usa — e `BATTERY_PROPERTY_CAPACITY` apenas como reserva;
+          - **origem visível:** o console mostra `* bateria: 20% · descarregando · via broadcast` (ou `via property`, ou `desconhecida`), e o journal da tentativa grava nível, origem, `status` e `plugado`;
+          - **aviso em vez de bloqueio:** abaixo de 50% sem carregador o app alerta e **deixa tentar**. O risco é de quem aperta o botão; o registro é o que permite interpretar o próximo log;
+          - **nada mais muda:** offsets, payloads, ordem, gates, gravador de evidências, destaques do arquivo, motivo do último reboot e wake lock continuam os da `0.3.15`.
 
-          ### O que a `hzh4.11` muda
+          ### Por que a bateria importa
 
-          - **Gate de bateria:** a cadeia não inicia sem carregador e abaixo de 50%. É a única variável de ambiente que a evidência apoia e custa zero à cadeia. Nível e estado de carga aparecem no console e no journal de cada tentativa;
-          - **sem `sync` global:** o gravador passou a fazer `fsync` **somente do próprio arquivo**. Um `sync()` global empurra também as páginas sujas criadas pelo exploit, exatamente na janela observada;
-          - **destaques do arquivo inteiro:** a interface lê o `k9.log` completo e mostra as linhas de `dfs:`, `avc`, `audit`, `panic`, `RKP/KDP/DEFEX/HDM`, `watchdog`, `zram` e `insmod`, mais um censo (`linhas=… dfs=… avc=…`) e o início do arquivo. Antes só as últimas linhas eram exibidas, então o `printk` do próprio módulo podia estar gravado e invisível;
-          - **wake lock** mantido, para o aparelho não suspender no meio da cadeia.
+          O `k9.log` da `hzh4.10` chegou ao fim do buffer: o kernel estava vivo e escrevendo normalmente até ~0,5 s antes do corte, e **não existe nenhuma** linha de `panic`, `BUG`, `Oops`, `SError`, `RKP`, `KDP`, `DEFEX`, `HDM` ou `watchdog`. Uma morte que o kernel não imprime não foi causada pelo kernel. As classes restantes são alimentação que cede sob carga — o log mede `max77705_fg_read_current` entre **0,86 A e 0,98 A com a bateria em 20%** — e reset do monitor seguro, com `[BLDP] reboot_reason = 0x4`, `[HDM]`, `[UFS] Set FMP` e `set_wp_via_smu` no dump do bootloader. O campo numérico de bootreason **não é decodificado**: não existe mapeamento público dos códigos da Samsung, e o app mostra o valor bruto em vez de inventar um significado.
+
+          O `k9.log` cobre a janela inteira até o corte, e o `pstore`/`ramoops` continua sendo importado logo depois do snapshot, para o caso de panic. Também não há `avc: denied`, mas isso não é inocência: o boot roda com `audit_backlog_limit=64` e `audit_rate_limit=5`, e o log mostra `audit: audit_lost=18770` com `kauditd hold queue overflow` — as negativas estão sendo descartadas.
 
           ### Como usar
 
-          1. Instale o APK. **Abra o app sem tocar no botão**: o censo e os destaques do último `k9.log` aparecem em “Evidência do kernel”, sem executar nada.
-          2. Conecte o carregador e espere a bateria passar de 50%.
+          1. Instale o APK. **Abra o app sem tocar no botão**: o censo e os destaques do último `k9.log` aparecem em “Evidência do kernel”, sem executar nada. O censo (`linhas=… dfs=… avc=…`) responde se o `df_self` chegou a carregar.
+          2. Conecte o carregador e espere a bateria passar de 50%. O console mostra a leitura e a origem dela.
           3. Só então, se aceitar o risco, toque em **Obter root temporário** uma única vez, em primeiro plano.
-          4. Em falha ou reboot, reabra o app sem tocar no botão e copie os destaques e o censo.
+          4. Em falha ou reboot, reabra o app sem tocar no botão e copie os destaques, o censo e o motivo do reboot.
 
           Não grava boot/AP/vbmeta e não desbloqueia o bootloader. Root e LKM devem sair no reboot; SELinux pode ficar permissivo.
 
