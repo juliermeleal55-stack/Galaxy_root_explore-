@@ -1,27 +1,13 @@
 #!/system/bin/sh
-# HZH4 KernelSU is split at the cleanup boundary. "core" performs only
-# insmod + exact kernel debug-info; "finish" runs after native restoration.
+# Synchronous HZH4 KernelSU load after the independent root identity proof.
+# /proc/modules is only a preliminary signal. Success requires the pinned
+# 32601/UAPI 2/LKM debug-info tuple and is repeated by the Java controller.
 D=/data/adb/ksu
 PATH=/system/bin:/vendor/bin:/system_ext/bin
 export PATH
 SYS_KSUD=/system_ext/bin/ksud
-MODE=${1:-}
-case "$MODE" in
-    core)
-        RC_FILE=/dev/dfKsuCoreRc
-        INFO_FILE=/dev/dfKsuCoreInfo
-        RC_KEY=DFKSU_CORE_RC
-        ;;
-    finish)
-        RC_FILE=/dev/dfKsuRc
-        INFO_FILE=/dev/dfKsuInfo
-        RC_KEY=DFKSU_RC
-        ;;
-    *)
-        echo "HZH4 KernelSU loader requires explicit core or finish mode"
-        exit 99
-        ;;
-esac
+RC_FILE=/dev/dfKsuRc
+INFO_FILE=/dev/dfKsuInfo
 MOUNT_LOG=/dev/dfKsuMounts
 SERVICE_LOG=/dev/dfKsuServices
 
@@ -29,48 +15,24 @@ fail() {
     code=$1
     shift
     case "$code" in ''|*[!0-9]*|0) code=99 ;; esac
-    echo "$RC_KEY=$code" > "$RC_FILE"
-    echo "HZH4 KernelSU $MODE loader failed rc=$code: $*"
+    echo "DFKSU_RC=$code" > "$RC_FILE"
+    echo "HZH4 KernelSU loader failed rc=$code: $*"
     exit "$code"
 }
 
-check_info() {
-    info_path=$1
-    grep -q '^version: 32601$' "$info_path" || fail 98 "kernel version mismatch"
-    grep -q '^uapi_version: 2$' "$info_path" || fail 98 "UAPI mismatch"
-    grep -q '^lkm: true$' "$info_path" || fail 98 "LKM flag absent"
-}
-
-if [ "$MODE" = core ]; then
-    rm -f "$RC_FILE" "$INFO_FILE" || fail 90 "cannot clear old core evidence"
-    [ -f "$D/kko" ] || fail 91 "HZH4 kko is absent"
-    if grep -q '^kernelsu ' /proc/modules 2>/dev/null; then
-        fail 92 "a pre-existing kernelsu module will not be adopted; reboot first"
-    fi
-
-    cp "$D/kko" /dev/k.ko || fail 93 "cannot copy HZH4 kko"
-    chmod 644 /dev/k.ko || fail 93 "cannot set kko permissions"
-    /vendor/bin/insmod /dev/k.ko nokprobe=1 allow_shell=1 nopolicy=1 dpolicy_inject=1
-    insmod_rc=$?
-    [ "$insmod_rc" -eq 0 ] || fail 94 "insmod rc=$insmod_rc"
-    grep -q '^kernelsu ' /proc/modules 2>/dev/null || fail 95 "insmod returned zero without a kernelsu LKM signal"
-
-    [ -x "$SYS_KSUD" ] || fail 98 "DEFEX-safe system-path ksud is unavailable"
-    "$SYS_KSUD" debug info > "$INFO_FILE" 2>&1 || fail 98 "ksud core debug info failed"
-    cat "$INFO_FILE"
-    check_info "$INFO_FILE"
-    echo "HZH4 KernelSU core 32601/UAPI 2 LKM confirmed; cleanup still required"
-    echo "DFKSU_CORE_RC=0" > "$RC_FILE" || exit 99
-    exit 0
+rm -f "$RC_FILE" "$INFO_FILE" "$MOUNT_LOG" "$SERVICE_LOG" || fail 90 "cannot clear old evidence"
+[ -f "$D/kko" ] || fail 91 "HZH4 kko is absent"
+[ -x "$D/mrun.sh" ] || fail 91 "mrun.sh is absent"
+if grep -q '^kernelsu ' /proc/modules 2>/dev/null; then
+    fail 92 "a pre-existing kernelsu module will not be adopted; reboot first"
 fi
 
-# Finalization is impossible without the fresh core proof validated by Java.
-rm -f "$RC_FILE" "$INFO_FILE" "$MOUNT_LOG" "$SERVICE_LOG" || fail 90 "cannot clear old final evidence"
-grep -q '^DFKSU_CORE_RC=0$' /dev/dfKsuCoreRc 2>/dev/null || fail 90 "confirmed KernelSU core evidence is absent"
-[ -f /dev/dfKsuCoreInfo ] || fail 90 "KernelSU core debug-info is absent"
-check_info /dev/dfKsuCoreInfo
-grep -q '^kernelsu ' /proc/modules 2>/dev/null || fail 95 "KernelSU core disappeared before finalization"
-[ -x "$D/mrun.sh" ] || fail 91 "mrun.sh is absent"
+cp "$D/kko" /dev/k.ko || fail 93 "cannot copy HZH4 kko"
+chmod 644 /dev/k.ko || fail 93 "cannot set kko permissions"
+/vendor/bin/insmod /dev/k.ko nokprobe=1 allow_shell=1 nopolicy=1 dpolicy_inject=1
+insmod_rc=$?
+[ "$insmod_rc" -eq 0 ] || fail 94 "insmod rc=$insmod_rc"
+grep -q '^kernelsu ' /proc/modules 2>/dev/null || fail 95 "insmod returned zero without a kernelsu LKM signal"
 
 sh "$D/mrun.sh" mounts > "$MOUNT_LOG" 2>&1
 mount_rc=$?
@@ -89,9 +51,12 @@ if grep -q 'FAIL' "$SERVICE_LOG" || grep -q 'WARNING' "$SERVICE_LOG"; then
 fi
 
 [ -x "$SYS_KSUD" ] || fail 98 "DEFEX-safe system-path ksud is unavailable"
-"$SYS_KSUD" debug info > "$INFO_FILE" 2>&1 || fail 98 "ksud final debug info failed"
+"$SYS_KSUD" debug info > "$INFO_FILE" 2>&1 || fail 98 "ksud debug info failed"
 cat "$INFO_FILE"
-check_info "$INFO_FILE"
+grep -q '^version: 32601$' "$INFO_FILE" || fail 98 "kernel version mismatch"
+grep -q '^uapi_version: 2$' "$INFO_FILE" || fail 98 "UAPI mismatch"
+grep -q '^lkm: true$' "$INFO_FILE" || fail 98 "LKM flag absent"
+
 echo "HZH4 KernelSU 32601/UAPI 2 LKM load and initialization confirmed"
 echo "DFKSU_RC=0" > "$RC_FILE" || exit 99
 exit 0

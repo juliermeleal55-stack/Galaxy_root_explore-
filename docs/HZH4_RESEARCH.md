@@ -1,6 +1,6 @@
 # Pesquisa HZH4 — SM-G990E / Android 16
 
-Revisão: 29/10/2026. Este documento registra as evidências físicas das `hzh4.2`–`hzh4.7`; nenhuma comprovou cleanup completo ou KernelSU em hardware. A `hzh4.7` reiniciou após restaurar o trampoline. A `hzh4.8` contém outra ordem experimental, ainda sem validação física.
+Revisão: 29/10/2026. Este documento registra as evidências físicas das `hzh4.2`–`hzh4.8`. Houve UID 0 real em várias revisões, mas nenhuma evidência de cleanup completo ou KernelSU em hardware. A `hzh4.7` reiniciou antes da quiescência; a `hzh4.8` reiniciou após `java_dfself_swappiness`. O estado atual reverte a `hzh4.8` para estudar o problema, sem revalidar a `hzh4.7` nem autorizar repetição de qualquer uma delas.
 
 ## Alvo confirmado
 
@@ -96,19 +96,33 @@ O pacote `dumpstate_lastkmsg_20261029_143254_18_MP.log.gz` era ZIP. Seu `dumpsta
 
 A hzh4.6 executava `dmesg` e os três gates enquanto `libbase` ainda estava modificada; o cleanup só era liberado depois deles. Como o worker já havia saído de `libbase` por `execve` e o primeiro UID 0 já usava o FIFO externo, essa espera era uma janela evitável.
 
-A ordem foi: primeiro UID 0 → `prepareRootRestoration` → interrupção do tráfego e `closeWindow` → restauração nativa → segundo UID 0 → gates → KernelSU. Nenhum offset ou critério de evidência mudou.
+A nova ordem é: primeiro UID 0 → `prepareRootRestoration` → interrupção do tráfego e `closeWindow` → restauração nativa rc 0 → segundo UID 0 → `verifyRootEnvironment` com `dmesg`, SELinux, swappiness e `dfWB` → KernelSU. Nenhum offset, byte do assembly, módulo ou critério de evidência muda. O verificador rejeita comandos `df_self` entre `java_root_confirmed` e `java_native_restored`. Essa mudança reduz a janela do hook, mas não estabelece que ela era a causa nem promete evitar outro travamento.
 
 ### Resultado físico da `hzh4.7`
 
-A tentativa comprovou UID 0 e `native_restore_trampoline_verified`, com readbacks vendor 0/653, libbase 0/73, stray 0 e trampoline inicial/restaurado 0/1. O aparelho reiniciou antes de `native_restore_quiesced`; não houve segundo UID 0, cleanup completo, gates pós-cleanup ou KernelSU. O último checkpoint delimita uma janela, não identifica a instrução ou a causa. A release `4bfe6ada7d510b3a4690d5d7e3caf237ba0ab13d` foi marcada **não repetir**.
+A tentativa comprovou UID 0 e `native_restore_trampoline_verified`, mas o aparelho reiniciou antes de `native_restore_quiesced`. Não houve segundo UID 0, cleanup completo ou KernelSU. Portanto, antecipar a restauração não corrigiu o reboot e esta build também está marcada **não repetir**.
 
-## Revisão `hzh4.8` — núcleo antes do cleanup e restauração protegida
+## Revisão e resultado físico da `hzh4.8`
 
-A sequência passa a ser: UID 0 → SELinux/swappiness/`dfWB` → núcleo KernelSU com deploy, freshness, `insmod`, 32601/UAPI 2/LKM e UID 0 → cleanup → segundo UID 0 → gates repetidos → mounts/services e provas finais → `dmesg`. Assets são preparados antes do trigger para não fazer staging privado durante a carga.
+A `hzh4.8` (`6613bfe0ee28771c1c459ddaf4a20bb43219f0f3`) antecipou os gates de ambiente e separou o núcleo KernelSU antes do cleanup. A CI `40932466638` passou e a pré-release continha um APK de 8.501.148 bytes, SHA-256 `01299379b5c8efd2fa5fcb573a32000d1fc18be5e087282abc99c59a01b36df6`. Isso validou build e ordem estática, não o aparelho.
 
-O núcleo e a finalização usam marcadores independentes. Núcleo confirmado sem restauração é `ksu-no-cleanup`; núcleo+restauração sem finalização é `ksu-core-only`; nenhum é sucesso completo.
+No teste físico, vendor/libbase/stray/trampoline tiveram readbacks limpos (`0/653`, `0/73`, `0`, `0/1`). O canal externo ficou pronto, UID 0 e SELinux `0` foram comprovados. O último checkpoint persistido foi **`@phase java_dfself_swappiness`** e o aparelho reiniciou. Não houve `insmod` do `kko`, mounts, núcleo KernelSU, cleanup ou segundo UID 0.
 
-Um novo gate nativo, `native_post_root_busy`, é armado antes da prova externa e só é liberado no fechamento da janela. Se o timeout de 300 s ocorrer durante gates/deploy/`insmod`/`debug info`, `restore_hook()` retorna erro sem escrever em `libbase`. Isso fecha a corrida introduzida pela reordenação; não comprova estabilidade nem corrige o reboot da `hzh4.7`.
+Consequências:
+
+- a reordenação “núcleo antes do cleanup” não chegou a ser exercitada e não pode ser apresentada como correção;
+- o checkpoint de swappiness delimita a janela observada, mas não prova que ler esse sysctl causou o reboot;
+- KernelSU, `mrun` e mounts não explicam este evento, pois não foram iniciados;
+- `libbase` ainda modificada e o estado deixado pelo `df_self` continuam hipóteses a investigar, sem causalidade demonstrada;
+- a release está marcada **NÃO REPITA ESTA BUILD** e seu experimento foi revertido no código; a `hzh4.7` restaurada continua fisicamente reprovada.
+
+## Pesquisa externa e comparação de código em 29/10/2026
+
+- [GhostLock A17](https://github.com/mobilehackinglab/ghostlock-a17), revisão pública `eddefdda015cef713df4753d2665cb4a52f5b65d`, é um port para SM-A175F/Android 16/GKI 6.12. A busca na árvore e na API não encontrou perfil r9s/G990E/HZH4; não há base para transplantá-lo.
+- [Root My Galaxy](https://github.com/BuSung-dev/Root-My-Galaxy) e [seu feed de payloads](https://github.com/BuSung-dev/Root-My-Galaxy-Payloads) não continham perfil r9s/HZH4 nas revisões públicas consultadas. O [issue #789](https://github.com/BuSung-dev/Root-My-Galaxy/issues/789) descreve exatamente SM-G990E/Android 16/patch 2026-08-05/kernel HZH4, mas permanecia aberto e sem comentários; é uma solicitação, não uma solução.
+- O índice de busca ainda mostra o README de `meesam4687/dfroot-s21fe`, fork que alega KernelSU no HZH4. O repositório, clone e API retornam 404 e nenhum commit/código foi obtido. Suas alegações são **não auditadas**. Foreground e ausência de OverlayFS perto de `/system`, mencionados nesse README, já não distinguem a `hzh4.8`: ela executava em foreground e reiniciou antes de qualquer mount.
+- A correção upstream [`f7068d9f39c58e8f4cac19d4de77f3704f1d38cf`](https://github.com/diabl0w/DFRoot/commit/f7068d9f39c58e8f4cac19d4de77f3704f1d38cf) escrevia `jmpback`/instrução original no buffer efetivamente usado. O port HZH4 já modifica `stage_data` antes de `pad16()` copiar o estágio e verifica os 1.168 bytes gravados; reaplicar esse diff não seria uma correção nova.
+- O `df_self` fixado escreve SELinux, limites de writeback do zram e swappiness, retornando zero mesmo com saídas antecipadas. O UID 0 e os gates não demonstram que todas as escritas são estáveis. Antes de outra cadeia, é necessário evidencear o estado deixado por esse módulo/hook no HZH4 exato, não alterar offsets ou adicionar delays ao acaso.
 
 ## Base e derivação
 
@@ -133,14 +147,11 @@ O inventário read-only do vendor HZH4 identificou `/vendor/lib64/libstagefright
 
 ## Limites abertos
 
-Alterar vermagic não comprova compatibilidade. Continuam pendentes no aparelho real:
+Alterar vermagic não comprova compatibilidade. As investigações ainda abertas são:
 
-- núcleo KernelSU antes do cleanup com freshness, 32601/UAPI 2/LKM e UID 0;
-- busy gate sob timeout/erro, sem restauração durante comandos ativos;
-- cleanup rc 0, readbacks, segundo UID 0 e gates repetidos sem reboot;
-- imports do `kko`, `insmod`, mounts/services e comportamento do Manager;
-- CFI/PAC, RKP, DEFEX e SELinux durante a etapa KernelSU;
-- identidade final e estabilidade do daemon FIFO após mounts;
-- remoção de root/LKM no reboot e inventário dos arquivos remanescentes.
+- causa dos reboots da `hzh4.7`/`hzh4.8`, sem inferi-la apenas do último checkpoint;
+- comportamento do `df_self` e do hook `libbase` no kernel/binários HZH4 exatos;
+- imports do `kko`, CFI/PAC, RKP, DEFEX e SELinux durante uma eventual etapa KernelSU — a `hzh4.8` não chegou a exercitá-los;
+- cleanup, mounts/services, Manager, identidade posterior à carga e inventário de arquivos remanescentes, todos ainda sem prova física.
 
-A implementação é orientada por pesquisa e permanece **experimental-derived**. Nenhuma fase posterior deve ser descrita como validada antes de evidência física revisável.
+A implementação permanece **experimental-derived**. Estes itens não formam um roteiro para repetir as builds reprovadas: uma sucessora só deve ser proposta com evidência técnica nova e auditável, e nenhuma fase posterior pode ser descrita como validada antes de evidência física revisável.

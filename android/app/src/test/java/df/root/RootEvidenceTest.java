@@ -28,16 +28,6 @@ public class RootEvidenceTest {
     }
 
     @Test
-    public void coreLoaderHasAnIndependentExactSuccessRecord() {
-        assertTrue(RootEvidence.isKsuCoreRcZero("DFKSU_CORE_RC=0\n"));
-        assertFalse(RootEvidence.isKsuCoreRcZero("DFKSU_CORE_RC=94"));
-        assertFalse(RootEvidence.isKsuCoreRcZero("DFKSU_CORE_RC=00"));
-        assertFalse(RootEvidence.isKsuCoreRcZero("DFKSU_RC=0"));
-        assertFalse(RootEvidence.isKsuCoreRcZero("DFKSU_CORE_RC=0\nerror"));
-        assertFalse(RootEvidence.isKsuCoreRcZero(null));
-    }
-
-    @Test
     public void deploymentAlsoRequiresItsOwnExactZero() {
         assertTrue(RootEvidence.isKsuDeployRcZero("DFKSU_DEPLOY_RC=0\n"));
         assertFalse(RootEvidence.isKsuDeployRcZero("DFKSU_DEPLOY_RC=19"));

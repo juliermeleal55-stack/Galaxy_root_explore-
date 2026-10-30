@@ -70,6 +70,30 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def verify_icons() -> None:
+    """Check launcher geometry and reject RGB-only adaptive foregrounds."""
+    resources = ROOT / "android/app/src/main/res"
+    densities = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
+    for density, legacy_size in densities.items():
+        expected = {
+            "ic_launcher.png": legacy_size,
+            "ic_launcher_round.png": legacy_size,
+            "ic_launcher_foreground.png": legacy_size * 9 // 4,
+        }
+        for name, size in expected.items():
+            path = resources / f"mipmap-{density}" / name
+            data = path.read_bytes()
+            if len(data) < 33 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
+                fail(f"invalid launcher PNG: {path.relative_to(ROOT)}")
+            width, height, bit_depth, color_type = struct.unpack(">IIBB", data[16:26])
+            if (width, height) != (size, size) or bit_depth != 8 or color_type != 6:
+                fail(f"launcher geometry/RGBA mismatch: {path.relative_to(ROOT)}")
+    for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
+        adaptive = text(resources / "mipmap-anydpi-v26" / name)
+        require(adaptive, ["@color/ic_launcher_background", "@mipmap/ic_launcher_foreground"],
+                f"adaptive launcher {name}")
+
+
 def main() -> None:
     commit = subprocess.check_output(
         ["git", "-C", str(UPSTREAM), "rev-parse", "HEAD"], text=True
@@ -162,8 +186,7 @@ def main() -> None:
         "@phase native_restore_trampoline", "@phase native_restore_trampoline_verified",
         "@phase native_restore_quiesced", "@phase native_root_service_guard",
         "@phase native_root_service_external", "g_root_service_external",
-        "nativeMarkRootServiceExternal", "g_post_root_busy", "nativeSetPostRootBusy",
-        "@phase native_post_root_busy", 'access("/dev/df", F_OK)',
+        "nativeMarkRootServiceExternal", 'access("/dev/df", F_OK)',
         'access("/dev/dfEX", F_OK)', 'access("/dev/dfm0", F_OK)',
         "@phase native_restore_shellcode",
         "@phase native_restore_shellcode_verified", "@phase native_cleanup_complete",
@@ -239,10 +262,9 @@ def main() -> None:
         fail("marker polling must run once before sleeping")
     restoration = native[native.index("static int restore_hook"):native.index("static void fadvise_drop")]
     ordered(restoration, [
-        "if (g_post_root_busy)", "@phase native_post_root_busy", "keeping libbase untouched", "return -1",
         'access("/dev/df", F_OK)', 'access("/dev/dfEX", F_OK)',
         'access("/dev/dfm0", F_OK)', "@phase native_root_service_guard",
-        "if (!g_root_service_external)", "worker/external transition has no FIFO uid=0 proof",
+        "if (!g_root_service_external)", "keeping libbase untouched", "return -1",
         "@phase native_root_service_external", "@phase native_restore_trampoline",
         "patch_checked(r->lib, (char *)r->tramp_orig",
         "@phase native_restore_trampoline_verified", "usleep(250000)",
@@ -266,20 +288,17 @@ def main() -> None:
         "markerBefore", "freshMarker", "RootSession.rootUidConfirmed = true",
         "attachRootChannel", "prepareRootRestoration", "verifyRootEnvironment", "writeRootCommand",
         "RootSession.rootChannelReady", "RootSession.rootServiceExternal",
-        "nativeMarkRootServiceExternal", "nativeSetPostRootBusy",
-        'stageAsset(ctx, reporter, "hzh4-root-daemon.sh", "f", false)',
+        "nativeMarkRootServiceExternal", 'stageAsset(ctx, reporter, "hzh4-root-daemon.sh", "f", false)',
         'ROOT_FIFO = "/dev/dfFC"', 'ROOT_FIFO_READY = "/dev/dfFR"',
         "android.system.Os.open", "RootEvidence.isRootChannelReady",
         "lastShellOutput", "exactZeroCommand", "DF_SELF_DMESG_COMMAND",
         "java_dfself_dmesg", "java_dfself_selinux", "java_dfself_swappiness",
-        "java_dfself_writeback", "diagnostic only; prior gates remain authoritative",
+        "java_dfself_writeback", "diagnostic only; gates remain mandatory",
         'cat /sys/fs/selinux/enforce', 'cat /proc/sys/vm/swappiness', '[ -e /dev/dfWB ]',
         "id -u >/dev/dfOUT 2>&1&&[", "echo R>/dev/dfROOTED;echo D>/dev/dfD",
-        "loadKsuCore", "finishKsu", "stageKsuAssets", "stageAsset", "hzh4-ksu-load.sh",
-        "CLEAR_KSU_EVIDENCE_COMMAND", "rm -f /dev/dfKsu*>/dev/dfOUT",
-        "RootEvidence.isKsuDeployRcZero", "RootEvidence.isKsuCoreRcZero",
+        "loadKsu", "stageAsset", "hzh4-ksu-load.sh", "CLEAR_KSU_EVIDENCE_COMMAND",
+        "rm -f /dev/dfKsu*>/dev/dfOUT", "RootEvidence.isKsuDeployRcZero",
         "RootEvidence.isKsuRcZero", "RootEvidence.isKsuInfo",
-        "RootSession.rootEnvironmentConfirmed = true", "RootSession.kernelSuCoreConfirmed = true",
         "RootSession.kernelSuConfirmed = true",
     ], "Java runner")
     forbid(runner, [
@@ -293,9 +312,8 @@ def main() -> None:
         fail("property traffic must have exactly one gated start")
     close_window = runner[runner.index("public static void closeWindow"):
                           runner.index("public static int run")]
-    ordered(close_window, ["stopPropertyTrafficAndWait();", "nativeSetPostRootBusy(false);",
-                           "nativeCloseWindow();"],
-            "traffic/core completion before native restoration")
+    ordered(close_window, ["stopPropertyTrafficAndWait();", "nativeCloseWindow();"],
+            "traffic stop before native restoration")
     callback = runner[runner.index("IReporter gatedReporter"):runner.index("try {", runner.index("IReporter gatedReporter"))]
     ordered(callback, [
         "reporter.report(message);", "triggerGate.shouldStop(message)",
@@ -306,9 +324,8 @@ def main() -> None:
     ], "traffic stopped before IPsec teardown")
     ordered(runner, [
         'stageAsset(ctx, reporter, "hzh4-root-daemon.sh", "f", false)',
-        "stageKsuAssets(ctx, reporter)",
         "nativeRunAll(gatedReporter",
-    ], "stage trusted FIFO and KSU assets before arming the native chain")
+    ], "stage trusted FIFO script before arming the native chain")
     attach = runner[runner.index("public static boolean attachRootChannel"):
                     runner.index("public static void prepareRootRestoration")]
     ordered(attach, [
@@ -321,31 +338,24 @@ def main() -> None:
     ordered(preparation, [
         "if (!RootSession.rootChannelReady || !RootSession.rootUidConfirmed)",
         "if (!RootSession.foreground)", "stopPropertyTrafficAndWait();",
-        "nativeSetPostRootBusy(true);", "nativeMarkRootServiceExternal();",
+        "nativeMarkRootServiceExternal();",
         "RootSession.rootServiceExternal = true", "java_root_service_external",
     ], "immediate external-root restoration handoff")
     forbid(preparation, [
         "sudShellExact", "exactZeroCommand", "java_dfself", "cat /sys/fs/selinux",
     ], "no root commands inside the live-hook restoration handoff")
     environment = runner[runner.index("public static boolean verifyRootEnvironment"):
-                         runner.index("public static void captureDfSelfDiagnostics")]
+                         runner.index("public static boolean loadKsu")]
     ordered(environment, [
-        "RootSession.rootEnvironmentConfirmed = false",
         "if (!RootSession.rootChannelReady || !RootSession.rootUidConfirmed",
         "|| !RootSession.rootServiceExternal)", "if (!RootSession.foreground)",
-        "java_dfself_selinux", '"cat /sys/fs/selinux/enforce',
-        "java_dfself_swappiness", '"cat /proc/sys/vm/swappiness',
-        "java_dfself_writeback", '"[ -e /dev/dfWB ]',
+        "java_dfself_dmesg", "sudShellExact(reporter, DF_SELF_DMESG_COMMAND, 15)",
+        "diagnostic only; gates remain mandatory", "java_dfself_selinux",
+        '"cat /sys/fs/selinux/enforce', "java_dfself_swappiness",
+        '"cat /proc/sys/vm/swappiness', "java_dfself_writeback", '"[ -e /dev/dfWB ]',
         "if (!writebackClosed || !selinuxPermissive || !swappinessZero) return false;",
-        "RootSession.rootEnvironmentConfirmed = true", "java_root_environment",
-    ], "mandatory pre-core df_self environment gates")
-    forbid(environment, ["DF_SELF_DMESG_COMMAND", "java_dfself_dmesg"],
-           "no dmesg in the pre-core live-hook window")
-    diagnostics = runner[runner.index("public static void captureDfSelfDiagnostics"):
-                         runner.index("private static void stageKsuAssets")]
-    require(diagnostics, ["java_dfself_dmesg", "sudShellExact(reporter, DF_SELF_DMESG_COMMAND, 15)",
-                          "diagnostic only; prior gates remain authoritative"],
-            "post-cleanup diagnostic capture")
+        "java_root_environment",
+    ], "post-restoration df_self environment gates")
     write_command = runner[runner.index("private static void writeRootCommand"):
                            runner.index("private static boolean sudShellInternal")]
     ordered(write_command, [
@@ -366,39 +376,22 @@ def main() -> None:
     dmesg_command = "dmesg 2>&1|grep -E 'dfs:|denied'|tail -n 40>/dev/dfOUT 2>&1;echo D>/dev/dfD"
     if dmesg_command not in runner or len(dmesg_command.encode("utf-8")) > 95:
         fail("df_self dmesg diagnostic is absent or exceeds the command budget")
-    core = runner[runner.index("public static boolean loadKsuCore"):
-                  runner.index("public static boolean finishKsu")]
-    ordered(core, [
-        "RootSession.kernelSuCoreConfirmed = false", "RootSession.kernelSuConfirmed = false",
-        "if (!RootSession.rootUidConfirmed || !RootSession.rootServiceExternal",
-        "|| !RootSession.rootEnvironmentConfirmed)",
+    load = runner[runner.index("public static boolean loadKsu"):]
+    ordered(load, [
+        "if (!RootSession.rootUidConfirmed || !RootSession.rootServiceExternal)", "stageAsset",
         "sudShellExact(reporter, CLEAR_KSU_EVIDENCE_COMMAND",
         "RootEvidence.isZero(lastShellOutput)", 'sudShell(reporter, "sh " + appDir + "/deploy.sh"',
         "RootEvidence.isKsuDeployRcZero", "RootSession.foreground",
-        'sudShell(reporter, "sh /data/adb/ksu/hzh4-ksu-load.sh core"',
-        "RootEvidence.isKsuCoreRcZero", "RootEvidence.isKsuInfo",
-        "if (!confirmRootUid(reporter))", "RootSession.kernelSuCoreConfirmed = true",
-    ], "KernelSU pre-cleanup core proof order")
-    forbid(core, ["stageAsset(", "mrun.sh", "RootSession.kernelSuConfirmed = true"],
-           "minimal pre-cleanup KernelSU core")
-    finish = runner[runner.index("public static boolean finishKsu"):
-                    runner.index("public static void stageAsset")]
-    ordered(finish, [
-        "RootSession.kernelSuConfirmed = false",
-        "if (!RootSession.rootUidConfirmed || !RootSession.kernelSuCoreConfirmed)",
-        "if (!RootSession.foreground)",
-        'sudShell(reporter, "sh /data/adb/ksu/hzh4-ksu-load.sh finish"',
+        'sudShell(reporter, "sh /data/adb/ksu/hzh4-ksu-load.sh"',
         "RootEvidence.isKsuRcZero", "RootEvidence.isKsuInfo",
         "if (!confirmRootUid(reporter))", "RootSession.kernelSuConfirmed = true",
-    ], "KernelSU post-cleanup final proof order")
-    if runner.count("RootSession.kernelSuCoreConfirmed = true") != 1 or \
-            runner.count("RootSession.kernelSuConfirmed = true") != 1:
-        fail("KernelSU core and full confirmation must each have exactly one write site")
+    ], "KernelSU proof order")
+    if load.count("RootSession.kernelSuConfirmed = true") != 1:
+        fail("KernelSU confirmation must have exactly one write site")
 
     evidence = text(JAVA / "df/root/RootEvidence.java")
     require(evidence, [
         '"DFKSU_RC=0".equals(value.trim())',
-        '"DFKSU_CORE_RC=0".equals(value.trim())',
         '"DFKSU_DEPLOY_RC=0".equals(value.trim())',
         '"READY=1".equals(value.trim())',
         'value.split("\\\\R", -1)', 'line.equals("version: 32601")',
@@ -412,19 +405,13 @@ def main() -> None:
         "ExploitRunner.attachRootChannel(reporter)", "java_daemon_fifo",
         "ExploitRunner.confirmRootUid(reporter)", "java_root_identity",
         "java_root_confirmed", "java_native_restored", "java_cleanup_root_confirmed",
-        "java_kernelsu_core_confirmed", "java_kernelsu_core_failed", "java_kernelsu_confirmed",
-        "java_ksu_no_cleanup", "java_ksu_core_only",
+        "java_kernelsu_confirmed",
         "ExploitRunner.prepareRootRestoration(reporter)",
         "ExploitRunner.verifyRootEnvironment(reporter)",
-        "ExploitRunner.loadKsuCore(context, reporter)", "ExploitRunner.finishKsu(reporter)",
-        "ExploitRunner.captureDfSelfDiagnostics(reporter)",
         "java_cleanup_only", "java_complete", "AttemptJournal", "interruptedPhase",
         "requireForeground", "RootTarget.evaluate", "Build.VERSION.SECURITY_PATCH",
         "isCompatibleManagerInstalled", "MANAGER_VERSION", '"root-only"', '"cleanup-only"',
-        '"ksu-no-cleanup"', '"ksu-core-only"',
         "RootSession.rootUidConfirmed", "RootSession.rootServiceExternal = false",
-        "RootSession.cleanupConfirmed", 'result.put("cleanupConfirmed", RootSession.cleanupConfirmed)',
-        "RootSession.rootEnvironmentConfirmed", "RootSession.kernelSuCoreConfirmed",
         "RootSession.kernelSuConfirmed",
     ], "Java controller")
     forbid(plugin, [
@@ -438,42 +425,29 @@ def main() -> None:
         "ExploitRunner.confirmRootUid(reporter)",
         'ExploitRunner.checkpoint(reporter, "java_root_confirmed")',
         "ExploitRunner.prepareRootRestoration(reporter)",
-        "ExploitRunner.verifyRootEnvironment(reporter)",
-        "ExploitRunner.loadKsuCore(context, reporter)",
-        'ExploitRunner.checkpoint(reporter, ksuCoreConfirmed',
         "ExploitRunner.closeWindow()", "exploit.get(310, TimeUnit.SECONDS)",
         'ExploitRunner.checkpoint(reporter, "java_native_restored")',
         "O daemon externo não confirmou uid=0 depois da restauração.",
         'ExploitRunner.checkpoint(reporter, "java_cleanup_root_confirmed")',
-        "ExploitRunner.finishKsu(reporter)",
-        "ExploitRunner.captureDfSelfDiagnostics(reporter)",
-    ], "root/gates/KSU core/mandatory cleanup/KSU finish order")
-    pre_cleanup = plugin[
+        "ExploitRunner.verifyRootEnvironment(reporter)",
+        "ExploitRunner.loadKsu(context, reporter)",
+    ], "external root/immediate restore/post-cleanup gates/KernelSU order")
+    restoration_handoff = plugin[
         plugin.index('ExploitRunner.checkpoint(reporter, "java_root_confirmed")'):
-        plugin.index("ExploitRunner.closeWindow()")]
-    forbid(pre_cleanup, [
-        "java_dfself_dmesg", "captureDfSelfDiagnostics", "finishKsu", "mrun.sh",
-    ], "only mandatory gates and KSU core before native restoration")
-    post_cleanup = plugin[
-        plugin.index('ExploitRunner.checkpoint(reporter, "java_native_restored")'):
-        plugin.index("chainCompleted = true;", plugin.index('ExploitRunner.checkpoint(reporter, "java_native_restored")'))]
-    ordered(post_cleanup, [
-        "ExploitRunner.confirmRootUid(reporter)", "java_cleanup_root_confirmed",
-        "ExploitRunner.verifyRootEnvironment(reporter)", "ExploitRunner.finishKsu(reporter)",
-        "ExploitRunner.captureDfSelfDiagnostics(reporter)",
-    ], "post-cleanup uid/repeated gates/finalization/diagnostics order")
+        plugin.index('ExploitRunner.checkpoint(reporter, "java_native_restored")')]
+    forbid(restoration_handoff, [
+        "java_dfself", "verifyRootEnvironment", "cat /sys/fs/selinux", "cat /proc/sys/vm/swappiness",
+    ], "no df_self commands before native restoration")
     if plugin.count("ExploitRunner.confirmRootUid(reporter)") != 2:
         fail("controller must prove uid=0 before restoration and again after cleanup")
     final_start = plugin.index("if (chainCompleted) {", plugin.index("private void runChain"))
     final_result = plugin[final_start:plugin.index("running = false;", final_start)]
     ordered(final_result, [
         'String finalState = !RootSession.rootUidConfirmed ? "failed"',
-        '? (RootSession.kernelSuCoreConfirmed ? "ksu-no-cleanup" : "root-only")',
-        ': RootSession.kernelSuConfirmed ? "complete"',
-        ': RootSession.kernelSuCoreConfirmed ? "ksu-core-only" : "cleanup-only"',
-        '? (RootSession.kernelSuCoreConfirmed ? "java_ksu_no_cleanup" : "java_root_only")',
+        ': !cleanupConfirmed ? "root-only"',
+        ': RootSession.kernelSuConfirmed ? "complete" : "cleanup-only"',
         "AttemptJournal.finish(context, finalState, finalPhase)",
-    ], "distinct root/cleanup/KSU-core/full journal states")
+    ], "distinct post-root journal states")
 
     target = text(JAVA / "br/org/galaxyrootexplore/RootTarget.java")
     require(target, [
@@ -504,31 +478,17 @@ def main() -> None:
 
     loader = text(ASSETS / "hzh4-ksu-load.sh")
     require(loader, [
-        'case "$MODE" in', "core)", "finish)", "RC_KEY=DFKSU_CORE_RC", "RC_KEY=DFKSU_RC",
         "/vendor/bin/insmod /dev/k.ko nokprobe=1 allow_shell=1 nopolicy=1 dpolicy_inject=1",
         "mrun.sh\" mounts", "mrun.sh\" services", "SYS_KSUD=/system_ext/bin/ksud",
         "debug info", "^version: 32601$", "^uapi_version: 2$", "^lkm: true$",
-        "DFKSU_CORE_RC=0", "DFKSU_RC=0", "pre-existing kernelsu module will not be adopted",
-        "grep -q '^DFKSU_CORE_RC=0$' /dev/dfKsuCoreRc",
-    ], "split HZH4 KernelSU core/finish loader")
-    core_loader = loader[loader.index('if [ "$MODE" = core ]'):
-                         loader.index("# Finalization is impossible")]
-    ordered(core_loader, [
+        "DFKSU_RC=0", "pre-existing kernelsu module will not be adopted",
+    ], "HZH4 KernelSU loader")
+    ordered(loader, [
         "/vendor/bin/insmod /dev/k.ko",
         "grep -q '^kernelsu ' /proc/modules 2>/dev/null || fail 95",
-        'debug info > "$INFO_FILE"', 'check_info "$INFO_FILE"', 'echo "DFKSU_CORE_RC=0"',
-    ], "KernelSU core insmod/debug-info proof order")
-    forbid(core_loader, ['mrun.sh" mounts', 'mrun.sh" services'],
-           "no mounts/services in the pre-cleanup core loader")
-    finish_loader = loader[loader.index("# Finalization is impossible"):]
-    ordered(finish_loader, [
-        "grep -q '^DFKSU_CORE_RC=0$' /dev/dfKsuCoreRc", "check_info /dev/dfKsuCoreInfo",
-        "grep -q '^kernelsu ' /proc/modules 2>/dev/null || fail 95",
         'mrun.sh" mounts', 'mrun.sh" services', 'debug info > "$INFO_FILE"',
-        'check_info "$INFO_FILE"', 'echo "DFKSU_RC=0"',
-    ], "KernelSU post-cleanup finish proof order")
-    if finish_loader.count("/vendor/bin/insmod") != 0:
-        fail("KernelSU finish must not load a second module")
+        "^version: 32601$", "^uapi_version: 2$", "^lkm: true$", 'echo "DFKSU_RC=0"',
+    ], "KernelSU loader proof order")
     deploy = text(ASSETS / "deploy.sh")
     require(deploy, [
         "DFKSU_DEPLOY_RC=0", "hzh4-ksu-load.sh", "kko", "ksudshim.sh",
@@ -556,7 +516,7 @@ def main() -> None:
     journal = text(JAVA / "df/root/AttemptJournal.java")
     require(journal, [
         "hzh4-attempt.log", "appendLog", "getFD().sync()", "root-only", "cleanup-only",
-        "ksu-no-cleanup", "ksu-core-only", "interruptedBy", "createDeviceProtectedStorageContext",
+        "interruptedBy", "createDeviceProtectedStorageContext",
     ], "crash journal")
     gate = text(JAVA / "df/root/TriggerGate.java")
     require(gate, [
@@ -570,16 +530,16 @@ def main() -> None:
            "Android manifest")
 
     package = json.loads(text(ROOT / "package.json"))
-    if package["version"] != "0.3.12-hzh4.8":
-        fail("package version is not the HZH4 V12 pre-cleanup KSU-core revision")
+    if package["version"] != "0.3.12-hzh4.7":
+        fail("package version is not the HZH4 V12 immediate-restoration revision")
     require(text(ROOT / "android/app/build.gradle"),
-            ["versionCode 23", 'versionName "0.3.12-hzh4.8"'], "Android version")
+            ["versionCode 22", 'versionName "0.3.12-hzh4.7"'], "Android version")
     workflow = text(ROOT / ".github/workflows/validate.yml")
     require(workflow, [
-        "RELEASE_TAG: v0.3.12-hzh4.8", "Galaxy-Root-Explore-0.3.12-hzh4.8-debug.apk",
-        'execve("/system/bin/sh", ...)', "núcleo KernelSU comprovado antes do cleanup",
-        "native_post_root_busy", "mounts/services somente após cleanup",
-        "não a repita", "ainda não foi validada fisicamente",
+        "RELEASE_TAG: v0.3.12-hzh4.7", "Galaxy-Root-Explore-0.3.12-hzh4.7-debug.apk",
+        'execve("/system/bin/sh", ...)', "restaurados/verificados imediatamente após o primeiro UID 0",
+        "SELinux `0`, swappiness `0` e `dfWB` após cleanup",
+        "NÃO REPITA ESTA BUILD", "hzh4.8", "rollback para investigação",
     ], "release version and experimental warning")
     lock = json.loads(text(ROOT / "package-lock.json"))
     if lock["version"] != package["version"] or lock["packages"][""]["version"] != package["version"]:
@@ -587,12 +547,10 @@ def main() -> None:
     ui = text(ROOT / "src/pages/OneClickRootPage.tsx")
     require(ui, [
         "ROOT_MANAGER_URL", "KERNELSU NÃO CONFIRMADO", "32601/UAPI 2",
-        "cleanupConfirmed", "cleanupOnly", "ksuNoCleanup", "ksuCoreOnly",
-        "0.3.12-hzh4.8", "java_daemon_fifo", "java_root_service_external",
-        "java_kernelsu_core_confirmed", "java_kernelsu_core_failed", "java_ksu_no_cleanup",
-        "java_ksu_core_only", "java_dfself_dmesg", "java_dfself_selinux",
-        "java_dfself_swappiness", "java_dfself_writeback", "java_root_environment",
-        "java_cleanup_root_confirmed", "native_root_service_guard", "native_post_root_busy",
+        "0.3.12-hzh4.7", "java_daemon_fifo", "java_root_service_external",
+        "java_dfself_dmesg", "java_dfself_selinux", "java_dfself_swappiness",
+        "java_dfself_writeback", "java_root_environment",
+        "java_cleanup_root_confirmed", "native_root_service_guard",
     ], "minimal UI")
     forbid(ui, [
         "java_daemon_socket", "java_stage_worker", "native_stage_worker", "SIGSTOP", "SIGKILL",
@@ -629,9 +587,11 @@ def main() -> None:
         forbid(text(path), ["S24", "SM-S926", "e2s-load"],
                f"exclusive HZH4 tree: {path.relative_to(ROOT)}")
 
+    verify_icons()
     print(f"HZH4 V12 static invariants verified with upstream {commit[:12]}.")
     print("KernelSU assets are pinned to 32601/UAPI 2; root and KernelSU have separate proof gates.")
-    print("Static checks add no physical evidence; hzh4.8 pre-cleanup KSU core, mandatory restoration and finalization remain unvalidated.")
+    print("Launcher legacy, round and RGBA adaptive resources verified.")
+    print("Static checks add no physical evidence; hzh4.7 and hzh4.8 rebooted and this rollback is not a correction.")
 
 
 if __name__ == "__main__":

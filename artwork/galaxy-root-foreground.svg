@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
+  <defs>
+    <linearGradient id="edge" x1="28" y1="20" x2="80" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#72F7FF"/>
+      <stop offset="0.48" stop-color="#20D8EF"/>
+      <stop offset="1" stop-color="#159BD8"/>
+    </linearGradient>
+    <linearGradient id="face" x1="28" y1="30" x2="80" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#071C35"/>
+      <stop offset="1" stop-color="#10516A"/>
+    </linearGradient>
+    <radialGradient id="planet" cx="35%" cy="28%" r="75%">
+      <stop offset="0" stop-color="#D8FFFF"/>
+      <stop offset="0.28" stop-color="#75F7FF"/>
+      <stop offset="1" stop-color="#08A9D4"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(54 54) scale(0.74) translate(-54 -54)">
+  <path d="M54 20 L80 31 V50 C80 67 68 79 54 88 C40 79 28 67 28 50 V31 Z"
+        fill="url(#face)" stroke="url(#edge)" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M54 24 L54 84 C66 76 76 65 76 51 V34 Z" fill="#36BCD0" opacity="0.13"/>
+  <ellipse cx="54" cy="55" rx="23" ry="10.5" transform="rotate(-28 54 55)"
+           fill="none" stroke="#72F7FF" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="54" cy="55" r="7.5" fill="url(#planet)"/>
+  <circle cx="70.5" cy="41" r="2.8" fill="#9AFCFF"/>
+  </g>
+</svg>

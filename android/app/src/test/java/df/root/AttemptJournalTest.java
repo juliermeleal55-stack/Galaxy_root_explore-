@@ -50,21 +50,6 @@ public class AttemptJournalTest {
     }
 
     @Test
-    public void ksuPartialStatesRemainDistinctFromCleanupOnly() {
-        AttemptJournal.Snapshot noCleanup = AttemptJournal.Snapshot.parse(
-                new AttemptJournal.Snapshot("boot-a", "ksu-no-cleanup", "java_ksu_no_cleanup", 1234L).serialize());
-        assertNotNull(noCleanup);
-        assertEquals("ksu-no-cleanup", noCleanup.state);
-        assertFalse(noCleanup.interruptedBy("boot-b"));
-
-        AttemptJournal.Snapshot coreOnly = AttemptJournal.Snapshot.parse(
-                new AttemptJournal.Snapshot("boot-a", "ksu-core-only", "java_ksu_core_only", 1234L).serialize());
-        assertNotNull(coreOnly);
-        assertEquals("ksu-core-only", coreOnly.state);
-        assertFalse(coreOnly.interruptedBy("boot-b"));
-    }
-
-    @Test
     public void snapshotRoundTripPreservesPhaseAndTimestamp() {
         AttemptJournal.Snapshot parsed = AttemptJournal.Snapshot.parse(running().serialize());
         assertNotNull(parsed);
