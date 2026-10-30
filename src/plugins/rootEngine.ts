@@ -30,6 +30,10 @@ export interface RootStatus {
   alreadyActive?: boolean;
   interruptedPhase?: string;
   interruptedAt?: number;
+  /** Battery percentage reported by the system, or -1 when unreadable. */
+  batteryLevel?: number;
+  /** True while the device is charging or full. */
+  charging?: boolean;
 }
 
 export interface SavedRootLog {
@@ -50,6 +54,12 @@ export interface SavedRootLog {
   bootReason?: string;
   /** One-line form of the same verdict, e.g. `ro.boot.bootreason=0x9`. */
   bootReasonSummary?: string;
+  /** Interesting lines from anywhere in the evidence file (hzh4.11). */
+  kernelLogHighlights?: string;
+  /** First lines of the evidence file, including the snapshot header. */
+  kernelLogHead?: string;
+  /** Line/dir census of the whole file, e.g. `linhas=2751 dfs=12 avc=0`. */
+  kernelLogCensus?: string;
 }
 
 export interface RootProgressEvent {

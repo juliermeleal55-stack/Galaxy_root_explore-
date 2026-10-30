@@ -84,6 +84,12 @@ public class RootEnginePlugin extends Plugin {
         // reason class survives into this boot and costs nothing to read.
         result.put("bootReason", BootEvidence.describe());
         result.put("bootReasonSummary", BootEvidence.summary());
+        // hzh4.11: the tail is only the last few kilobytes. The census and the
+        // highlights are computed over the whole file, so a captured line that
+        // sits earlier in the file can no longer be invisible.
+        result.put("kernelLogHighlights", ExploitRunner.flightRecorderHighlights(context, 160));
+        result.put("kernelLogHead", ExploitRunner.flightRecorderHead(context, 40));
+        result.put("kernelLogCensus", ExploitRunner.flightRecorderCensus(context));
         call.resolve(result);
     }
 
@@ -120,6 +126,18 @@ public class RootEnginePlugin extends Plugin {
             call.reject("Mantenha o app em primeiro plano durante toda a cadeia.");
             return;
         }
+        // The hzh4.10 kernel log is alive and ordinary to the last millisecond
+        // and then simply stops: no panic, no Oops, no AVC, no watchdog line. A
+        // death the kernel cannot print is one the kernel did not cause, and the
+        // cheapest such cause is a supply sag under the chain's heaviest
+        // transient load. Never start below 50% without power.
+        int level = batteryLevel();
+        if (!isCharging() && level >= 0 && level < 50) {
+            call.reject("Bateria em " + level + "% e sem carregador. Conecte o carregador"
+                    + " (ou carregue acima de 50%) antes de iniciar: a cadeia puxa corrente"
+                    + " alta e uma queda de tensao reinicia o aparelho sem mensagem no kernel.");
+            return;
+        }
 
         running = true;
         keepScreenOn(true);
@@ -145,6 +163,8 @@ public class RootEnginePlugin extends Plugin {
         ExploitRunner.resetFlightRecorder(context);
         // Why the previous boot ended is known before anything is executed, so
         // it is recorded first and cannot be lost with the kernel tail.
+        reporter.report("bateria no inicio da cadeia: " + batteryLevel() + "% ("
+                + (isCharging() ? "carregando" : "descarregando") + ")\n");
         String bootReason = BootEvidence.summary();
         reporter.report(bootReason.isEmpty()
                 ? "motivo do último boot não legível sem root\n"
@@ -298,6 +318,8 @@ public class RootEnginePlugin extends Plugin {
         result.put("rootLevel", temporaryRoot ? "temporary" : "none");
         result.put("kernelSuLoaded", kernelSu);
         result.put("selinux", selinuxState());
+        result.put("batteryLevel", batteryLevel());
+        result.put("charging", isCharging());
         result.put("running", running);
         result.put("attemptConsumed", isAttemptConsumed());
         AttemptJournal.Snapshot interrupted = AttemptJournal.interruptedAttempt(getContext());
@@ -377,6 +399,30 @@ public class RootEnginePlugin extends Plugin {
      * transition we are trying to observe, so the CPU is held awake for the
      * duration of the attempt. This changes nothing about the exploit itself.
      */
+    private int batteryLevel() {
+        try {
+            android.os.BatteryManager manager = (android.os.BatteryManager)
+                    getContext().getSystemService(Context.BATTERY_SERVICE);
+            if (manager == null) return -1;
+            return manager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
+        } catch (Throwable ignored) {
+            return -1;
+        }
+    }
+
+    private boolean isCharging() {
+        try {
+            android.content.Intent intent = getContext().registerReceiver(null,
+                    new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+            if (intent == null) return false;
+            int status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
+            return status == android.os.BatteryManager.BATTERY_STATUS_CHARGING
+                    || status == android.os.BatteryManager.BATTERY_STATUS_FULL;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     private void keepCpuAwake(boolean enabled) {
         try {
             if (!enabled) {

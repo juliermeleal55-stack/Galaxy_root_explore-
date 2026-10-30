@@ -30,13 +30,21 @@ if ! printf '' >> "$LOG" 2>/dev/null; then
     exit 0
 fi
 
+# Flush only the evidence file. A global sync() also pushes every dirty page the
+# exploit created, which is extra load in exactly the window we are trying to
+# observe. toybox sync accepts a file list; fall back to the global call only
+# when the argument form is refused.
+flush() {
+    sync "$LOG" 2>/dev/null || sync
+}
+
 printf '@recorder start epoch=%s uptime=%s\n' \
     "$(date +%s)" "$(cut -d' ' -f1 /proc/uptime 2>/dev/null)" >> "$LOG" 2>/dev/null
 printf '@recorder uid=%s context=%s enforce=%s\n' \
     "$(id -u 2>/dev/null)" \
     "$(cat /proc/self/attr/current 2>/dev/null || cat /proc/self/attr/curr 2>/dev/null)" \
     "$(cat /sys/fs/selinux/enforce 2>/dev/null)" >> "$LOG" 2>/dev/null
-sync
+flush
 
 # One syscall for the whole backlog, taken first. This is the line that hzh4.9
 # got wrong: the evidence that matters (the module's own printk, the security
@@ -51,7 +59,7 @@ if command -v dmesg >/dev/null 2>&1; then
 else
     printf '@recorder snapshot rc=missing\n' >> "$LOG" 2>/dev/null
 fi
-sync
+flush
 
 # A panic stops every other CPU before the reboot, so this recorder cannot
 # witness the panic itself. pstore/ramoops is the only buffer that survives
@@ -70,7 +78,7 @@ syncer() {
     n=0
     while [ "$n" -lt 3600 ]; do
         sleep 1
-        sync
+        flush
         n=$((n + 1))
     done
 }
@@ -102,6 +110,6 @@ stream | { while IFS= read -r line; do
     fi
 done
 printf '@recorder stopped lines=%s\n' "$lines" >> "$LOG" 2>/dev/null
-sync
+flush
 }
 kill "$SYNCER" 2>/dev/null

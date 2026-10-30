@@ -148,6 +148,16 @@ Isso não era silêncio do kernel: era o gravador atrasado. A `hzh4.9` chamava `
 
 `0x9` continua **não decodificado**: não há mapeamento público dos códigos numéricos de reboot da Samsung. O valor bruto é exibido, sem interpretação inventada. A classificação útil virá da combinação `sys.boot.reason` + presença/ausência de cauda em `pstore`.
 
+## Resultado físico da `hzh4.10` (30/10/2026) — o kernel não imprime esta morte
+
+O gravador corrigido funcionou: o `k9.log` chegou ao fim do buffer, com a última linha do kernel a ~0,5 s do corte e o aparelho escrevendo `synaptics_ts`, `[SSP]` e `max77705` em intervalos de milissegundos até parar. Nenhuma linha de `panic`, `BUG`, `Oops`, `SError`, `RKP`, `KDP`, `DEFEX`, `HDM` ou `watchdog`; nenhuma `avc: denied` — mas `audit_lost=18770`, `audit: kauditd hold queue overflow`, `audit_backlog_limit=64` e `audit_rate_limit=5` mostram que as negativas **estão sendo descartadas**, então a ausência de AVC não prova ausência de negação.
+
+Marcadores: `java_flight_recorder` 13:35:03.482, `java_root_identity` 13:35:03.503, `java_root_confirmed` 13:35:05.021, `java_root_service_external` 13:35:05.031 (UTC). A cadeia levou ~1,55 s do gravador ao corte.
+
+O dump do bootloader no `pstore` registra `[BLDP] reboot_reason = 0x4`, `[HDM] allow all permissions`, `[UFS] Set FMP : start = 126464, end = 3206143`, `set_wp_via_smu : entry = 3, ret = 0x0` e `[BORE] init_boot_reset_buffer`. `ro.boot.bootreason` e `sys.boot.reason` **não são legíveis** neste firmware (só `verifiedbootstate`, `warranty_bit`, `flash.locked`, `veritymode` e `em.status`), então o app mostra o que existe e não decodifica `0x4`.
+
+Interpretação registrada: morte que o kernel não imprime não foi causada pelo kernel. As classes restantes são alimentação sob carga (o log mede `max77705_fg_read_current` entre 0,86 A e 0,98 A com 20% de bateria) e reset do monitor seguro (HDM/FMP/SMU aparecem no dump do bootloader). A `hzh4.11` testa a primeira isolando as variáveis que controlamos — carregador obrigatório, nenhum `sync` global — e torna visível o arquivo inteiro, que antes era exibido só no fim.
+
 ## Pesquisa externa e comparação de código em 29/10/2026
 
 - [GhostLock A17](https://github.com/mobilehackinglab/ghostlock-a17), revisão pública `eddefdda015cef713df4753d2665cb4a52f5b65d`, é um port para SM-A175F/Android 16/GKI 6.12. A busca na árvore e na API não encontrou perfil r9s/G990E/HZH4; não há base para transplantá-lo.

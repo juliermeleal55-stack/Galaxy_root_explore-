@@ -407,6 +407,9 @@ def main() -> None:
         "ExploitRunner.confirmRootUid(reporter)", "java_root_identity",
         "result.put(\"kernelLog\"", "result.put(\"previousBootLog\"",
         "result.put(\"bootReason\"", "result.put(\"bootReasonSummary\"",
+        "ExploitRunner.flightRecorderHighlights", "ExploitRunner.flightRecorderHead",
+        "ExploitRunner.flightRecorderCensus", "kernelLogHighlights",
+        "batteryLevel()", "isCharging()", "level < 50", "result.put(\"batteryLevel\"",
         "keepCpuAwake(true)", "keepCpuAwake(false)", "PowerManager.PARTIAL_WAKE_LOCK",
         "java_root_confirmed", "java_native_restored", "java_cleanup_root_confirmed",
         "java_kernelsu_confirmed",
@@ -527,11 +530,16 @@ def main() -> None:
         # hzh4.10: one-shot snapshot of the whole ring buffer plus a detached
         # syncer, so the newest lines are on disk before the device resets.
         "@recorder snapshot", "dmesg >> \"$LOG\"", "syncer()", "kill \"$SYNCER\"",
+        # hzh4.11: flush only the evidence file; a global sync() also pushes the
+        # exploit's dirty pages during the window under observation.
+        "flush()", "sync \"$LOG\"",
     ], "hzh4.10 flight recorder")
     # hzh4.9 flushed from inside the read loop and fell behind the live edge on
     # the resume backlog, losing exactly the lines around the failure.
     forbid(recorder, ["if [ $((lines % 200)) -eq 0 ]", "*watchdog*|*RKP*"],
            "hzh4.10 flight recorder must not flush per line")
+    if "\nsync\n" in recorder:
+        fail("hzh4.11 flight recorder must not issue a global sync")
     forbid(recorder, [
         "insmod", "df_self", "kko", "execve", "kernel_write", "/dev/df\"",
         "setenforce", "patch_", "dfROOTED", "dfFC",
@@ -540,6 +548,7 @@ def main() -> None:
         "FLIGHT_RECORDER_NAME", "resetFlightRecorder", "startFlightRecorder",
         "readFlightRecorder", "readPreviousBootEvidence", "appendFlightMarker",
         "flightRecorderAgeSeconds", "hzh4-flight-recorder.sh", "@app ",
+        "flightRecorderHighlights", "flightRecorderCensus", "readFlightRecorderWhole",
     ], "hzh4.9 evidence capture")
     forbid(runner, ["kernel_write", "syscall(__NR_syslog", "SYS_syslog"],
            "hzh4.9 evidence capture")
@@ -570,13 +579,13 @@ def main() -> None:
            "Android manifest")
 
     package = json.loads(text(ROOT / "package.json"))
-    if package["version"] != "0.3.14-hzh4.10":
-        fail("package version is not the HZH4.10 instrumented revision")
+    if package["version"] != "0.3.15-hzh4.11":
+        fail("package version is not the HZH4.11 revision")
     require(text(ROOT / "android/app/build.gradle"),
-            ["versionCode 24", 'versionName "0.3.14-hzh4.10"'], "Android version")
+            ["versionCode 25", 'versionName "0.3.15-hzh4.11"'], "Android version")
     workflow = text(ROOT / ".github/workflows/validate.yml")
     require(workflow, [
-        "RELEASE_TAG: v0.3.14-hzh4.10", "Galaxy-Root-Explore-0.3.14-hzh4.10-debug.apk",
+        "RELEASE_TAG: v0.3.15-hzh4.11", "Galaxy-Root-Explore-0.3.15-hzh4.11-debug.apk",
         "não altera a cadeia de exploração", "NÃO REPITA ESTA BUILD",
         "hzh4.7", "hzh4.8", "hzh4.9", "k9.log", "pstore", "bootreason",
     ], "release version and experimental warning")
@@ -586,8 +595,9 @@ def main() -> None:
     ui = text(ROOT / "src/pages/OneClickRootPage.tsx")
     require(ui, [
         "ROOT_MANAGER_URL", "KERNELSU NÃO CONFIRMADO", "32601/UAPI 2",
-        "0.3.14-hzh4.10", "java_daemon_fifo", "java_flight_recorder",
+        "0.3.15-hzh4.11", "java_daemon_fifo", "java_flight_recorder",
         "bootReasonSummary", "motivo do último reboot",
+        "lowBattery", "destaques no arquivo inteiro", "CONECTE O CARREGADOR",
         "java_root_service_external", "Evidência do kernel",
         "java_dfself_dmesg", "java_dfself_selinux", "java_dfself_swappiness",
         "java_dfself_writeback", "java_root_environment",
@@ -632,7 +642,7 @@ def main() -> None:
     print(f"HZH4 V12 static invariants verified with upstream {commit[:12]}.")
     print("KernelSU assets are pinned to 32601/UAPI 2; root and KernelSU have separate proof gates.")
     print("Launcher legacy, round and RGBA adaptive resources verified.")
-    print("hzh4.10 keeps the reproved hzh4.7 chain byte-identical: it fixes the evidence reader and reads the bootloader verdict.")
+    print("hzh4.11 keeps the reproved hzh4.7 chain byte-identical: it gates on battery, flushes only its own log and reads the whole evidence file.")
     print("Static checks add no physical evidence; hzh4.7, hzh4.8 and hzh4.9 rebooted and this revision is still not a correction.")
 
 

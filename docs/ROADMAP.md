@@ -1,5 +1,14 @@
 # Roadmap — HZH4 V12
 
+## Implementado na `0.3.15-hzh4.11`
+
+- [x] leitura do resultado da `hzh4.10`: kernel vivo até ~0,5 s do corte, sem panic/Oops/AVC/RKP/DEFEX/watchdog, com `audit_lost=18770` e fila de auditoria estourando;
+- [x] gate de bateria: recusa iniciar sem carregador e abaixo de 50%, com nível e estado no console e no journal;
+- [x] gravador sem `sync` global: `fsync` apenas do `k9.log`;
+- [x] censo e destaques de todo o arquivo de evidência (`dfs:`, `avc`, `audit`, `panic`, `RKP/KDP/DEFEX/HDM`, `watchdog`, `zram`, `insmod`) mais o início do arquivo na interface;
+- [x] cadeia `hzh4.7` mantida byte a byte (offsets, estágio, `df_self`, ordem e gates);
+- [x] versão `0.3.15-hzh4.11`, `versionCode 25`, ainda sem APK sucessor validado fisicamente.
+
 ## Implementado na `0.3.14-hzh4.10`
 
 - [x] cadeia `hzh4.7` mantida byte a byte (offsets, estágio, `df_self`, ordem e gates);

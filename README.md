@@ -1,10 +1,30 @@
 # Galaxy Root Explore — S21 FE HZH4 V12
 
-`0.3.14-hzh4.10` · `versionCode 24` · **evidência corrigida; a cadeia continua a hzh4.7 reprovada, não é uma correção**
+`0.3.15-hzh4.11` · `versionCode 25` · **reset que o kernel não imprime; a cadeia continua a hzh4.7 reprovada, não é uma correção**
 
-> **Aviso — NÃO REPITA AS BUILDS TESTADAS:** esta revisão executa uma cadeia real de exploração de kernel e pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. A `hzh4.6` travou em tela azul após UID 0 e exigiu reset manual. A `hzh4.7` chegou a UID 0 e `native_restore_trampoline_verified`, mas reiniciou antes de `native_restore_quiesced`, sem cleanup completo ou KernelSU. A `hzh4.8` chegou a UID 0 e SELinux `0`, mas reiniciou com último checkpoint `java_dfself_swappiness`, sem `insmod`, mounts, KernelSU ou cleanup. A `hzh4.9` chegou a UID 0 e reiniciou 6 ms depois do checkpoint `java_root_service_external`. **A `hzh4.10` mantém essa mesma cadeia, sem mudar offsets, payloads, ordem ou critérios: ela conserta o gravador de kmsg que ficou atrás do buffer vivo, impede a suspensão do aparelho no meio da cadeia e mostra o motivo do último reboot que o bootloader já registrou. Isso não revalida a `hzh4.7`, não é uma correção e não deve ser repetida como tentativa de sucesso.**
+> **Aviso — NÃO REPITA AS BUILDS TESTADAS:** esta revisão executa uma cadeia real de exploração de kernel e pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. A `hzh4.6` travou em tela azul após UID 0 e exigiu reset manual. A `hzh4.7` chegou a UID 0 e `native_restore_trampoline_verified`, mas reiniciou antes de `native_restore_quiesced`, sem cleanup completo ou KernelSU. A `hzh4.8` chegou a UID 0 e SELinux `0`, mas reiniciou com último checkpoint `java_dfself_swappiness`, sem `insmod`, mounts, KernelSU ou cleanup. A `hzh4.9` chegou a UID 0 e reiniciou 6 ms depois do checkpoint `java_root_service_external`; a `hzh4.10` reiniciou no mesmo ponto, e o gravador corrigido mostrou o kernel **vivo e escrevendo normalmente até ~0,5 s antes do corte**, sem panic, sem Oops, sem AVC e sem watchdog. **A `hzh4.10` mantém essa mesma cadeia, sem mudar offsets, payloads, ordem ou critérios: ela conserta o gravador de kmsg que ficou atrás do buffer vivo, impede a suspensão do aparelho no meio da cadeia e mostra o motivo do último reboot que o bootloader já registrou. Isso não revalida a `hzh4.7`, não é uma correção e não deve ser repetida como tentativa de sucesso.**
 
-## O que muda na hzh4.10
+## O que muda na hzh4.11
+
+### O que o log da hzh4.10 provou
+
+O gravador corrigido alcançou o fim do buffer: a última linha do kernel está a ~0,5 s do corte, e o aparelho continuava escrevendo `synaptics_ts`, `[SSP]` e `max77705` a cada poucos milissegundos. Não existe **nenhuma** linha de `panic`, `BUG`, `Oops`, `SError`, `RKP`, `KDP`, `DEFEX`, `HDM` ou `watchdog`. Também não há `avc: denied`, mas isso não é inocência: o boot roda com `audit_backlog_limit=64` e `audit_rate_limit=5`, e o log mostra `audit: audit_lost=18770` com `kauditd hold queue overflow` — **as negativas estão sendo descartadas**.
+
+Uma morte que o kernel não consegue imprimir não foi causada pelo kernel. O dump do bootloader registra `[BLDP] reboot_reason = 0x4`, `[HDM] allow all permissions`, `[UFS] Set FMP` e `set_wp_via_smu`; o campo numérico **não é decodificado**, porque não há mapeamento público dos códigos da Samsung. Restam duas classes: alimentação que cai sob carga, ou reset do monitor seguro. A cadeia é a carga mais pesada que o aparelho recebe, e o log registra `max77705_fg_read_current` entre **0,86 A e 0,98 A com a bateria em 20%**.
+
+### Correções desta revisão
+
+- **gate de bateria:** a cadeia não inicia sem carregador e abaixo de 50%. É a variável de ambiente que a evidência apoia e não custa nada à cadeia; nível e estado aparecem no console e no journal;
+- **sem `sync` global:** o gravador faz `fsync` somente do próprio arquivo. Um `sync()` global empurra também as páginas sujas criadas pelo exploit, na janela que estamos observando;
+- **destaques do arquivo inteiro:** a interface lê o `k9.log` completo e mostra `dfs:`, `avc`, `audit`, `panic`, `RKP/KDP/DEFEX/HDM`, `watchdog`, `zram`, `insmod`, um censo (`linhas=… dfs=… avc=…`) e o início do arquivo. O `printk` do próprio módulo podia estar gravado e invisível, porque só as últimas linhas eram exibidas.
+
+### O que esta revisão não faz
+
+- não muda offsets, ordem, payloads nem critérios de prova;
+- não decodifica `0x4` nem `0x9`;
+- não comprova estabilidade. Se o reset continuar com o aparelho carregado, a alimentação está descartada e a próxima suspeita é o monitor seguro reagindo ao `selinux_state` zerado — e aí a correção deixa de ser ambiente.
+
+## O que mudou na hzh4.10
 
 A `hzh4.10` **não altera o exploit**: offsets, estágio de 1.168 bytes, `df_self`, alvo vendor, ordem trigger→root→restauração→gates→KernelSU e critérios de prova continuam exatamente os da `hzh4.7` que reiniciou fisicamente. Nenhuma revisão comprovou cleanup completo ou KernelSU.
 
