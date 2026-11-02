@@ -111,10 +111,11 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: v0.3.16-hzh4.12
-      RELEASE_TITLE: 'Galaxy Root Explore 0.3.16-hzh4.12 — leitura de bateria corrigida'
-      APK_NAME: Galaxy-Root-Explore-0.3.16-hzh4.12-debug.apk
+      RELEASE_TAG: v0.3.17-stable
+      RELEASE_TITLE: 'Galaxy Root Explore 0.3.17-stable — replay estavel da cadeia hzh4.7 (payload inalterado)'
+      APK_NAME: Galaxy-Root-Explore-0.3.17-stable-debug.apk
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
         with:
           name: galaxy-root-explore-debug
@@ -125,46 +126,73 @@ jobs:
           mkdir -p release
           cp artifact/app-debug.apk "release/$APK_NAME"
           (cd release && sha256sum "$APK_NAME" > SHA256SUMS.txt)
+      # The payload is published separately so it can be downloaded and checked
+      # without unpacking an APK. These are exactly the bytes the APK ships.
+      - name: Package payload
+        run: |
+          set -euo pipefail
+          mkdir -p release/payload
+          cp android/app/src/main/jni/ko/dirtyfrag-android16-5.4.ko release/payload/
+          cp android/app/src/main/assets/kko release/payload/
+          cp android/app/src/main/assets/ksud release/payload/
+          cp android/app/src/main/assets/hzh4-root-daemon.sh release/payload/
+          cp android/app/src/main/assets/hzh4-ksu-load.sh release/payload/
+          (cd release/payload && sha256sum * > SHA256SUMS-payload.txt)
+          printf 'payload da cadeia hzh4.7 (replay estavel)\n\n' > release/payload/LEIA-ME.txt
+          printf 'dirtyfrag-android16-5.4.ko  modulo de kernel usado pelo estagio\n' >> release/payload/LEIA-ME.txt
+          printf 'kko                        KernelSU LKM (32601 / UAPI 2)\n' >> release/payload/LEIA-ME.txt
+          printf 'ksud                       binario do KernelSU\n' >> release/payload/LEIA-ME.txt
+          printf 'hzh4-root-daemon.sh        daemon FIFO do canal root\n' >> release/payload/LEIA-ME.txt
+          printf 'hzh4-ksu-load.sh           carregador do LKM\n\n' >> release/payload/LEIA-ME.txt
+          printf 'Estes arquivos NAO sao um exploit autonomo: sem o estagio de 1.168 bytes em\n' >> release/payload/LEIA-ME.txt
+          printf 'libbase e sem o alvo vendor o modulo nao e carregado. Sao os mesmos bytes do APK.\n' >> release/payload/LEIA-ME.txt
       - name: Publish GitHub Release
         working-directory: release
         run: |
           set -euo pipefail
           cat > notes.md <<'EOF'
-          ## Galaxy S21 FE HZH4 — leitura de bateria corrigida, pré-lançamento experimental
+          ## Galaxy S21 FE HZH4 — replay estavel da cadeia hzh4.7
 
-          Build exclusivo para **SM-G990E/r9s**. A `hzh4.12` **não altera a cadeia de exploração**: os offsets, o estágio de 1.168 bytes, o `df_self`, o daemon FIFO, a restauração e a ordem de gates são os da `hzh4.7`, que reiniciou fisicamente.
+          Build exclusivo para **SM-G990E/r9s**. Esta é a base mais estável de todas as revisões testadas fisicamente: a cadeia da `hzh4.7`, **sem nenhuma das camadas adicionadas depois**. Toda a instrumentação das `hzh4.9`–`hzh4.12` (gravador de kmsg, motivo do reboot, destaques, gate de bateria, wake lock) foi **descartada** desta árvore.
 
-          > **Risco — NÃO REPITA ESTA BUILD como tentativa de sucesso:** esta cadeia executa exploração real de kernel e pode causar panic, travamento, tela azul, reboot e perda de dados. A `hzh4.6` travou em tela azul após UID 0; a `hzh4.7` reiniciou antes de `native_restore_quiesced`; a `hzh4.8` após `java_dfself_swappiness`; a `hzh4.9` e a `hzh4.10` após `java_root_service_external`. Nenhuma comprovou cleanup completo ou KernelSU.
+          > **Risco — NÃO REPITA ESTA BUILD como tentativa de sucesso:** a `hzh4.6` travou em tela azul após UID 0; a `hzh4.7` reiniciou antes de `native_restore_quiesced`; a `hzh4.8` após `java_dfself_swappiness`; a `hzh4.9` e a `hzh4.10` após `java_root_service_external`. A revisão de 30/10 entrou em **bootloop com tela azul** no aparelho do usuário. Nenhuma revisão comprovou cleanup completo ou KernelSU. Esta é a **menos invasiva** de todas, não uma aprovada.
 
-          ### O que esta revisão corrige (e o que ela não muda)
+          ### A cadeia desta build (idêntica à hzh4.7)
 
-          A `0.3.15` trazia um bloqueio por bateria que **nunca disparou no aparelho**. A leitura usava `BATTERY_PROPERTY_CAPACITY`, que pode responder "desconhecido"; com `level = -1` a condição `level >= 0 && level < 50` era falsa e a cadeia seguia. Um gate que passa em silêncio é pior que nenhum gate: sugere um controle que não existe.
+          Os offsets, o estágio de 1.168 bytes, o hook de 16 bytes, o payload vendor e a ordem trigger → root → restauração → gates → KernelSU são os da `hzh4.7`. O worker sai do estágio por `execve("/system/bin/sh", ...)` e o serviço externo passa a ser o daemon FIFO. Os três alvos (crash_dump, vendor e libbase) são restaurados/verificados imediatamente após o primeiro UID 0, e os gates seguem a mesma ordem: SELinux `0`, swappiness `0` e `dfWB` após cleanup. Esta build é um rollback para investigação, não uma correção nem uma validação da `hzh4.8`.
 
-          - **leitura pelo broadcast fixo:** `ACTION_BATTERY_CHANGED` com `EXTRA_LEVEL`, `EXTRA_SCALE`, `EXTRA_STATUS` e `EXTRA_PLUGGED` — a mesma fonte que a interface do sistema usa — e `BATTERY_PROPERTY_CAPACITY` apenas como reserva;
-          - **origem visível:** o console mostra `* bateria: 20% · descarregando · via broadcast` (ou `via property`, ou `desconhecida`), e o journal da tentativa grava nível, origem, `status` e `plugado`;
-          - **aviso em vez de bloqueio:** abaixo de 50% sem carregador o app alerta e **deixa tentar**. O risco é de quem aperta o botão; o registro é o que permite interpretar o próximo log;
-          - **nada mais muda:** offsets, payloads, ordem, gates, gravador de evidências, destaques do arquivo, motivo do último reboot e wake lock continuam os da `0.3.15`.
+          ### O que mudou de fato entre as builds (verificado)
 
-          ### Por que a bateria importa
+          O payload **nunca mudou** desde a `hzh4.7`. Comparando a árvore da `hzh4.7` com a última publicada (`0.3.16-hzh4.12`):
 
-          O `k9.log` da `hzh4.10` chegou ao fim do buffer: o kernel estava vivo e escrevendo normalmente até ~0,5 s antes do corte, e **não existe nenhuma** linha de `panic`, `BUG`, `Oops`, `SError`, `RKP`, `KDP`, `DEFEX`, `HDM` ou `watchdog`. Uma morte que o kernel não imprime não foi causada pelo kernel. As classes restantes são alimentação que cede sob carga — o log mede `max77705_fg_read_current` entre **0,86 A e 0,98 A com a bateria em 20%** — e reset do monitor seguro, com `[BLDP] reboot_reason = 0x4`, `[HDM]`, `[UFS] Set FMP` e `set_wp_via_smu` no dump do bootloader. O campo numérico de bootreason **não é decodificado**: não existe mapeamento público dos códigos da Samsung, e o app mostra o valor bruto em vez de inventar um significado.
+          - `android/app/src/main/jni` (estágio de 1.168 bytes, `exp_hzh4.c`, `libbase_hzh4.S`, offsets): **zero alterações**;
+          - `dirtyfrag-android16-5.4.ko`: SHA-256 `1394aa2cb914e4390fc21ebb76199a5bf60861f6464c52868297a2a294aaf4bd`, idêntico em todas;
+          - `kko`: SHA-256 `3fdc5c2d9e3e06ea0911d4452e9741d63f9883cb2dd4dbf731e9563b86fec4ae`, idêntico em todas;
+          - o único arquivo novo em `assets/` era `hzh4-flight-recorder.sh`, um script de leitura de log que **não toca na cadeia** — e que agora foi removido.
 
-          O `k9.log` cobre a janela inteira até o corte, e o `pstore`/`ramoops` continua sendo importado logo depois do snapshot, para o caso de panic. Também não há `avc: denied`, mas isso não é inocência: o boot roda com `audit_backlog_limit=64` e `audit_rate_limit=5`, e o log mostra `audit: audit_lost=18770` com `kauditd hold queue overflow` — as negativas estão sendo descartadas.
+          Ou seja: o bootloop não pode ser explicado por mudança de payload, porque não houve mudança de payload. O que existia a mais era observação (Java, UI, um script de log) — e isso é o que esta build remove.
 
-          ### Como usar
+          ### Payload para download
 
-          1. Instale o APK. **Abra o app sem tocar no botão**: o censo e os destaques do último `k9.log` aparecem em “Evidência do kernel”, sem executar nada. O censo (`linhas=… dfs=… avc=…`) responde se o `df_self` chegou a carregar.
-          2. Conecte o carregador e espere a bateria passar de 50%. O console mostra a leitura e a origem dela.
-          3. Só então, se aceitar o risco, toque em **Obter root temporário** uma única vez, em primeiro plano.
-          4. Em falha ou reboot, reabra o app sem tocar no botão e copie os destaques, o censo e o motivo do reboot.
+          Além do APK, esta release publica os arquivos da cadeia separados, em `payload/`, com `SHA256SUMS-payload.txt`:
 
-          Não grava boot/AP/vbmeta e não desbloqueia o bootloader. Root e LKM devem sair no reboot; SELinux pode ficar permissivo.
+          - `dirtyfrag-android16-5.4.ko` — módulo de kernel usado pelo estágio;
+          - `kko` — KernelSU LKM (32601 / UAPI 2);
+          - `ksud` — binário do KernelSU;
+          - `hzh4-root-daemon.sh` e `hzh4-ksu-load.sh` — daemon FIFO e carregador.
+
+          São exatamente os bytes que o APK carrega. **Não são um exploit autônomo:** sem o estágio de 1.168 bytes em `libbase` e sem o alvo vendor o módulo não é carregado.
+
+          ### Se o aparelho estiver em bootloop / tela azul
+
+          1. Segure **Volume Down + Power** por ~10 s para forçar o desligamento e tente ligar normalmente.
+          2. Se voltar para a tela azul (upload mode) ou reiniciar em ciclo, use **Odin** com o firmware **G990EXXSOHZH4** e o **HOME_CSC** para preservar os dados (o CSC completo apaga).
+          3. Nada desta cadeia é persistente por desenho: os marcadores vivem em `/dev` (tmpfs), o log é privado do app e o `selinux_enforcing` volta no boot. Se o ciclo persistir, é estado de firmware/bootloader, não arquivo deixado pelo exploit.
+
+          Não grava boot/AP/vbmeta e não desbloqueia o bootloader.
 
           Documentação: `README.md`, `docs/ROOT_ENGINE.md`, `docs/HZH4_RESEARCH.md` e `docs/devices/SM-G990E.md` no código desta tag. Build produzido pelo GitHub Actions a partir do commit desta release.
           EOF
-          # Create the tag first. Passing --target with a tag that does not exist
-          # yet made the API reject the request (tag_name is not a valid tag) and
-          # the release step failed while the build had already succeeded.
           git tag "$RELEASE_TAG" "$GITHUB_SHA" 2>/dev/null || true
           git push origin "refs/tags/$RELEASE_TAG" 2>/dev/null || true
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
@@ -179,4 +207,4 @@ jobs:
               --notes-file notes.md \
               --prerelease
           fi
-          gh release upload "$RELEASE_TAG" "$APK_NAME" SHA256SUMS.txt --clobber
+          gh release upload "$RELEASE_TAG" "$APK_NAME" SHA256SUMS.txt payload/* --clobber

@@ -32,7 +32,6 @@ const PHASE_LABELS: Record<string, string> = {
   native_daemon_ready: 'FIFO externo pronto; id -u ainda pendente',
   native_window_aborted: 'aborto por perda de foreground',
   java_daemon_fifo: 'aguardando o FIFO root externo',
-  java_flight_recorder: 'gravador de evidências do kernel iniciado',
   java_root_identity: 'executando id -u e validando saída exata 0',
   java_root_confirmed: 'uid=0 confirmado pelo canal fora do estágio',
   java_root_channel_ready: 'FIFO externo pronto; prova de uid=0 ainda pendente',
@@ -67,15 +66,6 @@ export function OneClickRootPage() {
   const [starting, setStarting] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
   const [restoredLog, setRestoredLog] = useState(false);
-  const [kernelLog, setKernelLog] = useState<string[]>([]);
-  const [previousBootLog, setPreviousBootLog] = useState<string[]>([]);
-  const [bootReason, setBootReason] = useState<string[]>([]);
-  const [highlights, setHighlights] = useState<string[]>([]);
-  const [logHead, setLogHead] = useState<string[]>([]);
-  const [census, setCensus] = useState('');
-  const [bootReasonSummary, setBootReasonSummary] = useState('');
-  const [recorderAge, setRecorderAge] = useState(-1);
-  const [recorderRan, setRecorderRan] = useState(false);
   const [error, setError] = useState('');
   const consoleEnd = useRef<HTMLDivElement>(null);
 
@@ -97,27 +87,7 @@ export function OneClickRootPage() {
     const restore = async () => {
       try {
         const saved = await RootEngine.getSavedLog();
-        if (disposed) return;
-        if (typeof saved.kernelLogAgeSeconds === 'number') setRecorderAge(saved.kernelLogAgeSeconds);
-        setRecorderRan(Boolean(saved.kernelLogRecorded));
-        setBootReasonSummary(saved.bootReasonSummary || '');
-        setCensus(saved.kernelLogCensus || '');
-        if (saved.kernelLogHighlights) {
-          setHighlights(saved.kernelLogHighlights.split('\n').filter((line) => line.trim()).slice(0, 160));
-        }
-        if (saved.kernelLogHead) {
-          setLogHead(saved.kernelLogHead.split('\n').filter((line) => line.trim()).slice(0, 40));
-        }
-        if (saved.bootReason) {
-          setBootReason(saved.bootReason.split('\n').filter((line) => line.trim()).slice(-80));
-        }
-        if (saved.previousBootLog) {
-          setPreviousBootLog(saved.previousBootLog.split('\n').filter((line) => line.trim()).slice(-400));
-        }
-        if (saved.kernelLog) {
-          setKernelLog(saved.kernelLog.split('\n').filter((line) => line.trim()).slice(-400));
-        }
-        if (!saved.log) return;
+        if (disposed || !saved.log) return;
         const lines = saved.log.split('\n').filter((line) => line.trim());
         setLogs(lines.slice(-1200));
         setRestoredLog(true);
@@ -202,23 +172,18 @@ export function OneClickRootPage() {
             : blocked
               ? 'ROOT INDISPONÍVEL NESTE FIRMWARE'
               : 'OBTER ROOT TEMPORÁRIO';
-  const lowBattery = typeof status?.batteryLevel === 'number'
-    && status.batteryLevel >= 0 && status.batteryLevel < 50 && !status?.charging;
   const disabled = !isNative || active || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.16-hzh4.12',
+    '* app version: 0.3.17-stable',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
     `* kernel version: ${status?.kernelRelease || 'aguardando Android'}`,
     `* KernelSU Manager: ${status?.managerInstalled ? '32601 compatível' : '32601 necessário'}`,
     `* KernelSU ativo: ${ksuActive ? '32601/UAPI 2/LKM confirmado' : 'não confirmado'}`,
-    `* último reboot declarado pelo bootloader: ${bootReasonSummary || 'não legível sem root'}`,
-    `* bateria: ${typeof status?.batteryLevel === 'number' && status.batteryLevel >= 0 ? `${status.batteryLevel}%` : 'desconhecida'} · ${status?.charging ? 'carregando' : 'descarregando'}${status?.batterySource ? ` · via ${status.batterySource}` : ''}`,
-    '* log: salvamento contínuo privado + kmsg do último boot (hzh4.10)',
-    `* evidência kernel: ${recorderRan ? `gravada · ${kernelLog.length} linhas · ${recorderAge}s atrás` : 'sem gravação deste boot'}`,
-    '* port: hzh4.11 · gate de bateria + fsync só do log + destaques · cadeia inalterada',
+    '* log: salvamento contínuo privado + restauração após reboot',
+    '* port: rollback hzh4.7 para estudo · hzh4.7/hzh4.8 reiniciaram · NÃO REPITA',
   ];
 
   return (
@@ -239,7 +204,7 @@ export function OneClickRootPage() {
           {running ? <Loader2 size={22} className="spin" /> : active ? <ShieldCheck size={22} /> : <Zap size={22} />}
           <span>{buttonLabel}</span>
         </button>
-        <p className="minimal-consent">V12 experimental somente para SM-G990E/HZH4. A hzh4.11 mantém a cadeia reprovada da hzh4.7. Ela parte do log da hzh4.10, que agora chega até o último milissegundo e mostra que o kernel seguia normal e parou de escrever sem panic, sem AVC e sem watchdog — assinatura de reset que o kernel não imprime. Por isso a cadeia só inicia com carregador conectado ou bateria acima de 50%, o gravador deixa de fazer sync global e a interface passa a mostrar os destaques de todo o arquivo, não só o fim. Ao iniciar, você aceita riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
+        <p className="minimal-consent">V12 experimental somente para SM-G990E/HZH4. As builds hzh4.7 e hzh4.8 reiniciaram sem cleanup ou KernelSU: este rollback é para estudo, não uma correção. Ao iniciar, você aceita riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
       </section>
 
       <section className="minimal-console" aria-label="Informações e log do root" aria-live="polite">
@@ -248,13 +213,6 @@ export function OneClickRootPage() {
         {!isNative && <div>* modo web: o executor existe somente no APK Android.</div>}
         {status?.reasons.map((reason) => <div key={reason}>* bloqueio: {reason}</div>)}
         {consumed && <div>* tentativa deste boot já consumida; reinicie o aparelho.</div>}
-        {lowBattery && (
-          <div className="minimal-error">
-            AVISO — bateria abaixo de 50% e sem carregador: se o aparelho reiniciar sem mensagem no
-            kernel, repita com o carregador conectado. É a única variável que separa queda de tensão
-            de reset do monitor seguro. A tentativa não é bloqueada.
-          </div>
-        )}
         {status?.interruptedPhase && (
           <div className="minimal-error">
             REBOOT NA ÚLTIMA TENTATIVA: {PHASE_LABELS[status.interruptedPhase] || 'fase não identificada'}
@@ -270,57 +228,6 @@ export function OneClickRootPage() {
         {!logs.length && !error && <div className="minimal-log-hint"><TerminalSquare size={16} /> O output nativo aparecerá aqui.</div>}
         <div ref={consoleEnd} />
       </section>
-
-      {(kernelLog.length > 0 || previousBootLog.length > 0 || bootReason.length > 0 || highlights.length > 0) && (
-        <details className="minimal-evidence">
-          <summary>
-            Evidência do kernel
-            {recorderAge >= 0 && ` · gravada há ${recorderAge}s`}
-            {kernelLog.length > 0 && ` · ${kernelLog.length} linhas hzh4.10`}
-            {previousBootLog.length > 0 && ` · ${previousBootLog.length} linhas pstore`}
-            {bootReason.length > 0 && ' · motivo do boot'}
-            {census && ` · ${census}`}
-          </summary>
-          {highlights.length > 0 && (
-            <>
-              <p className="minimal-evidence-title">destaques no arquivo inteiro (dfs/avc/audit/segurança/watchdog)</p>
-              <pre>{highlights.join('\n')}</pre>
-            </>
-          )}
-          {highlights.length === 0 && census && (
-            <p className="minimal-evidence-title">
-              nenhuma linha de dfs:, avc, audit, panic, RKP/KDP/DEFEX/HDM ou watchdog no arquivo
-            </p>
-          )}
-          {logHead.length > 0 && (
-            <>
-              <p className="minimal-evidence-title">início do arquivo (cabeçalho do gravador e snapshot)</p>
-              <pre>{logHead.join('\n')}</pre>
-            </>
-          )}
-          {bootReason.length > 0 && (
-            <>
-              <p className="minimal-evidence-title">motivo do último reboot (bootloader, lido sem root)</p>
-              <pre>{bootReason.join('\n')}</pre>
-            </>
-          )}
-          {previousBootLog.length > 0 && (
-            <>
-              <p className="minimal-evidence-title">pstore/last_kmsg do boot anterior (lido sem root)</p>
-              <pre>{previousBootLog.join('\n')}</pre>
-            </>
-          )}
-          {kernelLog.length > 0 && (
-            <>
-              <p className="minimal-evidence-title">kmsg do último boot (canal root hzh4.11)</p>
-              <pre>{kernelLog.join('\n')}</pre>
-            </>
-          )}
-          <p className="minimal-evidence-note">
-            Se o aparelho reiniciou, a última linha antes do corte delimita a falha. A cadeia do exploit não é alterada por esta gravação.
-          </p>
-        </details>
-      )}
 
       <footer className="minimal-projects">
         <span>Páginas dos projetos</span>

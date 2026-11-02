@@ -1,6 +1,6 @@
 # Arquitetura ativa — HZH4 V12
 
-A revisão `0.3.16-hzh4.12` contém somente o executor experimental para **SM-G990E/r9s, Android 16/API 36, patch 2026-08-05, G990EXXSOHZH4 e kernel 5.4.242-32179049-abG990EXXSOHZH4**. Não há compatibilidade aproximada nem sucesso simulado. Este é um **rollback da `hzh4.8` para investigação**, não uma correção: a `hzh4.7` reiniciou antes de `native_restore_quiesced` e a `hzh4.8` reiniciou após `java_dfself_swappiness`, ambas sem cleanup completo ou KernelSU. Não repita nenhuma das duas. A `hzh4.9` e a `hzh4.10` mantêm essa mesma cadeia e mudam somente a evidência: captura de `/dev/kmsg` para o armazenamento privado do app, `pstore`/`last_kmsg` e o motivo do último reboot lido do bootloader sem root (ver `docs/ROOT_ENGINE.md`). A `hzh4.10` corrige o leitor da `hzh4.9`, que ficava atrás da ponta viva do buffer por causa dos `sync` no laço.
+A revisão `0.3.12-hzh4.7` contém somente o executor experimental para **SM-G990E/r9s, Android 16/API 36, patch 2026-08-05, G990EXXSOHZH4 e kernel 5.4.242-32179049-abG990EXXSOHZH4**. Não há compatibilidade aproximada nem sucesso simulado. Este é um **rollback da `hzh4.8` para investigação**, não uma correção: a `hzh4.7` reiniciou antes de `native_restore_quiesced` e a `hzh4.8` reiniciou após `java_dfself_swappiness`, ambas sem cleanup completo ou KernelSU. Não repita nenhuma das duas.
 
 ## Componentes
 

@@ -3,7 +3,6 @@ package br.org.galaxyrootexplore;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.os.Build;
-import android.os.PowerManager;
 import android.view.WindowManager;
 
 import com.getcapacitor.JSArray;
@@ -22,7 +21,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import df.root.AttemptJournal;
-import df.root.BootEvidence;
 import df.root.ExploitRunner;
 import df.root.IReporter;
 import df.root.RootSession;
@@ -33,7 +31,6 @@ public class RootEnginePlugin extends Plugin {
     private final ExecutorService rootExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService exploitExecutor = Executors.newSingleThreadExecutor();
     private volatile boolean running = false;
-    private PowerManager.WakeLock cpuWakeLock;
 
     private final IReporter reporter = message -> {
         Context context = getContext();
@@ -73,23 +70,6 @@ public class RootEnginePlugin extends Plugin {
             result.put("phase", saved.phase);
             result.put("updatedAt", saved.updatedAt);
         }
-        // hzh4.9 evidence: kernel messages captured during the last attempt and
-        // an unprivileged probe for a previous-boot panic record.
-        result.put("kernelLog", ExploitRunner.readFlightRecorder(context, 16000));
-        result.put("kernelLogAgeSeconds", ExploitRunner.flightRecorderAgeSeconds(context));
-        result.put("kernelLogRecorded", ExploitRunner.flightRecorderRan(context));
-        result.put("previousBootLog", ExploitRunner.readPreviousBootEvidence(16000));
-        // hzh4.10 evidence: the bootloader's verdict on the previous boot. The
-        // kernel tail is cut off by whatever takes the device down, but the
-        // reason class survives into this boot and costs nothing to read.
-        result.put("bootReason", BootEvidence.describe());
-        result.put("bootReasonSummary", BootEvidence.summary());
-        // hzh4.11: the tail is only the last few kilobytes. The census and the
-        // highlights are computed over the whole file, so a captured line that
-        // sits earlier in the file can no longer be invisible.
-        result.put("kernelLogHighlights", ExploitRunner.flightRecorderHighlights(context, 160));
-        result.put("kernelLogHead", ExploitRunner.flightRecorderHead(context, 40));
-        result.put("kernelLogCensus", ExploitRunner.flightRecorderCensus(context));
         call.resolve(result);
     }
 
@@ -126,27 +106,9 @@ public class RootEnginePlugin extends Plugin {
             call.reject("Mantenha o app em primeiro plano durante toda a cadeia.");
             return;
         }
-        // The hzh4.10 kernel log is alive and ordinary to the last millisecond
-        // and then simply stops: no panic, no Oops, no AVC, no watchdog line. A
-        // death the kernel cannot print is one the kernel did not cause, and the
-        // cheapest such cause is a supply sag under the chain's heaviest
-        // transient load. hzh4.11 refused to start below 50% and the refusal
-        // never fired: the capacity property can return "unknown" and the check
-        // failed open. A gate that silently passes is worse than no gate, so the
-        // reading is now taken from the sticky battery broadcast (the same data
-        // the system UI uses) with the property as fallback, and a low reading
-        // warns instead of blocking: the risk belongs to whoever presses.
-        Battery battery = battery();
-        if (battery.level >= 0 && battery.level < 50 && !battery.charging) {
-            reporter.report("AVISO: bateria em " + battery.level + "% (" + battery.source
-                    + "), sem carregador. Se o aparelho reiniciar sem mensagem no kernel,"
-                    + " repita com o carregador conectado: essa e a unica variavel que separa"
-                    + " queda de tensao de reset do monitor seguro. Prosseguindo.\n");
-        }
 
         running = true;
         keepScreenOn(true);
-        keepCpuAwake(true);
         rootExecutor.execute(this::runChain);
         JSObject result = new JSObject();
         result.put("started", true);
@@ -164,18 +126,6 @@ public class RootEnginePlugin extends Plugin {
         RootSession.rootChannelReady = false;
         RootSession.rootServiceExternal = false;
         AttemptJournal.start(context);
-        // Fresh evidence file for this boot; the root recorder appends to it.
-        ExploitRunner.resetFlightRecorder(context);
-        // Why the previous boot ended is known before anything is executed, so
-        // it is recorded first and cannot be lost with the kernel tail.
-        Battery battery = battery();
-        reporter.report("bateria no inicio da cadeia: " + battery.level + "% via "
-                + battery.source + ", status=" + battery.rawStatus
-                + ", plugado=" + battery.plugged + "\n");
-        String bootReason = BootEvidence.summary();
-        reporter.report(bootReason.isEmpty()
-                ? "motivo do último boot não legível sem root\n"
-                : "último boot encerrado por " + bootReason + "\n");
         try {
             emitStage("preflight", "active", "Alvo HZH4 V12 e Manager 32601 confirmados; validando libbase e mantendo a tela aberta.");
             emitStage("exploit", "active", "Executando DirtyFrag e aguardando o daemon; isso ainda não comprova root.");
@@ -200,12 +150,6 @@ public class RootEnginePlugin extends Plugin {
             if (!ExploitRunner.attachRootChannel(reporter)) {
                 throw new IllegalStateException("O worker publicou dfm0, mas o FIFO externo não tem readiness exato.");
             }
-
-            // hzh4.9: preserve the kernel timeline before spending the live-hook
-            // window on root proof. The recorder is read-only evidence and does
-            // not touch the stage, the offsets or the restoration order.
-            ExploitRunner.startFlightRecorder(context, reporter);
-            ExploitRunner.checkpoint(reporter, "java_flight_recorder");
 
             ExploitRunner.checkpoint(reporter, "java_root_identity");
             if (!ExploitRunner.confirmRootUid(reporter)) {
@@ -283,7 +227,6 @@ public class RootEnginePlugin extends Plugin {
             }
             running = false;
             keepScreenOn(false);
-            keepCpuAwake(false);
             notifyListeners("rootStatus", status());
         }
     }
@@ -325,10 +268,6 @@ public class RootEnginePlugin extends Plugin {
         result.put("rootLevel", temporaryRoot ? "temporary" : "none");
         result.put("kernelSuLoaded", kernelSu);
         result.put("selinux", selinuxState());
-        Battery battery = battery();
-        result.put("batteryLevel", battery.level);
-        result.put("batterySource", battery.source);
-        result.put("charging", battery.charging);
         result.put("running", running);
         result.put("attemptConsumed", isAttemptConsumed());
         AttemptJournal.Snapshot interrupted = AttemptJournal.interruptedAttempt(getContext());
@@ -399,91 +338,6 @@ public class RootEnginePlugin extends Plugin {
         event.put("message", message);
         event.put("at", System.currentTimeMillis());
         notifyListeners("rootProgress", event);
-    }
-
-    /**
-     * The device suspended for 4.095 s in the middle of the hzh4.9 chain (the
-     * kernel printed the resume path while the vendor patch was running). A
-     * suspend freezes the very processes the chain depends on and hides the
-     * transition we are trying to observe, so the CPU is held awake for the
-     * duration of the attempt. This changes nothing about the exploit itself.
-     */
-    /** One immutable battery reading, with the source that produced it. */
-    static final class Battery {
-        int level = -1;
-        String source = "indisponivel";
-        boolean charging;
-        boolean plugged;
-        int rawStatus = -1;
-    }
-
-    /**
-     * Reads the sticky ACTION_BATTERY_CHANGED broadcast first, because it is the
-     * same data the system UI shows and it carries level, scale, status and
-     * plug state in one shot. BATTERY_PROPERTY_CAPACITY is only a fallback: it
-     * can answer "unknown" and that is exactly how the hzh4.11 gate failed open.
-     */
-    private Battery battery() {
-        Battery out = new Battery();
-        try {
-            android.content.Intent intent = getContext().registerReceiver(null,
-                    new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
-            if (intent != null) {
-                int level = intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
-                int scale = intent.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1);
-                int status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
-                int plugged = intent.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0);
-                out.rawStatus = status;
-                out.plugged = plugged != 0;
-                out.charging = out.plugged
-                        || status == android.os.BatteryManager.BATTERY_STATUS_CHARGING
-                        || status == android.os.BatteryManager.BATTERY_STATUS_FULL;
-                if (level >= 0 && scale > 0) {
-                    out.level = Math.round(level * 100f / (float) scale);
-                    out.source = "broadcast";
-                }
-            }
-        } catch (Throwable ignored) {
-            // A refused sticky read must never abort the attempt.
-        }
-        if (out.level < 0) {
-            try {
-                android.os.BatteryManager manager = (android.os.BatteryManager)
-                        getContext().getSystemService(Context.BATTERY_SERVICE);
-                if (manager != null) {
-                    int value = manager.getIntProperty(
-                            android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
-                    if (value >= 0 && value <= 100) {
-                        out.level = value;
-                        out.source = "property";
-                    }
-                }
-            } catch (Throwable ignored) {
-                // Keep "indisponivel".
-            }
-        }
-        return out;
-    }
-
-    private void keepCpuAwake(boolean enabled) {
-        try {
-            if (!enabled) {
-                PowerManager.WakeLock lock = cpuWakeLock;
-                cpuWakeLock = null;
-                if (lock != null && lock.isHeld()) lock.release();
-                return;
-            }
-            if (cpuWakeLock != null && cpuWakeLock.isHeld()) return;
-            PowerManager power = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
-            if (power == null) return;
-            PowerManager.WakeLock lock = power.newWakeLock(
-                    PowerManager.PARTIAL_WAKE_LOCK, "galaxyrootexplore:hzh4-chain");
-            lock.setReferenceCounted(false);
-            lock.acquire(15 * 60 * 1000L);
-            cpuWakeLock = lock;
-        } catch (Throwable ignored) {
-            // A refused wake lock must never abort the attempt.
-        }
     }
 
     private void keepScreenOn(boolean enabled) {
