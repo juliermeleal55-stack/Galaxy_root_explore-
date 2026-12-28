@@ -2,7 +2,7 @@
 
 ## Escopo
 
-A versão `0.3.17-experimental` contém um executor experimental exclusivo para SM-G990E/r9s/HZH4, Android 16/API 36. O estado atual é um rollback da `hzh4.8` para investigação. As revisões testadas reiniciaram no aparelho e **não devem ser repetidas**. Esta versão não é estável nem foi aprovada para distribuição. Problemas prioritários incluem:
+A versão `1.0.0-beta` contém um executor experimental exclusivo para SM-G990E/r9s/HZH4, Android 16/API 36. O estado atual é um rollback da `hzh4.8` para investigação. As revisões testadas reiniciaram no aparelho e **não devem ser repetidas**. Esta versão não é estável nem foi aprovada para distribuição. Problemas prioritários incluem:
 
 - correspondência incorreta de aparelho, firmware, patch ou kernel;
 - bypass de preflight, consentimento, foreground ou tentativa única;

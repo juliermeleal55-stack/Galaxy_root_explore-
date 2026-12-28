@@ -175,7 +175,7 @@ export function OneClickRootPage() {
   const disabled = !isNative || active || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.17-experimental',
+    '* app version: 1.0.0-beta',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
@@ -204,7 +204,7 @@ export function OneClickRootPage() {
           {running ? <Loader2 size={22} className="spin" /> : active ? <ShieldCheck size={22} /> : <Zap size={22} />}
           <span>{buttonLabel}</span>
         </button>
-        <p className="minimal-consent">Versão experimental 0.3.17 para SM-G990E/HZH4. Não validada para uso. Revisões anteriores reiniciaram; não execute esta build. Ao iniciar, você aceita riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
+        <p className="minimal-consent">Versão beta 1.0.0 para SM-G990E/HZH4. Não validada para uso. Revisões anteriores reiniciaram; não execute esta build. Ao iniciar, você aceita riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
       </section>
 
       <section className="minimal-console" aria-label="Informações e log do root" aria-live="polite">

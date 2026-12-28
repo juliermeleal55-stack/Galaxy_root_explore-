@@ -198,6 +198,7 @@ def main() -> None:
         "g_round0_bad = 0", "g_round0_bad != 0",
         "round-0 divergence: vendor df_self", "crash_dump + vendor + libbase",
         "hook remains disarmed", "window_abort_requested", "createOrphanProcess",
+        "guard_band_snapshot", "GUARD BAND changed", "vendor GUARD BAND changed",
     ], "native executor")
     forbid(native, [
         "strncpy(libbase_hzh4_ko_target", "libbase_hzh4_ko_target[63]",
@@ -300,6 +301,8 @@ def main() -> None:
         "rm -f /dev/dfKsu*>/dev/dfOUT", "RootEvidence.isKsuDeployRcZero",
         "RootEvidence.isKsuRcZero", "RootEvidence.isKsuInfo",
         "RootSession.kernelSuConfirmed = true",
+        "DF_SELF_KLN_COMMAND", "DfSelfEvidence.parse", "recoverPanicEvidence",
+        "rc=0 is not proof",
     ], "Java runner")
     forbid(runner, [
         "probeSud", "readSudrc", 'System.loadLibrary("exp")', "/proc/modules",
@@ -399,6 +402,19 @@ def main() -> None:
     ], "strict evidence parser")
     forbid(evidence, ['value.trim().split("\\\\R", -1)'], "strict evidence parser")
 
+    df_self = text(JAVA / "df/root/DfSelfEvidence.java")
+    require(df_self, [
+        '"dfs: kln scan missed both passes"', '"dfs: kln @ "', '"dfs: permissive set"',
+        '"dfs: swappiness 0"', '"dfs: wb closed"', "0x3ff0000000L", "0xffffff8000000000L",
+        "parseUnsignedHex", "unsignedGreaterOrEqual", "klnDeltaConsistent", "klnAddressPlausible",
+    ], "df_self trace parser")
+    ordered(df_self, [
+        "result.scanMissed = trace.contains(SCAN_MISSED);",
+        "Matcher matcher = KLN_LINE.matcher(trace);",
+        "result.klnAddressPlausible = unsignedGreaterOrEqual(address, KERNEL_TEXT_MIN);",
+        "result.klnDeltaConsistent = delta == address + KLN_DELTA_OFFSET",
+    ], "df_self trace parser order")
+
     plugin = text(JAVA / "br/org/galaxyrootexplore/RootEnginePlugin.java")
     require(plugin, [
         'new File("/dev/dfm0")', '"/dev/dfEX"', '"/dev/dfFC"', '"/dev/dfFR"',
@@ -412,7 +428,7 @@ def main() -> None:
         "requireForeground", "RootTarget.evaluate", "Build.VERSION.SECURITY_PATCH",
         "isCompatibleManagerInstalled", "MANAGER_VERSION", '"root-only"', '"cleanup-only"',
         "RootSession.rootUidConfirmed", "RootSession.rootServiceExternal = false",
-        "RootSession.kernelSuConfirmed",
+        "RootSession.kernelSuConfirmed", "ExploitRunner.recoverPanicEvidence(reporter)",
     ], "Java controller")
     forbid(plugin, [
         "startShizuku", "moe.shizuku", "probeSud", "prepareRootChannelAndSuspendWorker",
@@ -524,19 +540,24 @@ def main() -> None:
         "shouldStop", "consumed = true",
     ], "one-shot trigger and cleanup gates")
 
+    panic_collector = text(ROOT / "scripts/collect_panic.py")
+    require(panic_collector, [
+        "/sys/fs/pstore", "/proc/last_kmsg", "console-ramoops",
+    ], "panic evidence collector")
+
     manifest = text(JAVA.parent / "AndroidManifest.xml")
     require(manifest, ['<package android:name="me.weishu.kernelsu" />'], "Android manifest")
     forbid(manifest, ["RECEIVE_BOOT_COMPLETED", "BootReceiver", "USE_FULL_SCREEN_INTENT"],
            "Android manifest")
 
     package = json.loads(text(ROOT / "package.json"))
-    if package["version"] != "0.3.17-stable":
-        fail("package version is not the HZH4 V12 immediate-restoration revision")
+    if package["version"] != "1.0.0-beta":
+        fail("package version is not the HZH4 beta revision")
     require(text(ROOT / "android/app/build.gradle"),
-            ["versionCode 27", 'versionName "0.3.17-stable"'], "Android version")
+            ["versionCode 28", 'versionName "1.0.0-beta"'], "Android version")
     workflow = text(ROOT / ".github/workflows/validate.yml")
     require(workflow, [
-        "RELEASE_TAG: v0.3.17-stable", "Galaxy-Root-Explore-0.3.17-stable-debug.apk",
+        "RELEASE_TAG: v1.0.0-beta", "Galaxy-Root-Explore-1.0.0-beta-debug.apk",
         'execve("/system/bin/sh", ...)', "restaurados/verificados imediatamente após o primeiro UID 0",
         "SELinux `0`, swappiness `0` e `dfWB` após cleanup",
         "NÃO REPITA ESTA BUILD", "hzh4.8", "rollback para investigação",
@@ -547,7 +568,7 @@ def main() -> None:
     ui = text(ROOT / "src/pages/OneClickRootPage.tsx")
     require(ui, [
         "ROOT_MANAGER_URL", "KERNELSU NÃO CONFIRMADO", "32601/UAPI 2",
-        "0.3.17-stable", "java_daemon_fifo", "java_root_service_external",
+        "1.0.0-beta", "java_daemon_fifo", "java_root_service_external",
         "java_dfself_dmesg", "java_dfself_selinux", "java_dfself_swappiness",
         "java_dfself_writeback", "java_root_environment",
         "java_cleanup_root_confirmed", "native_root_service_guard",

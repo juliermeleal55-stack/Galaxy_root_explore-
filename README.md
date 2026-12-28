@@ -1,6 +1,6 @@
 # Galaxy Root Explore — S21 FE HZH4 V12
 
-`0.3.17-experimental` · `versionCode 27` · **build experimental em investigação; não validada para uso**
+`1.0.0-beta` · `versionCode 28` · **build beta em investigação; não validada para uso**
 
 > **Aviso — NÃO REPITA AS BUILDS TESTADAS:** esta revisão executa uma cadeia real de exploração de kernel e pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. A `hzh4.6` travou em tela azul após UID 0 e exigiu reset manual. A `hzh4.7` chegou a UID 0 e `native_restore_trampoline_verified`, mas reiniciou antes de `native_restore_quiesced`, sem cleanup completo ou KernelSU. A `hzh4.8` chegou a UID 0 e SELinux `0`, mas reiniciou com último checkpoint `java_dfself_swappiness`, sem `insmod`, mounts, KernelSU ou cleanup. **O código foi revertido à `hzh4.7` somente para preservar o estado anterior durante a investigação; isso não revalida essa revisão. A existência de APK ou release não representa aprovação, estabilidade ou validação física.**
 
@@ -30,7 +30,7 @@ Instale o [KernelSU Manager 32601 do port S21](https://github.com/kurtulusakyuz/
 5. Posiciona o script antes do trigger. Depois do loader confiável, o próprio worker cria `/dev/dfEX` e executa `execve("/system/bin/sh", ...)` com esse script; não há socket, lançamento em background nem loop de comandos residente em `libbase`.
 6. O daemon cria `/dev/dfFC`, mantém um descritor read-write, publica readiness exato e só então cria `/dev/dfm0`. O primeiro root exige round trip, `id -u` exatamente `0` e `dfROOTED` novo por esse FIFO externo.
 7. Imediatamente após o primeiro UID 0, o Java interrompe o tráfego com `join()` e libera o gate de serviço externo. Nenhum comando `dmesg` ou gate consome essa janela: o nativo restaura e verifica trampoline/estágio, e o Java repete UID 0 após cleanup rc 0. Desde qualquer marcador `df`, `dfEX` ou `dfm0`, a restauração continua bloqueada sem a prova externa.
-8. Somente depois da restauração e da segunda identidade, o app recupera as linhas `dfs:` para diagnóstico e grava checkpoints antes de cada gate. SELinux `0`, swappiness `0` e `/dev/dfWB` continuam obrigatórios, nessa ordem; falha bloqueia KernelSU sem apagar as provas de UID 0 e cleanup.
+8. Somente depois da restauração e da segunda identidade, o app recupera as linhas `dfs:` e as trata como prova, não como diagnóstico: o `df_self` devolve rc=0 do `insmod` mesmo quando o scan de kallsyms ou as escritas falham, então a linha `dfs: kln @`, a ausência de `dfs: kln scan missed both passes` e as alegações `permissive set`/`swappiness 0`/`wb closed` são exigidas. SELinux `0`, swappiness `0` e `/dev/dfWB` continuam obrigatórios, nessa ordem; falha bloqueia KernelSU sem apagar as provas de UID 0 e cleanup.
 9. Depois dos gates, o app remove evidências KSU antigas, implanta os assets com `DFKSU_DEPLOY_RC=0` e carrega o `kko` HZH4 com `nokprobe=1 allow_shell=1 nopolicy=1 dpolicy_inject=1`, seguido de `mrun mounts/services`.
 10. Exige `debug info` com `version: 32601`, `uapi_version: 2` e `lkm: true`, além de `DFKSU_RC=0` e outra prova `id -u = 0` posterior à carga.
 

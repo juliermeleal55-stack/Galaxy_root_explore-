@@ -126,6 +126,7 @@ public class RootEnginePlugin extends Plugin {
         RootSession.rootChannelReady = false;
         RootSession.rootServiceExternal = false;
         AttemptJournal.start(context);
+        ExploitRunner.recoverPanicEvidence(reporter);
         try {
             emitStage("preflight", "active", "Alvo HZH4 V12 e Manager 32601 confirmados; validando libbase e mantendo a tela aberta.");
             emitStage("exploit", "active", "Executando DirtyFrag e aguardando o daemon; isso ainda não comprova root.");

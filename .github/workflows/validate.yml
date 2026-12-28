@@ -111,9 +111,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: v0.3.17-experimental
-      RELEASE_TITLE: 'Galaxy Root Explore 0.3.17-experimental — pacote de investigação não validado'
-      APK_NAME: Galaxy-Root-Explore-0.3.17-experimental-debug.apk
+      RELEASE_TAG: v1.0.0-beta
+      RELEASE_TITLE: 'Galaxy Root Explore 1.0.0-beta — pacote de investigação não validado'
+      APK_NAME: Galaxy-Root-Explore-1.0.0-beta-debug.apk
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
@@ -138,7 +138,7 @@ jobs:
           cp android/app/src/main/assets/hzh4-root-daemon.sh release/payload/
           cp android/app/src/main/assets/hzh4-ksu-load.sh release/payload/
           (cd release/payload && sha256sum * > SHA256SUMS-payload.txt)
-          printf 'payload da cadeia hzh4.7 (revisão experimental)\n\n' > release/payload/LEIA-ME.txt
+          printf 'payload da cadeia hzh4.7 (beta 1.0.0)\n\n' > release/payload/LEIA-ME.txt
           printf 'dirtyfrag-android16-5.4.ko  modulo de kernel usado pelo estagio\n' >> release/payload/LEIA-ME.txt
           printf 'kko                        KernelSU LKM (32601 / UAPI 2)\n' >> release/payload/LEIA-ME.txt
           printf 'ksud                       binario do KernelSU\n' >> release/payload/LEIA-ME.txt
@@ -151,9 +151,9 @@ jobs:
         run: |
           set -euo pipefail
           cat > notes.md <<'EOF'
-          ## Galaxy S21 FE HZH4 — revisão experimental da cadeia hzh4.7
+          ## Galaxy S21 FE HZH4 — beta 1.0.0 da cadeia hzh4.7
 
-          Build exclusivo para **SM-G990E/r9s**. Esta é a rollback de investigação entre as revisões testadas fisicamente: a cadeia da `hzh4.7`, **sem nenhuma das camadas adicionadas depois**. Toda a instrumentação das `hzh4.9`–`hzh4.12` (gravador de kmsg, motivo do reboot, destaques, gate de bateria, wake lock) foi **descartada** desta árvore.
+          Build exclusivo para **SM-G990E/r9s**. Beta de investigação derivada da cadeia da `hzh4.7`, com as correções de verificação de 28/12/2026. Toda a instrumentação das `hzh4.9`–`hzh4.12` (gravador de kmsg, motivo do reboot, destaques, gate de bateria, wake lock) foi **descartada** desta árvore.
 
           > **Risco — NÃO REPITA ESTA BUILD como tentativa de sucesso:** a `hzh4.6` travou em tela azul após UID 0; a `hzh4.7` reiniciou antes de `native_restore_quiesced`; a `hzh4.8` após `java_dfself_swappiness`; a `hzh4.9` e a `hzh4.10` após `java_root_service_external`. A revisão de 30/10 entrou em **bootloop com tela azul** no aparelho do usuário. Nenhuma revisão comprovou cleanup completo ou KernelSU. Esta é a **menos invasiva** de todas, não uma aprovada.
 

@@ -1,6 +1,6 @@
 {
   "name": "galaxy-root-explore",
-  "version": "0.3.17-experimental",
+  "version": "1.0.0-beta",
   "private": true,
   "type": "module",
   "description": "Projeto experimental de pesquisa para Galaxy S21 FE SM-G990E HZH4; não validado para uso.",
