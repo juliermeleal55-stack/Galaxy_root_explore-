@@ -1,8 +1,8 @@
 # Galaxy Root Explore — S21 FE HZH4 V12
 
-`0.3.12-hzh4.7` · `versionCode 22` · **rollback experimental para estudo; não é uma correção nem uma build segura**
+`0.3.17-experimental` · `versionCode 27` · **build experimental em investigação; não validada para uso**
 
-> **Aviso — NÃO REPITA AS BUILDS TESTADAS:** esta revisão executa uma cadeia real de exploração de kernel e pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. A `hzh4.6` travou em tela azul após UID 0 e exigiu reset manual. A `hzh4.7` chegou a UID 0 e `native_restore_trampoline_verified`, mas reiniciou antes de `native_restore_quiesced`, sem cleanup completo ou KernelSU. A `hzh4.8` chegou a UID 0 e SELinux `0`, mas reiniciou com último checkpoint `java_dfself_swappiness`, sem `insmod`, mounts, KernelSU ou cleanup. **O código foi revertido à `hzh4.7` somente para preservar o estado anterior durante a investigação; isso não revalida essa revisão. Nenhum APK sucessor foi publicado.**
+> **Aviso — NÃO REPITA AS BUILDS TESTADAS:** esta revisão executa uma cadeia real de exploração de kernel e pode causar panic, travamento, tela azul, reboot, encerramento de apps e perda de dados. A `hzh4.6` travou em tela azul após UID 0 e exigiu reset manual. A `hzh4.7` chegou a UID 0 e `native_restore_trampoline_verified`, mas reiniciou antes de `native_restore_quiesced`, sem cleanup completo ou KernelSU. A `hzh4.8` chegou a UID 0 e SELinux `0`, mas reiniciou com último checkpoint `java_dfself_swappiness`, sem `insmod`, mounts, KernelSU ou cleanup. **O código foi revertido à `hzh4.7` somente para preservar o estado anterior durante a investigação; isso não revalida essa revisão. A existência de APK ou release não representa aprovação, estabilidade ou validação física.**
 
 ## Alvo único
 
