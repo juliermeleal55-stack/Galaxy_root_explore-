@@ -1,3 +1,32 @@
+# ⚠️ PROJETO ENCERRADO — FIM DA VIDA ÚTIL ⚠️
+
+> # ESTE PROJETO FOI DESCONTINUADO
+>
+> **Data de encerramento: 28 de dezembro de 2026.**
+>
+> O *Galaxy Root Explore* não recebe mais nenhum tipo de manutenção, correção,
+> atualização ou suporte a partir desta data. Todo o desenvolvimento ativo foi
+> interrompido permanentemente.
+>
+> - ❌ **Sem manutenção futura** — nenhuma nova build, correção de bug ou
+>   atualização será publicada.
+> - ❌ **Sem suporte** — issues, pull requests e dúvidas abertas a partir de
+>   agora não serão respondidas nem revisadas.
+> - ❌ **Sem garantias** — o conteúdo abaixo é mantido apenas como registro
+>   histórico do estado em que o projeto parou, "como está" (*as-is*), sem
+>   qualquer validação, aprovação ou aviso de segurança contínuo.
+> - 📦 **Branches consolidadas** — todo o histórico de trabalho que existia em
+>   branches secundárias de experimentação foi reunido nesta branch `main`,
+>   que passa a ser o único ponto de referência do projeto; as demais branches
+>   foram removidas.
+> - 🗄️ **Repositório arquivado** — a partir desta data, considere este
+>   repositório um arquivo estático, não um software ativo ou mantido.
+>
+> O conteúdo original do projeto é preservado abaixo, sem alterações, apenas
+> para fins de registro histórico.
+
+---
+
 # Galaxy Root Explore — S21 FE HZH4 V12
 
 `0.3.17-experimental` · `versionCode 27` · **build experimental em investigação; não validada para uso**
