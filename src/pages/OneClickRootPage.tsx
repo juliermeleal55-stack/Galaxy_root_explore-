@@ -175,7 +175,7 @@ export function OneClickRootPage() {
   const disabled = !isNative || active || running || blocked || consumed || !status;
 
   const deviceLines = [
-    '* app version: 0.3.17-stable',
+    '* app version: 0.3.17-experimental',
     `* model: ${status?.model || 'aguardando Android'}`,
     `* android version: ${status?.androidRelease || 'aguardando Android'}`,
     `* firmware: ${status?.firmware || 'aguardando Android'}`,
@@ -183,7 +183,7 @@ export function OneClickRootPage() {
     `* KernelSU Manager: ${status?.managerInstalled ? '32601 compatível' : '32601 necessário'}`,
     `* KernelSU ativo: ${ksuActive ? '32601/UAPI 2/LKM confirmado' : 'não confirmado'}`,
     '* log: salvamento contínuo privado + restauração após reboot',
-    '* port: rollback hzh4.7 para estudo · hzh4.7/hzh4.8 reiniciaram · NÃO REPITA',
+    '* port: build experimental em investigação · não validada · NÃO EXECUTE',
   ];
 
   return (
@@ -204,7 +204,7 @@ export function OneClickRootPage() {
           {running ? <Loader2 size={22} className="spin" /> : active ? <ShieldCheck size={22} /> : <Zap size={22} />}
           <span>{buttonLabel}</span>
         </button>
-        <p className="minimal-consent">V12 experimental somente para SM-G990E/HZH4. As builds hzh4.7 e hzh4.8 reiniciaram sem cleanup ou KernelSU: este rollback é para estudo, não uma correção. Ao iniciar, você aceita riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
+        <p className="minimal-consent">Versão experimental 0.3.17 para SM-G990E/HZH4. Não validada para uso. Revisões anteriores reiniciaram; não execute esta build. Ao iniciar, você aceita riscos de panic, reboot e perda de dados. Sem flash de boot.</p>
       </section>
 
       <section className="minimal-console" aria-label="Informações e log do root" aria-live="polite">
